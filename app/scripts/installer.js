@@ -11,11 +11,36 @@ const src = resolve(
   process.env.RSNOTE_DIST || (mac ? 'release/RSNote.app' : 'release/RSNote-win-' + process.arch),
 );
 const out = resolve(
-  'release/RSNote-Setup-' + manifest.version + '-' + process.arch + (mac ? '.pkg' : '.exe'),
+  process.env.RSNOTE_INSTALLER_OUT ||
+    'release/RSNote-Setup-' + manifest.version + '-' + process.arch + (mac ? '.pkg' : '.exe'),
 );
-const work = mkdtempSync(join(tmpdir(), 'rsnote-installer-'));
+const work = mkdtempSync(join(process.env.RSNOTE_INSTALLER_WORK || tmpdir(), 'rsnote-installer-'));
 function windows() {
   installerArt(work);
+  const framework = join(
+    process.env.WINDIR || 'C:/Windows',
+    'Microsoft.NET/Framework64/v4.0.30319',
+  );
+  execFileSync(
+    join(framework, 'csc.exe'),
+    [
+      '/nologo',
+      '/target:winexe',
+      '/platform:x64',
+      '/codepage:65001',
+      '/win32icon:' + join(src, 'resources/RSNote.ico'),
+      '/out:' + join(work, 'Wizard.exe'),
+      '/reference:' + join(framework, 'WPF/PresentationFramework.dll'),
+      '/reference:' + join(framework, 'WPF/PresentationCore.dll'),
+      '/reference:' + join(framework, 'WPF/WindowsBase.dll'),
+      '/reference:System.Xaml.dll',
+      '/reference:System.Windows.Forms.dll',
+      '/resource:' + resolve('installer/Setup.xaml') + ',Setup.xaml',
+      '/resource:' + join(work, 'welcome.bmp') + ',welcome.bmp',
+      resolve('installer/Wizard.cs'),
+    ],
+    { stdio: 'inherit' },
+  );
   const entries = readdirSync(src, { recursive: true });
   if (
     !entries.includes('bin\\rsnote.exe') ||
@@ -58,5 +83,5 @@ try {
   else throw Error('需要 Windows 或 macOS');
   console.log(out);
 } finally {
-  rmSync(work, { recursive: true, force: true });
+  if (!process.env.RSNOTE_INSTALLER_KEEP_WORK) rmSync(work, { recursive: true, force: true });
 }

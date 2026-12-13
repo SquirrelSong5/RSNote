@@ -8,8 +8,8 @@ export function applyTheme(mode) {
   root.dataset.theme = mode;
   const light = mode === 'light';
   for (const button of switchers) {
-    button.title = light ? '切换到深色模式' : '切换到浅色模式';
-    button.setAttribute('aria-label', button.title);
+    button.dataset.tip = light ? '切换到深色模式' : '切换到浅色模式';
+    button.setAttribute('aria-label', button.dataset.tip);
     button.innerHTML =
       '<svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" fill="none">' +
       (light ? moon : sun) +

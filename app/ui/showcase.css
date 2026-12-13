@@ -15,7 +15,7 @@
 }
 #listen {
   color: inherit;
-  border: 1px solid light-dark(#252b3540, #ffffff38);
+  border: 1px solid light-dark(#25252540, #ffffff38);
   background: light-dark(#ffffff60, #1f1f1f88);
 }
 #listen:hover {
@@ -40,15 +40,6 @@
   transform-origin: left;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #home:not([hidden]) .featureCaption {
-    animation: arrive 0.54s cubic-bezier(0.2, 0.7, 0.4, 1) both;
-  }
-  #home:not([hidden]) .featureTitle {
-    animation: arrive 0.35s ease-out both;
-  }
-  #home:not([hidden]) #landscape {
-    animation: reveal 0.7s ease-out both;
-  }
   .entry,
   .featureCaption button,
   .bottomline button,
@@ -88,16 +79,6 @@
     translate: 0 0;
   }
 }
-@keyframes reveal {
-  from {
-    opacity: 0;
-    scale: 1.018;
-  }
-  to {
-    opacity: 1;
-    scale: 1;
-  }
-}
 @media (max-width: 1150px) {
   .featureCaption button {
     padding: 0 12px;
@@ -105,4 +86,19 @@
   .featureCaption p {
     font-size: 12px;
   }
+}
+
+/* Keep the entire cover neutral in both themes, including the caption veil. */
+#home .feature {
+  background: light-dark(#f2f2f2, #141414);
+  color: light-dark(#222, #fff);
+}
+#home .feature:after {
+  background: linear-gradient(transparent, light-dark(#f2f2f2, #141414) 86%);
+}
+#home .featureTitle {
+  color: light-dark(#555, #c5c5c5);
+}
+#home .feature p {
+  color: light-dark(#666, #aaa);
 }

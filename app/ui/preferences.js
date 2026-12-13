@@ -1,6 +1,7 @@
 import { $, modal, ic, tip, dlg } from './dom.js';
 import { state } from './session.js';
 import { save } from './projects.js';
+import { repositoryButton } from './repository.js';
 import { applyTheme } from './theme.js';
 const api = window.desktop;
 let prefs;
@@ -52,7 +53,7 @@ export function settings() {
     `<div id="preferences">
  <section><h4>工程文件</h4>
  <div class="pref-line"><strong>默认保存目录</strong><button type="button" id="pref-reset">恢复默认</button></div>
- <div class="pref-line path"><code id="pref-path"></code><button type="button" id="pref-folder" title="打开默认保存目录" aria-label="打开默认保存目录">${ic('open', 19)}</button><button type="button" id="pref-choose">更改目录</button></div>
+ <div class="pref-line path"><code id="pref-path"></code><button type="button" id="pref-folder" data-tip="打开默认保存目录" aria-label="打开默认保存目录">${ic('open', 19)}</button><button type="button" id="pref-choose">更改目录</button></div>
  <small>用于首次保存、另存为和导出。不会移动已有工程和自动草稿。</small></section>
  <section><div class="pref-line"><strong>外观</strong><div class="themes"><button type="button" data-look="dark">深色</button><button type="button" data-look="light">浅色</button></div></div></section>
  <section><h4>软件更新</h4>
@@ -60,6 +61,7 @@ export function settings() {
  <small>仅下载稳定版，安装前会征得你的确认。</small>
  <div class="pref-line version"><div><strong id="pref-version"></strong><small id="pref-status" role="status"></small></div>
  <button id="pref-check" type="button">检查更新</button></div></section>
+ <section class="pref-line"><div><strong>开源项目</strong><small>SquirrelSong5 / RSNote　·　欢迎在 GitHub 上点 Star</small></div>${repositoryButton}</section>
  </div>`,
   );
   const sync = () =>

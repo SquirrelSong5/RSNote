@@ -3,7 +3,7 @@ import { listHeader, trackHead } from './tracks.js';
 import { peaks, audioRef, playing } from './audio.js';
 import { tint } from './instruments.js';
 import { clipSpans, vis, fmt, heard, all, clamp } from '../domain/score.js';
-import { $, btn, ic, $$, esc, on } from './dom.js';
+import { $, btn, ic, $$, esc } from './dom.js';
 import { length } from './history.js';
 import { gridX, viewWidth, render, renderViewport } from './workspace.js';
 import { state } from './session.js';
@@ -158,7 +158,7 @@ function axis() {
         ? ''
         : '<button class="lyric" data-a="lyric:' +
             i +
-            '" title="' +
+            '" data-tip="' +
             esc(l) +
             '" style="' +
             bar(t, next - t) +
@@ -167,19 +167,16 @@ function axis() {
             '</button>';
     })
     .join('');
-  const controls = state.p.ref
-    ? '<div class="switch monitor">' +
-      ['rs', 'ref', 'mix']
-        .map((m, i) => btn('mode:' + m, ['红石', '原曲', '叠听'][i], '', on(state.mode === m)))
-        .join('') +
-      '</div>'
-    : '';
   $('#axis').innerHTML =
     '<div class="tr ruler"><div class="rail">' +
     (state.writing ? '' : listHeader()) +
     btn('mark', ic('flag'), '在播放位置添加标记') +
     (state.p.ref || state.p.lyrics.length
-      ? btn('collapse', ic('down'), '展开或折叠参考区', state.collapsed ? 'turn' : '')
+      ? btn(
+          'collapse',
+          ic(state.collapsed ? 'plus' : 'minus'),
+          state.collapsed ? '展开参考区' : '折叠参考区',
+        )
       : '') +
     '</div><div class="strip" id="ruler" style="background-position:' +
     -state.scroll +
@@ -200,14 +197,20 @@ function axis() {
       : '') +
     (!state.collapsed && state.p.ref
       ? '<div class="tr reference"><div class="rail">' +
-        (state.writing ? '' : controls) +
+        (state.writing
+          ? ''
+          : '<span class="source-name">' +
+            ic('wave', 16) +
+            '<span>' +
+            esc(state.p.ref.name || '原曲') +
+            '</span></span>') +
         btn(
           'shift',
           state.writing ? ic('wave', 16) : (state.p.shift > 0 ? '+' : '') + state.p.shift + ' 刻',
           '参考音频偏移',
           'sub',
         ) +
-        '</div><div class="strip wave" id="refwave" title="单击定位 · 左右拖动对齐原曲">' +
+        '</div><div class="strip wave" id="refwave" data-tip="单击定位 · 左右拖动对齐原曲">' +
         wave() +
         selBox() +
         '</div></div>'
@@ -220,7 +223,7 @@ function axis() {
       : '');
   return lines;
 }
-function graphic(c, r) {
+function graphic(c, r, selected, clips) {
   if (x(c.b) < -2 || x(c.a) > viewWidth()) return '';
   const w = (c.b - c.a) * state.z,
     ns = c.ns.filter((n) => vis(c, n));
@@ -231,10 +234,11 @@ function graphic(c, r) {
     mid = (low + high) / 2,
     scale = Math.min(2.8, 21 / Math.max(high - low, 1));
   const spans = clipSpans(c);
-  for (const n of ns)
+  for (const n of ns) {
+    const color = selected.has(n.id) ? -1 : n.i;
     paths.set(
-      n.i,
-      (paths.get(n.i) || '') +
+      color,
+      (paths.get(color) || '') +
         'M' +
         ((n.t - c.a) * state.z + 1) +
         ' ' +
@@ -242,9 +246,10 @@ function graphic(c, r) {
         'h' +
         Math.max(1, state.z * (spans.get(n.id) ?? 1.9)),
     );
+  }
   return (
     '<div class="clip ' +
-    (state.sel.includes(c.id) ? 'picked ' : '') +
+    (clips.has(c.id) ? 'picked ' : '') +
     (state.edit === c.id ? 'editing' : '') +
     '" data-id="' +
     c.id +
@@ -252,7 +257,7 @@ function graphic(c, r) {
     tint(paths.size === 1 ? ns[0].i : state.p.tracks[r].i) +
     ';' +
     bar(c.a, c.b - c.a) +
-    '" title="' +
+    '" data-tip="' +
     fmt(c.a) +
     ' – ' +
     fmt(c.b) +
@@ -268,8 +273,10 @@ function graphic(c, r) {
         '<path d="' +
         path +
         '" vector-effect="non-scaling-stroke" stroke="' +
-        tint(i) +
-        '" stroke-width="2.6"/>',
+        (i === -1 ? 'currentColor' : tint(i)) +
+        '" stroke-width="' +
+        (i === -1 ? 4 : 2.6) +
+        '"/>',
     ).join('') +
     '</svg>' +
     (w > 21 ? '<i data-edge="a"></i><i data-edge="b"></i>' : '') +
@@ -280,6 +287,8 @@ function arrange(lines) {
   const arr = $('#arrange'),
     old = arr.scrollTop;
   const source = state.before && state.trial ? state.trial.s : state.p;
+  const selected = new Set(state.selected),
+    clips = new Set(state.sel);
   const html = trackRows(
     (head) =>
       '<div class="tr aux">' + head + '<div class="strip">' + lines + selBox() + '</div></div>',
@@ -293,7 +302,7 @@ function arrange(lines) {
       trackHead(r) +
       '<div class="strip laneInner">' +
       lines +
-      source.tracks[r].clips.map((c) => graphic(c, r)).join('') +
+      source.tracks[r].clips.map((c) => graphic(c, r, selected, clips)).join('') +
       selBox() +
       '</div></div>',
   );

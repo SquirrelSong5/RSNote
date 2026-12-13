@@ -126,27 +126,34 @@ function render(reset = false) {
       esc(state.trial.name) +
       ' · ' +
       state.trial.ids.length +
-      ' 个音</b>' +
+      ' 个音</b><span class="trial-scope">' +
+      esc(state.trial.counts) +
+      '</span>' +
       btn('early', '提前 1 刻') +
       btn('late', '推迟 1 刻') +
+      btn('pitchdown', '调音 −1') +
+      btn('pitchup', '调音 +1') +
       btn('trialvoice', '换音色') +
       '<span id="delta">' +
       (state.trial.d > 0 ? '+' : '') +
       state.trial.d +
-      ' 刻' +
+      ' 刻 · 移调 ' +
+      state.trial.k +
       (state.trial.v == null ? '' : ' · ' + voice[state.trial.v]) +
       '</span><div class="fill"></div><div class="switch">' +
       btn('before', '改前', '', on(state.before)) +
       btn('after', '改后', '', on(!state.before)) +
       '</div>' +
       btn('discard', '放弃') +
-      btn('accept', '采用', '', 'white', !state.trial.d && state.trial.v == null)
+      btn('accept', '采用', '', 'white', !state.trial.d && !state.trial.k && state.trial.v == null)
     : '<span class="status">' +
       info +
       '</span><span id="hover"></span><div class="fill"></div>' +
       (state.range
         ? btn('clear', fmt(state.range[0]) + ' – ' + fmt(state.range[1]) + '　×', '清除时间选区') +
-          (!state.selected.length ? btn('selectrange', '选中本轨范围', '选中本轨范围内的音符') : '')
+          btn('loop', '循环试听') +
+          btn('alignrange', '对齐小节') +
+          btn('selectrange', '选择轨道与音符')
         : '') +
       '<span class="detail">' +
       (detail || (!state.range ? hint : '')) +
@@ -154,9 +161,7 @@ function render(reset = false) {
       (n ? durationButton(n) : '') +
       (state.selected.length ? btn('notevoice', '所选换音色') : '') +
       (state.selected.length || state.sel.length ? btn('del', '删除') : '') +
-      (state.range || state.sel.length || state.selected.length
-        ? btn('trial', '试改所选', '', 'light')
-        : '');
+      (state.sel.length || state.selected.length ? btn('trial', '试改所选', '', 'light') : '');
   sidebar();
   renderViewport();
   if (reset) revealTrack();

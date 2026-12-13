@@ -337,7 +337,7 @@ document.addEventListener('contextmenu', (e) => {
       e.clientX,
       e.clientY,
       [
-        ['selectrange', '选中本轨范围内的音符', '', !state.range],
+        ['selectrange', '选择范围内的轨道与音符', '', !state.range],
         ['trial', '试改所选', '', !targets().length],
         ['notevoice', '更换所选音色', '', !targets().length],
         null,

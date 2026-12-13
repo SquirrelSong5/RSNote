@@ -1,25 +1,92 @@
 import { preview } from './audio.js';
 import { vis, free, uid, moveClip, splitGesture, modify } from '../domain/score.js';
-import { curr, update, snap } from './history.js';
-import { defaultZoom, render } from './workspace.js';
-import { tip } from './dom.js';
+import { update, snap } from './history.js';
+import { render } from './workspace.js';
+import { tip, modal, dlg, $, esc } from './dom.js';
+import { rangeSelection } from '../domain/range-selection.js';
+import { fmt } from '../domain/score.js';
 import { state } from './session.js';
 function selectRange() {
-  if (!state.range) return tip('先在时间尺拖出范围');
-  if (!state.writing) {
-    state.writing = true;
-    state.library = null;
-    if (state.z < 7) {
-      state.z = defaultZoom();
-      state.scroll = Math.max(0, state.range[0] * state.z - 20);
-    }
-  }
-  state.selected = curr().clips.flatMap((c) =>
-    c.ns.filter((n) => vis(c, n) && n.t >= state.range[0] && n.t < state.range[1]).map((n) => n.id),
+  if (!state.range) return tip('先在时间尺拖出试听范围');
+  const range = [...state.range];
+  modal(
+    '选择轨道与音符',
+    '<p>试听范围 ' +
+      fmt(range[0]) +
+      ' – ' +
+      fmt(range[1]) +
+      '</p>' +
+      '<label>选择方式<select id="range-kind"><option value="notes">起音在范围内的完整音符</option><option value="clips">与范围相交的完整片段</option></select></label>' +
+      '<p>只选在范围内起音的音符，保留完整尾音。选择完整片段时，也会包含片段内范围外的音符。</p>' +
+      '<div class="range-buttons"><span>参与编辑的轨道</span><button type="button" id="range-every">全选</button><button type="button" id="range-none">清空</button></div>' +
+      '<div class="range-tracks">' +
+      state.p.tracks
+        .map(
+          (r, j) =>
+            '<label><input type="checkbox" data-range-track="' +
+            j +
+            '"><span>' +
+            esc(r.name) +
+            (r.mute ? ' · 静音' : '') +
+            '</span><small data-range-count="' +
+            j +
+            '">未选择</small></label>',
+        )
+        .join('') +
+      '</div><p id="range-total" aria-live="polite">请选择轨道</p>',
+    () => {
+      const rows = collect();
+      const ids = rows.flatMap((r) => r.ids);
+      if (!ids.length) {
+        tip('请勾选至少一个有可选音符的轨道');
+        return false;
+      }
+      state.selected = $('#range-kind').value === 'clips' ? [] : ids;
+      state.sel = rows.flatMap((r) => r.clips);
+      render();
+    },
+    '确认选择',
   );
-  state.sel = [];
-  if (!state.selected.length) tip('当前轨道在这段没有音符');
-  render();
+  function collect() {
+    return rangeSelection(
+      state.p,
+      [...dlg.querySelectorAll('[data-range-track]:checked')].map((el) => +el.dataset.rangeTrack),
+      range,
+      $('#range-kind').value,
+    );
+  }
+
+  const boxes = [...dlg.querySelectorAll('[data-range-track]')];
+  function count() {
+    const rows = rangeSelection(
+      state.p,
+      boxes.map((_, j) => j),
+      range,
+      $('#range-kind').value,
+    );
+    let tracks = 0,
+      notes = 0;
+    for (const row of rows) {
+      const box = boxes[row.j];
+      box.disabled = !row.ids.length;
+      if (box.disabled) box.checked = false;
+      if (box.checked) {
+        tracks++;
+        notes += row.ids.length;
+      }
+      dlg.querySelector('[data-range-count="' + row.j + '"]').textContent =
+        row.ids.length + ' 个音' + (row.clips.length ? ' / ' + row.clips.length + ' 片段' : '');
+    }
+    dlg.querySelector('[type=submit]').disabled = !notes;
+    $('#range-total').textContent = '已选 ' + tracks + ' 轨 · ' + notes + ' 个完整音符';
+  }
+  for (const id of ['every', 'none'])
+    $('#range-' + id).onclick = () => {
+      for (const box of boxes) box.checked = id === 'every' && !box.disabled;
+      count();
+    };
+  dlg.querySelector('.dbody').onchange = count;
+  count();
 }
 function targets() {
   const ids = new Set(state.selected),
@@ -27,18 +94,7 @@ function targets() {
   return state.p.tracks.flatMap((r, j) =>
     r.clips.flatMap((c) =>
       c.ns
-        .filter(
-          (n) =>
-            vis(c, n) &&
-            (ids.size
-              ? ids.has(n.id)
-              : cs.size
-                ? cs.has(c.id)
-                : j === state.focus &&
-                  state.range &&
-                  n.t >= state.range[0] &&
-                  n.t < state.range[1]),
-        )
+        .filter((n) => vis(c, n) && (ids.size ? ids.has(n.id) : cs.size ? cs.has(c.id) : false))
         .map((n) => ({ n, c, j })),
     ),
   );
@@ -89,8 +145,14 @@ function split(t) {
 function del() {
   if (state.selected.length) {
     update('删除音符', () => {
-      for (const c of curr().clips) c.ns = c.ns.filter((n) => !state.selected.includes(n.id));
-      curr().clips = curr().clips.filter((c) => c.ns.length);
+      const ids = new Set(state.selected);
+      for (const r of state.p.tracks) {
+        r.clips = r.clips.filter((c) => {
+          if (!c.ns.length) return true;
+          c.ns = c.ns.filter((n) => !ids.has(n.id));
+          return c.ns.length;
+        });
+      }
       state.selected = [];
     });
     return;

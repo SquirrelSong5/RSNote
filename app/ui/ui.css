@@ -531,10 +531,7 @@ header {
   color: light-dark(#68707e, #999);
   cursor: ew-resize;
 }
-.turn,
-.fold svg {
-  transform: rotate(-90deg);
-}
+
 .lane {
   background: light-dark(#eef0f3, #1c1c1c);
   border-bottom: 1px solid light-dark(#f0f2f5, #141414);

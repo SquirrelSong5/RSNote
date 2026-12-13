@@ -24,7 +24,7 @@ function bankButton(i) {
     i +
     '" style="--tone:' +
     tint(i) +
-    '" title="' +
+    '" data-tip="' +
     voice[i] +
     ' · 底座 ' +
     base[i] +
@@ -47,7 +47,7 @@ function shelfButton(i) {
     i +
     '" style="--tone:' +
     tint(i) +
-    '" title="' +
+    '" data-tip="' +
     voice[i] +
     ' · 底座 ' +
     base[i] +

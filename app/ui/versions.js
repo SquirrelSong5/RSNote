@@ -48,7 +48,7 @@ export function versionDialog(project, confirm, creating = true) {
           ? '已有本地采样与贴图，可离线使用。'
           : download
             ? '将从 Mojang 下载音色和客户端 JAR（约 30–55 MB），只缓存采样和贴图。'
-            : '将保留目标版本，可稍后在「文件 → 游戏版本」下载音色。') +
+            : '将保留目标版本，可稍后在文件菜单的「游戏版本」下载音色。') +
         (valid && version.startsWith('1.') ? ' 旧版本缺少的音色使用合成试听。' : '');
   }
   function display() {

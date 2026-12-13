@@ -37,7 +37,12 @@ function groupHead(name, members) {
     '<div class="rail group-rail">' +
     btn(
       'fold:' + r,
-      ic('down', 14) + '<span>' + esc(name) + '</span><small>' + members.length + '</small>',
+      ic(state.folded.has(name) ? 'plus' : 'minus', 14) +
+        '<span>' +
+        esc(name) +
+        '</span><small>' +
+        members.length +
+        '</small>',
       name + ' · 折叠或展开',
       state.folded.has(name) ? 'fold' : '',
     ) +

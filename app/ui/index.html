@@ -10,11 +10,13 @@
     />
     <link rel="stylesheet" href="ui.css" />
     <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="controls.css" />
     <link rel="stylesheet" href="blocks.css" />
     <link rel="stylesheet" href="window.css" />
     <link rel="stylesheet" href="choices.css" />
     <link rel="stylesheet" href="showcase.css" />
     <link rel="stylesheet" href="preferences.css" />
+    <link rel="stylesheet" href="library.css" />
   </head>
   <body>
     <main id="home">
@@ -24,7 +26,11 @@
         <div class="startbody">
           <h1>开始创作</h1>
           <div id="entries"></div>
-          <h3>最近工程</h3>
+          <h3>
+            最近工程<button id="all-projects" data-tip="查找打开过、保存过或通过命令行写入的工程">
+              全部工程
+            </button>
+          </h3>
           <div id="recent"></div>
         </div>
         <div class="bottomline">
@@ -61,7 +67,7 @@
     </main>
     <main id="studio" hidden>
       <header>
-        <button class="mark" data-a="home" title="返回开始页">
+        <button class="mark" data-a="home" aria-label="返回开始页">
           <img src="rsnote.svg" alt="" width="26" height="26" />
         </button>
         <div id="menus"></div>
@@ -92,6 +98,10 @@
     <input id="file" type="file" hidden />
     <div id="popup" hidden></div>
     <dialog></dialog>
+    <aside id="sync-notice" role="status" hidden>
+      磁盘文件已更新，当前修改尚未保存<button id="sync-copy">另存我的版本</button
+      ><button id="sync-read">载入磁盘版本</button>
+    </aside>
     <div role="status" id="toast" hidden></div>
     <script type="module" src="boot.js"></script>
   </body>

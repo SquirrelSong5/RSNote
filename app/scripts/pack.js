@@ -31,7 +31,7 @@ cpSync(runtime, target, {
 });
 const folder = join(resources, 'app');
 mkdirSync(folder, { recursive: true });
-for (const item of ['native', 'domain', 'ui', 'skills', 'package.json', 'rsnote.py'])
+for (const item of ['native', 'domain', 'ui', 'skills/rsnote', 'package.json', 'rsnote.py'])
   cpSync(item, join(folder, item), { recursive: true });
 copyFileSync(resolve('../LICENSE'), join(folder, 'LICENSE'));
 buildSync({

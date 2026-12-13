@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('desktop', {
   platform: process.platform,
+  repository: () => ipcRenderer.invoke('repository'),
   preferences: (action, value) => ipcRenderer.invoke('preferences', action, value),
   onUpdate: (fn) => ipcRenderer.on('update-state', (_, state) => fn(state)),
   remember: (id, file) => ipcRenderer.invoke('remember', id, webUtils.getPathForFile(file)),
@@ -11,6 +12,11 @@ contextBridge.exposeInMainWorld('desktop', {
   media: (game) => ipcRenderer.invoke('media', game),
   draft: (data) => ipcRenderer.invoke('draft', data),
   read: (id) => ipcRenderer.invoke('read', id),
+  onProjects: (fn) => ipcRenderer.on('projects-changed', () => fn()),
+  reveal: (id) => ipcRenderer.invoke('reveal', id),
+  forget: (id) => ipcRenderer.invoke('forget', id),
+  changes: (id) => ipcRenderer.invoke('changes', id),
+  accept: (id, digest) => ipcRenderer.invoke('accept', id, digest),
   recent: () => ipcRenderer.invoke('recent'),
   save: (data, as) => ipcRenderer.invoke('save', data, as),
   output: (name, data) => ipcRenderer.invoke('output', name, data),

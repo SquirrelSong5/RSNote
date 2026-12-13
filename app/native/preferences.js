@@ -27,7 +27,7 @@ export class Preferences {
     await atomic(this.path, JSON.stringify(next));
     this.settings = next;
   }
-  async remember(id, path) {
+  async remember(id, path, binding) {
     if (
       !validId(id) ||
       typeof path !== 'string' ||
@@ -35,14 +35,26 @@ export class Preferences {
       !['.rsn', '.bak'].includes(extname(path).toLowerCase())
     )
       return;
-    await atomic(join(this.locations, id + '.json'), JSON.stringify(path));
+    await atomic(join(this.locations, id + '.json'), JSON.stringify(binding ?? path));
   }
-  async locate(id) {
+  binding(id) {
     if (!validId(id)) return;
     try {
       const path = JSON.parse(readFileSync(join(this.locations, id + '.json'), 'utf8'));
-      if (isAbsolute(path) && /\.rsn(\.bak)?$/i.test(path) && (await stat(path)).isFile())
-        return path;
+      const link = typeof path === 'string' ? { path } : path;
+      if (
+        isAbsolute(link.path) &&
+        /\.rsn(\.bak)?$/i.test(link.path) &&
+        (!link.digest ||
+          (validId(link.fileId) && validId(link.revision) && /^[0-9a-f]{64}$/.test(link.digest)))
+      )
+        return link;
+    } catch {}
+  }
+  async locate(id) {
+    try {
+      const path = this.binding(id)?.path;
+      if (path && (await stat(path)).isFile()) return path;
     } catch {}
   }
 }

@@ -26,7 +26,26 @@ async function replace(path, data) {
     await unlink(tmp).catch(() => {});
   }
 }
-export async function atomic(path, data, { backup = false, expected } = {}) {
+// Serialize the read/compare/replace sequence across the editor and standalone CLIs.
+// If a writer is interrupted, leave the original intact and allow Save As elsewhere.
+export async function atomic(path, data, options = {}) {
+  if (!options.expected) return commit(path, data, options);
+  const lock = path + '.rsnote-lock';
+  let handle;
+  try {
+    handle = await open(lock, 'wx', 0o600);
+  } catch (e) {
+    if (e.code === 'EEXIST') throw Error('另一个进程正在保存工程，请稍后重试或另存为');
+    throw e;
+  }
+  try {
+    return await commit(path, data, options);
+  } finally {
+    await handle.close();
+    await unlink(lock);
+  }
+}
+async function commit(path, data, { backup = false, expected } = {}) {
   await mkdir(dirname(path), { recursive: true });
   const prior = backup || expected ? await existing(path) : null;
   if (expected && (!prior || hash(prior) !== expected))
@@ -82,6 +101,8 @@ export class Drafts {
         const { project, backup } = await this.read(id);
         list.push({
           id,
+          revision: project.revision,
+          backup,
           name: project.name + (backup ? ' · 备份' : ''),
           date: (await stat(this.path(id) + (backup ? '.bak' : ''))).mtimeMs,
         });

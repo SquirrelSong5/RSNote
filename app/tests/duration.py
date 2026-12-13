@@ -124,7 +124,7 @@ def run():
     def tile_color(t):
         return page.locator(f'[data-tick="{t}"]').first.evaluate("e=>e.style.getPropertyValue('--tone')")
     assert tile_color(0)==colors[0] and tile_color(6)==colors[0]
-    assert page.locator('[data-voice="2"]').get_attribute('title').find('黏土块')>=0
+    assert page.locator('[data-voice="2"]').get_attribute('data-tip').find('黏土块')>=0
     click('libraryBack');click('arrange');click('fit');shot('彩色编排')
     assert page.locator('[data-r="0"] .clip path').count()==4
     click('add')

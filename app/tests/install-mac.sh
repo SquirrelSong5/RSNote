@@ -18,6 +18,7 @@ test "$(readlink "$link")" == "$app"
 test "$(rsnote --version)" == "$(node -p "require('./package.json').version")"
 rsnote doctor --json
 RSNOTE_DIST="$app" node tests/public.js
+RSNOTE_DIST="$app" node tests/sync.js
 # Repeat installation over a user-owned item of the same name.
 unlink "$link"
 printf 'preserve' > "$link"

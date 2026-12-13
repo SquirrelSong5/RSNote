@@ -2,10 +2,8 @@ import { sampleProject, sampleTicks } from '../domain/sample.js';
 import { all } from '../domain/score.js';
 import { $, ic, tip } from './dom.js';
 import { audition } from './audio.js';
-import { lightNote, clearLights } from './landscape.js';
 
-const demo = sampleProject(),
-  notes = all(demo).sort((a, b) => a.t - b.t);
+const demo = sampleProject();
 const button = $('#listen'),
   timer = $('#sample-time'),
   meter = $('#sample-progress');
@@ -15,8 +13,7 @@ $('.featureCaption p').textContent =
 let player,
   frame,
   offset = 0,
-  epoch = 0,
-  next = 0;
+  epoch = 0;
 function clock(tick) {
   return '00:' + String(Math.floor(tick / 10)).padStart(2, '0');
 }
@@ -41,15 +38,10 @@ export function stopShowcase(reset = true) {
   if (reset) offset = 0;
   display(offset);
   control();
-  clearLights();
 }
 function follow() {
   const tick = player.position();
   if (tick >= sampleTicks) return stopShowcase();
-  while (next < notes.length && notes[next].t <= tick) {
-    const n = notes[next++];
-    if (tick - n.t < 1) lightNote(n);
-  }
   display(tick);
   frame = requestAnimationFrame(follow);
 }
@@ -64,7 +56,7 @@ button.onclick = async () => {
       return;
     }
     player = result;
-    next = 0;
+
     control();
     follow();
   } catch (e) {

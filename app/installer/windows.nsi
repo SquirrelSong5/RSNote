@@ -26,6 +26,8 @@ InstallDirRegKey HKCU "${KEY}" "InstallLocation"
 !define MUI_ABORTWARNING
 Var DesktopLink
 Var UpdatePid
+Var StatusFile
+Var DesktopOption
 BrandingText "RSNote  ${VERSION}"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
@@ -37,9 +39,18 @@ BrandingText "RSNote  ${VERSION}"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
 Function .onInit
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "${ART}\Wizard.exe"
   StrCpy $DesktopLink "no"
   ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
   ${GetParameters} $1
+  ${GetOptions} $1 "/DESKTOP=" $DesktopOption
+  ${GetOptions} $1 "/STATUS=" $StatusFile
+  ${If} $StatusFile != ""
+    IntFmt $StatusFile "%u" $StatusFile
+    StrCpy $StatusFile "$TEMP\rsnote-setup-$StatusFile.status"
+  ${EndIf}
   ${GetOptions} $1 "/UPDATE=" $UpdatePid
   ${If} $UpdatePid != ""
     ${If} $0 == ""
@@ -63,6 +74,20 @@ Function .onInit
   ${AndIfNot} ${FileExists} "D:\*.*"
     StrCpy $INSTDIR "$LOCALAPPDATA\Programs\RSNote"
   ${EndIf}
+  ${IfNot} ${Silent}
+    ${If} $DesktopOption == ""
+    ${AndIf} $UpdatePid != ""
+    ${AndIfNot} ${FileExists} "$DESKTOP\RSNote.lnk"
+      StrCpy $DesktopOption "no"
+    ${EndIf}
+    ClearErrors
+    ExecWait '"$PLUGINSDIR\Wizard.exe" "$EXEPATH" "$INSTDIR" "${VERSION}" "/DESKTOP=$DesktopOption" "/UPDATE=$UpdatePid"' $0
+    IfErrors 0 +3
+      SetErrorLevel 1
+      Quit
+    SetErrorLevel $0
+    Quit
+  ${EndIf}
 FunctionEnd
 
 
@@ -81,6 +106,11 @@ FunctionEnd
 !macroend
 
 !macro Phase number title caption
+  ${If} $StatusFile != ""
+    FileOpen $9 "$StatusFile" w
+    FileWrite $9 "${number}"
+    FileClose $9
+  ${EndIf}
   ${IfNot} ${Silent}
     !insertmacro MUI_HEADER_TEXT "正在安装 RSNote    ${number} / 3" "${title}"
   ${EndIf}
@@ -91,6 +121,15 @@ FunctionEnd
 
 Section "RSNote 编辑器与命令行" Core
   SectionIn RO
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\Wizard.exe" --check "$INSTDIR"' $0
+  IfErrors 0 +3
+    SetErrorLevel 33
+    Abort
+  ${If} $0 != 0
+    SetErrorLevel 32
+    Abort
+  ${EndIf}
   ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
   ${If} $0 != ""
   ${AndIf} $0 != $INSTDIR
@@ -121,9 +160,14 @@ Section "RSNote 编辑器与命令行" Core
 SectionEnd
 
 Section "创建桌面快捷方式" Desktop
+  ${If} $DesktopOption == "no"
+    StrCpy $DesktopLink "no"
+  ${Else}
   ${If} $UpdatePid == ""
+  ${OrIf} $DesktopOption == "yes"
   ${OrIf} ${FileExists} "$DESKTOP\RSNote.lnk"
     StrCpy $DesktopLink "yes"
+  ${EndIf}
   ${EndIf}
 SectionEnd
 
@@ -161,6 +205,19 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Section "Uninstall"
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "${ART}\Wizard.exe"
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\Wizard.exe" --check "$INSTDIR"' $0
+  IfErrors 0 +3
+    SetErrorLevel 33
+    Abort
+  ${If} $0 != 0
+    MessageBox MB_ICONSTOP "请保存并退出 RSNote 后再卸载。" /SD IDOK
+    SetErrorLevel 32
+    Abort
+  ${EndIf}
   StrCpy $DesktopLink "no"
   !insertmacro UserPath remove
   !include "${FILES}"

@@ -26,7 +26,7 @@ function durationButton(n) {
     span = clipSpans(c).get(n.id) ?? 1;
   return btn(
     'duration',
-    ic('clock', 14) + '时长　' + tailText(n, span) + ic('down', 12),
+    ic('clock', 14) + '时长　' + tailText(n, span),
     '音符时长与触发明细 · D',
     'durationBtn',
   );
@@ -39,11 +39,13 @@ function noteBody(n, span, ghost = false) {
     ticks = '<span class="pulseMarks" style="--step:' + step * state.z + 'px"></span>';
     if (span * state.z >= 100) ticks += '<span class="spanTag">' + tailText(n, span) + '</span>';
   } else if (state.z >= 30) ticks = drumKey(n.k, n.i);
-  return ticks + '<span class="durationEdge" title="拖动右边缘调整时长 · 点击设置"></span>';
+  return ticks + '<span class="durationEdge" data-tip="拖动右边缘调整时长 · 点击设置"></span>';
 }
 function durationDialog() {
   if (!state.writing || state.selected.length !== 1) return tip('请先点选一个音符');
-  const { n, c } = targets()[0],
+  const item = targets()[0];
+  if (!item || item.j !== state.focus) return tip('请切换到所选音符所在的音轨');
+  const { n, c } = item,
     limit = roomFor(curr(), c, n);
   if (playing) pause();
   hush();
@@ -108,7 +110,7 @@ function durationDialog() {
     });
     $('#modeHelp').textContent = {
       natural: '触发一次，让原版采样自然结束。响多久取决于音色和音高。',
-      hold: '按音色和音高自动补入较轻的同音，模拟持续发声。',
+      hold: '按音色和音高补触发同音。试听会减弱补音，原版音符盒每次触发的响度相同。',
       fade: '重复触发同音，逐次降低试听音量。原版红石信号强度不能调音量。',
       repeat: '按指定间隔等强度重复触发。适合鼓点、颤音和节奏型。',
     }[kind];
@@ -165,7 +167,7 @@ function durationDialog() {
           fmt(n.t + h.offset) +
           '</span><span>第 ' +
           (n.t + h.offset) +
-          ' 刻</span><span>相对音量 ' +
+          ' 刻</span><span>试听音量 ' +
           Math.round(h.level * 100) +
           '%</span></div>',
       )

@@ -33,6 +33,9 @@ try {
   assert.equal(await page.locator('#entries .entry').count(), 3);
   await app.evaluate(({ dialog, shell }, directory) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] });
+    shell.openExternal = async (url) => {
+      globalThis.repo = url;
+    };
     shell.showItemInFolder = (file) => {
       globalThis.revealed = file;
     };
@@ -131,6 +134,17 @@ try {
   await click('home');
   const row = page.locator('#recent button').filter({ hasText: '木琴与钟琴' });
   await row.waitFor();
+  await page.waitForSelector('#invite');
+  await shot('支持项目');
+  await page.click('#invite .never');
+  await click('settings');
+  await page.click('dialog [data-repository]');
+  await page.waitForTimeout(120);
+  assert.equal(
+    await app.evaluate(() => globalThis.repo),
+    'https://github.com/SquirrelSong5/RSNote',
+  );
+  await click('dismiss');
   const checkPadding = async () => {
     await row.hover();
     const [left, right] = await row.evaluate((e) => {
@@ -174,6 +188,13 @@ try {
   await page.waitForTimeout(350);
   await click('play');
   await shot('内置音色试听');
+  await click('menu:2');
+  await click('triggers');
+  await page.click('#next-hit');
+  await page.waitForSelector('.hit-row .cube');
+  assert.match(await page.innerText('#hit-list'), /调音 \d+ 次/);
+  await shot('同刻触发');
+  await click('dismiss');
   assert.equal(await page.locator('.rail .cube').count(), 8);
   const path = join(profile, 'mix.wav');
   await app.evaluate(({ dialog }, filePath) => {
@@ -205,7 +226,33 @@ try {
   await (await chooser).setFiles(path);
   await page.waitForSelector('#refwave');
   await click('mode:mix');
+  await page.mouse.move(20,300);
+  await page.hover('#transport [data-a="mode:mix"]');
+  await page.waitForSelector('#hint:popover-open');
+  assert.match(await page.innerText('#hint'), /编曲和原曲/);
+  assert.equal(await page.locator('[title]').count(), 0);
   await shot('原曲与分组');
+  await click('collapse');
+  await click('mode:ref');
+  assert.equal(await page.locator('[data-a="mode:ref"]').getAttribute('aria-pressed'), 'true');
+  await click('collapse');
+  await click('write');
+  await click('beat');
+  const originalSize =
+    page.viewportSize() ||
+    (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })));
+  for (const width of [1020, 1120, 1150, 1241, 1381, 1440, 1650]) {
+    await page.setViewportSize({ width, height: 760 });
+    const delta = await page.evaluate(
+      () =>
+        document.querySelector('#transport [data-a=more]').getBoundingClientRect().right -
+        innerWidth,
+    );
+    console.log('Toolbar end', width, delta);
+    assert.ok(delta <= 0);
+  }
+  await page.setViewportSize(originalSize);
+  await click('arrange');
   await click('home');
   await page.waitForSelector('#recent button');
   await page.locator('#recent button').first().click();

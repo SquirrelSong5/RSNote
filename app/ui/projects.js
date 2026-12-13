@@ -1,3 +1,6 @@
+import { refreshList } from './project-list.js';
+import { clearSync } from './sync.js';
+import { invite, savedProject } from './repository.js';
 import { finishTrial } from './trial.js';
 import { drawLandscape } from './landscape.js';
 import { stopShowcase } from './showcase.js';
@@ -5,14 +8,14 @@ import { curr } from './history.js';
 import { resetTools, defaultZoom, render } from './workspace.js';
 import { versionDialog } from './versions.js';
 import { pause, decodeRef, loadBank } from './audio.js';
-import { $, tip, btn, ic, esc } from './dom.js';
+import { $, tip } from './dom.js';
 import { state } from './session.js';
 import { D } from './media.js';
 import { uid, clamp, all } from '../domain/score.js';
 export function createProject(q) {
   versionDialog(q, (gameVersion, name) => enter({ ...q, name, gameVersion }));
 }
-async function enter(q, view = {}) {
+async function enter(q, view = {}, dirty = false) {
   stopShowcase();
   clearTimeout(timerSave);
   if (state.p && !$('#studio').hidden && !(await persist())) return;
@@ -21,6 +24,7 @@ async function enter(q, view = {}) {
   await decodeRef(q.ref);
   await loadBank(q.gameVersion);
   resetTools();
+  clearSync();
   state.p = q;
   state.p.revision ??= uid();
   state.focus = clamp(view.focus || 0, 0, state.p.tracks.length - 1);
@@ -45,10 +49,11 @@ async function enter(q, view = {}) {
   state.guide = Number.isInteger(view.guide) && state.p.tracks[view.guide] ? view.guide : -1;
   state.historyList = [];
   state.future = [];
-  state.dirty = false;
+  state.dirty = dirty;
   state.collapsed = false;
   state.folded = new Set(!curr().aux ? ['延音辅助'] : []);
   state.tool = 'pen';
+  $('#invite')?.remove();
   $('#home').hidden = true;
   $('#studio').hidden = false;
   $('#toast').hidden = true;
@@ -98,33 +103,26 @@ async function home() {
   pause();
   clearTimeout(timerSave);
   if (!(await persist())) return;
+  clearSync();
+  $('#recent').replaceChildren();
   state.p = null;
   $('#toast').hidden = true;
   $('#studio').hidden = true;
   $('#home').hidden = false;
   document.title = 'RSNote · 红石音乐编辑器';
   drawLandscape();
-  const list = await window.desktop.recent();
-  $('#recent').innerHTML = list.length
-    ? list
-        .map((r) =>
-          btn(
-            'recent:' + r.id,
-            ic('clock') +
-              '<span>' +
-              esc(r.name) +
-              '</span><small>' +
-              new Date(r.date).toLocaleDateString() +
-              '</small>',
-          ),
-        )
-        .join('')
-    : '<p class="muted">在这里继续上次的创作</p>';
+  invite();
+  await refreshList();
 }
 async function recover(id) {
-  const { project, view, backup } = await window.desktop.read(id);
-  await enter(project, view);
-  if (backup) tip('草稿损坏，已从上次备份恢复');
+  try {
+    const { project, view, backup, dirty, offline } = await window.desktop.read(id);
+    await enter(project, view, dirty);
+    if (backup) tip('草稿损坏，已从上次备份恢复');
+    if (offline) tip('原文件不可用，已恢复本机草稿');
+  } catch (e) {
+    alert(e.message);
+  }
 }
 async function output(name, data) {
   return window.desktop.output(name, new Uint8Array(data));
@@ -140,6 +138,8 @@ async function save(as = false) {
   ) {
     state.dirty = false;
     render();
+    clearSync();
+    savedProject();
     tip('工程已保存');
     autosave();
     return true;

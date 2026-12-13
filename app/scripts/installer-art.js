@@ -31,23 +31,19 @@ export function installerArt(work) {
       for (let x = 0; x < w; x++) {
         const src = (y * w + x) * 4,
           dst = 54 + (h - y - 1) * stride + x * 3;
-        for (let j = 0; j < 3; j++) bmp[dst + j] = pixels[src + 2 - j];
+        const gray = Math.round((pixels[src] + pixels[src + 1] + pixels[src + 2]) / 3);
+        for (let j = 0; j < 3; j++) bmp[dst + j] = gray;
       }
     writeFileSync(join(work, name + '.bmp'), bmp);
   }
   let steps = '';
   for (let x = 0; x < 164; x += 4) {
-    const y = 194 + Math.round(7 * Math.sin(x / 28) + 4 * Math.sin(x / 15)) * 4;
+    const y = 150 + Math.round(16 * Math.sin(x / 35) + 7 * Math.sin(x / 17)) * 4;
     for (let row = y; row < 314; row += 4) {
-      steps += `<rect x="${x}" y="${row}" width="3" height="3" fill="${row === y ? '#ff4654' : '#f1eae4'}" opacity="${Math.exp((y - row) / 36)}"/>`;
+      steps += `<rect x="${x}" y="${row}" width="3" height="3" fill="${row === y ? '#eeeeee' : '#aaaaaa'}" opacity="${Math.exp((y - row) / 36)}"/>`;
     }
   }
-  render(
-    'welcome',
-    164,
-    314,
-    `<rect width="164" height="314" fill="#19191d"/><g transform="translate(52 51)">${logo}</g>${steps}`,
-  );
+  render('welcome', 164, 314, `<rect width="164" height="314" fill="#191919"/>${steps}`);
   render(
     'header',
     150,

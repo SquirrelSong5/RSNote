@@ -11,14 +11,14 @@ function trackHead(r) {
   return (
     '<div class="rail" style="--tone:' +
     tint(v) +
-    '"><span class="instrument" title="' +
+    '"><span class="instrument" data-tip="' +
     voice[v] +
     ' · 底座 ' +
     base[v] +
     '">' +
     instrumentMark(v, 18) +
     cube(v) +
-    '</span><div class="name"><b title="' +
+    '</span><div class="name"><b data-tip="' +
     esc(tr.name) +
     '">' +
     esc(tr.name) +
@@ -64,7 +64,7 @@ function sidebar() {
     const y = $('.tones')?.scrollTop;
     box.innerHTML =
       '<div class="listHead">' +
-      btn('libraryBack', ic('left') + '返回音轨') +
+      btn('libraryBack', ic('arrange') + '返回音轨') +
       '<div class="fill"></div><small>选择音色</small></div>' +
       '<div class="tones">' +
       voice.map((_, i) => shelfButton(i)).join('') +
@@ -93,18 +93,7 @@ function sidebar() {
       trackHead(r) +
       '</div>',
   );
-  box.innerHTML =
-    listHeader() +
-    (state.p.ref
-      ? '<div class="switch monitor">' +
-        ['rs', 'ref', 'mix']
-          .map((m, i) => btn('mode:' + m, ['红石', '原曲', '叠听'][i], '', on(state.mode === m)))
-          .join('') +
-        '</div>'
-      : '') +
-    '<div class="trackRows">' +
-    list +
-    '</div>';
+  box.innerHTML = listHeader() + '<div class="trackRows">' + list + '</div>';
   $('.trackRows').scrollTop = prev;
 }
 

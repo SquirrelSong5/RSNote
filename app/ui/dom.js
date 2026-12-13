@@ -14,8 +14,8 @@ const icons = {
   plus: 'M12 4v16M4 12h16',
   file: 'M5 3h9l5 5v13H5zM14 3v6h5',
   open: 'M2 19V5h8l2 3h9v3M2 19l3-8h17l-3 8Z',
-  import: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
-  out: 'M12 16V3M7 8l5-5 5 5M4 15v5h16v-5',
+  import: 'M3 11v2m4-6v10m5-14v18m5-14v10m4-6v2',
+  out: 'M4 5h16v14H4ZM8 10v4m4-7v10m4-7v4',
   save: 'M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-7h9v7',
   undo: 'M4 10h11a5 5 0 1 1 0 10h-4M9 5l-5 5 5 5',
   redo: 'M20 10H9a5 5 0 1 0 0 10h4m2-15 5 5-5 5',
@@ -28,7 +28,7 @@ const icons = {
   close: 'M6 6l12 12M6 18 18 6',
   wave: 'M2 10v4M6 6v12M10 2v20M14 8v8M18 5v14M22 10v4',
   pen: 'M4 16 16 4l4 4L8 20l-5 1ZM14 6l4 4',
-  arrow: 'M5 3l15 10-8 1-4 7z',
+  arrow: 'M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M8 8h8v8H8z',
   cut: 'M8 9l12 10M8 15 20 5M9 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0M9 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   copy: 'M8 8h12v13H8zM16 5V3H4v13h1',
   down: 'M6 9l6 6 6-6',
@@ -40,8 +40,8 @@ const icons = {
 };
 const ic = (n, w = 17) =>
     `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="${['play', 'pause'].includes(n) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[n]}"/></svg>`,
-  btn = (a, l, title = '', cls = '', off = false) =>
-    `<button data-a="${a}" title="${esc(title)}" ${title ? 'aria-label="' + esc(title) + '"' : ''} class="${cls}" ${off ? 'disabled' : ''}>${l}</button>`,
+  btn = (a, l, title = '', cls = '', off = false, pressed) =>
+    `<button data-a="${a}" data-tip="${esc(title)}" ${pressed === undefined ? '' : 'aria-pressed="' + pressed + '"'} ${title && pressed === undefined ? 'aria-label="' + esc(title) + '"' : ''} class="${cls}" ${off ? 'disabled' : ''}>${l}</button>`,
   on = (v) => (v ? 'on' : '');
 let timer;
 function tip(t) {

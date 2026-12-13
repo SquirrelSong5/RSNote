@@ -184,6 +184,8 @@ def more():
         click('solo:0');click('solo:1')
         drag((rule['x']+16*z,rule['y']+13),(rule['x']+115*z,rule['y']+13))
         page.keyboard.press('l');click('selectrange')
+        page.check('[data-range-track="1"]')
+        submit()
         print(page.locator('.detail').inner_text())
         assert '17' in page.locator('.detail').inner_text()
         baseline=saved_notes(save('prior'));assert len(baseline)==405

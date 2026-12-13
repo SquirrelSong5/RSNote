@@ -1,0 +1,154 @@
+#hint {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 100;
+  pointer-events: none;
+  background: light-dark(#fff, #343436);
+  color: light-dark(#272b34, #f6f6f6);
+  border: 1px solid light-dark(#0002, #ffffff22);
+  padding: 7px 10px;
+  border-radius: 6px;
+  box-shadow: 0 4px 15px #0003;
+  max-width: min(300px, 80vw);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+#hint kbd {
+  font: 11px var(--mono);
+  color: light-dark(#636674, #ccc);
+  white-space: nowrap;
+}
+#transport .monitor {
+  flex: none;
+  width: auto;
+  margin: 0 5px;
+}
+#transport .monitor button {
+  padding-inline: 11px;
+  height: 26px;
+  font-size: 12px;
+}
+.source-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.source-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#transport .group {
+  flex: none;
+}
+#transport .group.right {
+  flex: 0 1 auto;
+}
+#transport #ghost {
+  min-width: 74px;
+}
+@media (max-width: 1380px) {
+  #transport:has(.monitor) {
+    gap: 6px;
+    padding-right: 6px;
+  }
+  #transport:has(.monitor) .group button {
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  #transport:has(.monitor) #zoom {
+    width: 60px;
+  }
+  #transport:has(.monitor) #ghost {
+    max-width: 96px;
+  }
+  #transport:has(.monitor) .group i {
+    margin-inline: 3px;
+  }
+  #transport .monitor {
+    margin-inline: 1px;
+  }
+  #transport:has(.monitor) #clock {
+    padding-inline: 5px;
+    font-size: 17px;
+  }
+}
+@media (max-width: 1240px) {
+  #transport:has(.monitor) .viewBox {
+    width: 183px;
+    padding: 0 8px;
+  }
+  #transport:has(.monitor) .group {
+    gap: 1px;
+  }
+  #transport:has(.monitor) .paint .cube {
+    display: none;
+  }
+  #transport:has(.monitor) .views button {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 1140px) {
+  #transport:has(.monitor) .viewBox {
+    width: 130px;
+  }
+  #transport:has(.monitor) .views svg,
+  #transport:has(.monitor) .paint .instrumentMark {
+    display: none;
+  }
+  #transport:has(.monitor) .group i {
+    display: none;
+  }
+  #transport:has(.monitor) #zoom {
+    width: 46px;
+  }
+  #transport:has(.monitor) #ghost {
+    max-width: 85px;
+  }
+}
+
+#invite {
+  position: absolute;
+  right: 4vw;
+  top: 100px;
+  z-index: 3;
+  width: 306px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  border: 1px solid light-dark(#d0d4dc, #424244);
+  background: light-dark(#fff, #242426);
+  box-shadow: 0 10px 38px #0003;
+}
+#invite .later {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+}
+#invite b {
+  font-size: 14px;
+}
+#invite p {
+  color: light-dark(#575e66, #bdbdbd);
+  line-height: 1.65;
+  margin: 8px 0 14px;
+}
+#invite div {
+  display: flex;
+  justify-content: space-between;
+}
+#invite [data-repository] {
+  background: light-dark(#222, #f2f2f2);
+  color: light-dark(#fff, #222);
+  padding-inline: 15px;
+}
+#invite .never {
+  color: light-dark(#575e66, #bdbdbd);
+}

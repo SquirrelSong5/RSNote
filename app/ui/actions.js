@@ -1,3 +1,4 @@
+import { alignRange } from '../domain/range-selection.js';
 import { groupDialog, muteGroup, toggleGroup } from './groups.js';
 import { settings, locateProject } from './preferences.js';
 import { D } from './media.js';
@@ -16,6 +17,7 @@ import { scale } from './timeline.js';
 import { blank, clamp, fmt, pad } from '../domain/score.js';
 import { createProject, enter, recover, home, save, autosave } from './projects.js';
 import { sampleProject } from '../domain/sample.js';
+import { showTriggers } from './triggers.js';
 import { state } from './session.js';
 import { $, btn, ic, pop, tip, dlg, promptText, modal, esc } from './dom.js';
 import { drawLandscape } from './landscape.js';
@@ -57,8 +59,8 @@ function menus(j, el) {
       ['split', '在播放头处拆分', 'S', !state.sel.length],
       ['del', '删除所选', 'Del', !state.sel.length && !state.selected.length],
       null,
-      ['selectrange', '选中本轨范围内的音符', '', !state.range],
-      ['trial', '试改所选'],
+      ['selectrange', '选择范围内的轨道与音符', '', !state.range],
+      ['trial', '试改所选', '', !state.sel.length && !state.selected.length],
       ['mark', '添加标记'],
       ['origin', '将播放位置设为第一拍'],
     ],
@@ -66,6 +68,7 @@ function menus(j, el) {
       ['write', '写音'],
       ['arrange', '编排'],
       ['fit', '在编排中显示全曲'],
+      ['triggers', '同刻触发明细'],
       ['pro', state.pro ? '隐藏调音次数' : '显示调音次数'],
       ['beat', '切换节拍 / 红石刻'],
       ['tempo', '速度和拍号'],
@@ -94,6 +97,8 @@ function act(action, el) {
       'early',
       'late',
       'trialvoice',
+      'pitchup',
+      'pitchdown',
       'before',
       'after',
       'discard',
@@ -111,6 +116,8 @@ function act(action, el) {
   )
     return tip('请先采用或放弃当前试改');
   switch (a) {
+    case 'triggers':
+      return showTriggers();
     case 'game':
       pause();
       return versionDialog(
@@ -243,7 +250,20 @@ function act(action, el) {
     case 'clear':
       state.range = null;
       break;
+    case 'alignrange':
+      if (state.range) {
+        state.range = alignRange(state.p, state.range);
+        state.sel = [];
+        state.selected = [];
+        if (state.loop) {
+          state.loop = [...state.range];
+          state.cursor = state.loop[0];
+          refreshAudio();
+        }
+      }
+      break;
     case 'selectrange':
+      pause();
       return selectRange();
     case 'more':
     case 'less':
@@ -271,6 +291,10 @@ function act(action, el) {
       return muteGroup(r);
     case 'solo':
     case 'mute':
+      if (!state.trial)
+        return update(a === 'mute' ? '静音' : '独奏', () => {
+          state.p.tracks[r][a] = !state.p.tracks[r][a];
+        });
       state.p.tracks[r][a] = !state.p.tracks[r][a];
       refreshAudio();
       break;
@@ -356,6 +380,9 @@ function act(action, el) {
       return split(b ? r : Math.round(state.cursor));
     case 'trial':
       return startTrial();
+    case 'pitchup':
+    case 'pitchdown':
+      return adjust(0, state.trial.v, a === 'pitchup' ? 1 : -1);
     case 'early':
     case 'late':
       return adjust(a === 'early' ? -1 : 1);
@@ -385,7 +412,7 @@ function act(action, el) {
       return assistantDialog();
     case 'about':
       return modal(
-        'RSNote 1.3',
+        'RSNote 1.4',
         (D.bank ? '本地原版采样' : '内置合成试听 · 示意方块') +
           ' · Java 26.1.2 音符盒。草稿自动保存，关闭前会写盘。',
       );

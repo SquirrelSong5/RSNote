@@ -1,4 +1,5 @@
 import './theme.js';
+import './tooltip.js';
 window.onunhandledrejection = (e) => alert(e.reason?.message || String(e.reason));
 try {
   await import('./actions.js');

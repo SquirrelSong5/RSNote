@@ -1,3 +1,4 @@
+import { registerProject } from '../native/library.js';
 import releases from '../domain/releases.json' with { type: 'json' };
 import { join, basename, extname, resolve } from 'node:path';
 import { homedir } from 'node:os';
@@ -23,12 +24,14 @@ import { checkProposal } from '../domain/proposal.js';
 import { validate } from '../domain/validate.js';
 import { render, play, reference } from './audio.js';
 
-const profile = join(
-  process.platform === 'darwin'
-    ? join(homedir(), 'Library/Application Support')
-    : (process.env.APPDATA ?? join(homedir(), 'AppData/Roaming')),
-  'RSNote',
-);
+const profile =
+  process.env.RSNOTE_PROFILE ||
+  join(
+    process.platform === 'darwin'
+      ? join(homedir(), 'Library/Application Support')
+      : (process.env.APPDATA ?? join(homedir(), 'AppData/Roaming')),
+    'RSNote',
+  );
 const reads = ['track', 'start', 'end', 'revision'],
   save = ['revision', 'out', 'in-place', 'dry-run'],
   audio = [...reads, 'audible', 'mix', 'proposal'];
@@ -289,6 +292,13 @@ export async function workflow(cmd, args, v) {
   } else {
     if (out !== undefined && !/\.rsn$/i.test(out)) throw Error('请保存为 .rsn');
     result = writeNew(out, text, dry);
+  }
+  if (result.out) {
+    try {
+      await registerProject(profile, result.out, doc.project.name);
+    } catch {
+      result.warning = '工程已写入，但无法登记到最近工程';
+    }
   }
   return {
     ...result,

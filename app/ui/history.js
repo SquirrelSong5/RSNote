@@ -74,6 +74,7 @@ async function undo(re = false) {
     await loadBank(s.gameVersion);
   }
   Object.assign(state.p, s);
+  if (!state.p.ref) state.mode = 'rs';
   state.focus = Math.min(state.focus, state.p.tracks.length - 1);
   state.sel = state.sel.filter(findClip);
   state.selected = [];

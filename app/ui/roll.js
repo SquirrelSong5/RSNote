@@ -29,7 +29,7 @@ function keyboard() {
       sh +
       '" data-a="hear:' +
       k +
-      '" title="试听 ' +
+      '" data-tip="试听 ' +
       voice[inst] +
       ' · ' +
       label +

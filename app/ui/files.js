@@ -206,10 +206,11 @@ async function readInput(f) {
       return;
     }
     if (ext === 'rsn' || ext === 'bak') {
-      const { project: q, view } = validate(JSON.parse(await f.text()));
-      q.id = uid();
-      await window.desktop.remember(q.id, f);
-      await enter(q, view);
+      const id = uid();
+      const { project, view } =
+        (await window.desktop.remember(id, f)) ?? validate(JSON.parse(await f.text()));
+      project.id = id;
+      await enter(project, view);
       return;
     }
     if (ext === 'mid' || ext === 'midi' || ext === 'nbs')

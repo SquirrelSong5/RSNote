@@ -5,6 +5,7 @@ import { stat } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Updates } from './updates.js';
+import { Library } from './library.js';
 import { Preferences } from './preferences.js';
 
 import { pathToFileURL } from 'node:url';
@@ -45,7 +46,7 @@ async function launchUpdate(path) {
   win.destroy();
 }
 const drafts = new Drafts(join(profile, 'drafts')),
-  saved = new Map();
+  library = new Library(profile, drafts, prefs);
 let win,
   ready = false,
   closing = false,
@@ -65,14 +66,19 @@ function handle(channel, fn) {
     return task;
   });
 }
+handle('repository', () => shell.openExternal('https://github.com/SquirrelSong5/RSNote'));
 handle('skill', (target, action) => manageSkill(readSkill(root), target, action));
 const legacy = app.isPackaged ? profile : join(root, '.local');
 handle('media', (game) => mediaAt(profile, legacy, game));
 handle('assets', (action, id) => assets(profile, action, id, legacy));
 handle('draft', (data) => drafts.write(data));
-handle('recent', () => drafts.recent());
-handle('read', (id) => drafts.read(id));
-handle('remember', (id, path) => prefs.remember(id, path));
+handle('recent', () => library.list());
+handle('read', (id) => library.open(id));
+handle('remember', (id, path) => library.attach(id, path));
+handle('changes', (id) => library.changes(id));
+handle('accept', (id, digest) => library.accept(id, digest));
+handle('reveal', async (id) => shell.showItemInFolder(await library.reveal(id)));
+handle('forget', (id) => library.forget(id));
 handle('locate', async (id) => {
   const path = await prefs.locate(id);
   if (!path) return false;
@@ -131,14 +137,23 @@ async function choose(name, ext) {
   return result.filePath;
 }
 handle('save', async (data, as) => {
-  const text = serialize(data),
-    { id, name } = data.project,
-    previous = !as && saved.get(id);
+  const { id, name } = data.project,
+    link = library.links.get(id),
+    previous = !as && link?.writable && link;
+  if (link) data.project.id = link.fileId;
+  const text = serialize(data);
   const path = previous?.path || (await choose(name + '.rsn', 'rsn'));
   if (!path) return false;
-  await atomic(path, text, { backup: true, expected: previous?.digest });
-  saved.set(id, { path, digest: hash(text) });
-  await prefs.remember(id, path);
+  const same =
+    link &&
+    (process.platform === 'win32'
+      ? link.path.toLowerCase() === path.toLowerCase()
+      : link.path === path);
+  await atomic(path, text, {
+    backup: true,
+    expected: same && (!as || existsSync(path)) ? link.digest : undefined,
+  });
+  await library.bind(id, path, data.project, hash(text), true);
   return true;
 });
 handle('output', async (name, data) => {
@@ -271,6 +286,11 @@ else {
       }
     }
     createWindow();
+    library
+      .observe(() => {
+        if (!win.isDestroyed()) win.webContents.send('projects-changed');
+      })
+      .catch(() => {});
     setTimeout(autoCheck, 3000).unref();
     setInterval(autoCheck, 6 * 3600000).unref();
   });

@@ -1,14 +1,15 @@
+import { trialTransform } from '../domain/range-selection.js';
 import { render } from './workspace.js';
 import { refreshAudio } from './audio.js';
 import { snap, push, changed } from './history.js';
 import { state } from './session.js';
-import { clipSpans, modify, all, spanOf } from '../domain/score.js';
+import { clipSpans, all, spanOf } from '../domain/score.js';
 import { tip } from './dom.js';
 import { targets } from './selection.js';
 function startTrial() {
   state.followPlayhead = true;
   let list = targets();
-  if (!list.length) return tip('请选中音符、片段或当前轨有音符的时间段');
+  if (!list.length) return tip('请先明确选择音符或片段；时间范围仅用于试听');
   const spans = new Map();
   for (const { c } of list) if (!spans.has(c)) spans.set(c, clipSpans(c));
   const ts = list.map((o) => o.n.t),
@@ -20,6 +21,10 @@ function startTrial() {
     ids: list.map((o) => o.n.id),
     name: new Set(list.map((o) => o.j)).size > 1 ? '多轨' : state.p.tracks[list[0].j].name,
     d: 0,
+    k: 0,
+    counts: [...new Set(list.map((o) => o.j))]
+      .map((j) => state.p.tracks[j].name + ' ' + list.filter((o) => o.j === j).length + ' 音')
+      .join(' · '),
     v: null,
     old: state.loop,
   };
@@ -33,13 +38,13 @@ function startTrial() {
   refreshAudio();
   render();
 }
-function adjust(dt, v = state.trial.v) {
-  const q = { tracks: structuredClone(state.trial.s.tracks) },
-    d = state.trial.d + dt;
-  if (!modify(q, state.trial.ids, d, 0, v)) return tip('有音符越界或冲突，已保留上次修改');
+function adjust(dt, v = state.trial.v, dk = 0) {
+  const d = state.trial.d + dt,
+    k = state.trial.k + dk;
+  const q = trialTransform(state.trial.s, state.trial.ids, { d, k, v });
+  if (!q) return tip('时间或调音次数越界、音符冲突或会截短延音，已保留上次修改');
   state.p.tracks = q.tracks;
-  state.trial.d = d;
-  state.trial.v = v;
+  Object.assign(state.trial, { d, k, v });
   state.before = false;
   const ids = new Set(state.trial.ids);
   for (const n of all(state.p))
