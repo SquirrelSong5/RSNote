@@ -1,21 +1,24 @@
-MIT License
-
+RSNote
 Copyright (c) 2026 SquirrelSong5
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+For copies offered with this notice, SquirrelSong5 licenses the original
+RSNote software (including desktop, CLI, community server, build tools,
+documentation and Skills) under the PolyForm Noncommercial License 1.0.0
+only to the extent SquirrelSong5 holds the necessary rights and no separate
+terms apply. See terms/PolyForm-Noncommercial-1.0.0.txt or
+https://polyformproject.org/licenses/noncommercial/1.0.0
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Required Notice: Copyright (c) 2026 SquirrelSong5
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+An additional permission for creators is in terms/CREATORS.md.
+For scope and separate paid commercial licensing, see terms/许可说明.md.
+These documents do not restrict any rights granted by PolyForm.
+
+Prior MIT grants remain intact. See terms/MIT-legacy.txt for the original
+notice and terms. This applies to material actually supplied under MIT,
+including privately delivered copies, regardless of release or tag status.
+A local commit or version number alone does not establish a prior grant.
+Third-party components and separately licensed works retain their own terms.
+No rights in third-party content, trademarks, or works of uncertain ownership
+are granted here. See app/licenses/NOTICE.txt in source or licenses/NOTICE.txt
+in a distribution.

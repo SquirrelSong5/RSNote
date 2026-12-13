@@ -1,3 +1,4 @@
+import { notices } from './notices.js';
 import { buildIcons } from './icons.js';
 import { buildSync } from 'esbuild';
 import { execFileSync } from 'node:child_process';
@@ -10,6 +11,7 @@ export function buildCli(dir) {
   const output = join(dir, win ? 'rsnote.exe' : 'rsnote');
   if (existsSync(output)) throw Error('构建目标已存在 ' + output);
   mkdirSync(dir, { recursive: true });
+  notices(dir);
   const work = mkdtempSync(join(tmpdir(), 'rsnote-sea-'));
   try {
     const main = join(work, 'cli.cjs'),

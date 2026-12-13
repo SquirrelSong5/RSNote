@@ -1,9 +1,11 @@
+import { compile } from './compile.ts';
 import { notices } from './notices.js';
 import { buildIcons } from './icons.js';
 import { buildSync } from 'esbuild';
 import { buildCli } from './build-cli.js';
 import {
   cpSync,
+  writeFileSync,
   existsSync,
   readFileSync,
   mkdirSync,
@@ -31,9 +33,13 @@ cpSync(runtime, target, {
 });
 const folder = join(resources, 'app');
 mkdirSync(folder, { recursive: true });
-for (const item of ['native', 'domain', 'ui', 'skills/rsnote', 'package.json', 'rsnote.py'])
+compile(folder);
+writeFileSync(
+  join(folder, 'package.json'),
+  JSON.stringify({ ...JSON.parse(readFileSync('package.json', 'utf8')), main: 'native/main.js' }),
+);
+for (const item of ['skills/rsnote', 'rsnote.py'])
   cpSync(item, join(folder, item), { recursive: true });
-copyFileSync(resolve('../LICENSE'), join(folder, 'LICENSE'));
 buildSync({
   entryPoints: ['native/minecraft.js'],
   bundle: true,
@@ -41,7 +47,22 @@ buildSync({
   format: 'esm',
   outfile: join(folder, 'native/minecraft.js'),
 });
+buildSync({
+  entryPoints: ['native/samples.ts'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  banner: {
+    js: "import { createRequire as rsCreateRequire } from 'node:module'; const require = rsCreateRequire(import.meta.url);",
+  },
+  outfile: join(folder, 'native/samples.js'),
+});
+execFileSync(process.execPath, ['--check', join(folder, 'native/samples.js')]);
 notices(folder);
+if (mac) {
+  for (const name of ['LICENSE', 'LICENSES.chromium.html'])
+    copyFileSync(join(runtime, '..', name), join(folder, 'licenses', 'electron-' + name));
+}
 buildIcons(resources);
 buildCli(join(mac ? resources : target, 'bin'));
 if (mac) {
