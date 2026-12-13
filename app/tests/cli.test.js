@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { buildCli } from '../scripts/build-cli.js';
 import { uid } from '../domain/score.js';
 import { checkProposal } from '../domain/proposal.js';
+import { skillTargets } from '../domain/skill-targets.ts';
 
 test('independent CLI without PATH, GUI, Python or media', (t) => {
   const home = mkdtempSync(join(tmpdir(), 'rsnote-cli-'));
@@ -33,13 +34,19 @@ test('independent CLI without PATH, GUI, Python or media', (t) => {
   const { skills } = call(['doctor']);
   assert.deepEqual(
     skills.map((s) => s.target),
-    ['agents', 'codex', 'claude', 'cursor'],
+    Object.keys(skillTargets),
   );
   for (const { target, status, path } of skills) {
     assert.equal(status, 'missing');
-    assert.equal(path, join(home, '.' + target, 'skills', 'rsnote'));
+    assert.equal(path, join(home, skillTargets[target].root, 'skills', 'rsnote'));
     const args = ['skill', 'install', '--target', target];
     const file = join(path, 'SKILL.md');
+    if (target !== 'agents' && skillTargets[target].root === '.agents') {
+      assert.equal(call(['skill', 'status', '--target', target]).status, 'conflict');
+      assert.ok(call(args, true).error);
+      assert.equal(readFileSync(file, 'utf8'), 'my changes');
+      continue;
+    }
     assert.equal(call(args).status, 'installed');
     assert.equal(call(args).status, 'installed');
     assert.equal(

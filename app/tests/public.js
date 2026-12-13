@@ -70,7 +70,7 @@ try {
   await page.locator('.feature').hover({ position: { x: 250, y: 310 } });
   await shot('原创试听');
   await page.click('#listen');
-  assert.equal(await page.locator('#listen').innerText(), '继续');
+  assert.equal(await page.locator('#listen').getAttribute('aria-label'), '继续');
   const progress = () => page.locator('#sample-progress').evaluate((e) => e.style.transform);
   const paused = await progress();
   await page.waitForTimeout(180);
@@ -174,7 +174,11 @@ try {
   }, copy);
   await click('menu:0');
   await click('saveas');
-  await page.waitForSelector('#toast:not([hidden])');
+  await page
+    .locator('#session')
+    .filter({ hasText: /^文件已保存 \d{2}:\d{2}:\d{2}$/ })
+    .waitFor();
+  assert.ok(existsSync(copy));
   await click('menu:0');
   await click('locate');
   await page.waitForFunction(() => document.querySelector('#popup').hidden);
@@ -200,6 +204,7 @@ try {
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ filePath });
   }, path);
+  await click('menu:0');
   await click('export');
   await page.selectOption('#format', 'wav');
   await page.click('dialog button[type=submit]');
@@ -222,8 +227,11 @@ try {
   await click('groupmute:0');
   await click('arrange');
   const chooser = page.waitForEvent('filechooser');
+  await click('menu:0');
   await click('reference');
+  await page.click('#reference-editor [data-pick=audio]');
   await (await chooser).setFiles(path);
+  await page.click('dialog button[type=submit]');
   await page.waitForSelector('#refwave');
   await click('mode:mix');
   await page.mouse.move(20,300);
@@ -232,9 +240,11 @@ try {
   assert.match(await page.innerText('#hint'), /编曲和原曲/);
   assert.equal(await page.locator('[title]').count(), 0);
   await shot('原曲与分组');
+  await click('menu:2');
   await click('collapse');
   await click('mode:ref');
   assert.equal(await page.locator('[data-a="mode:ref"]').getAttribute('aria-pressed'), 'true');
+  await click('menu:2');
   await click('collapse');
   await click('write');
   await click('beat');

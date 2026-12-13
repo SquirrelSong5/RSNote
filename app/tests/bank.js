@@ -42,7 +42,8 @@ try {
   await page.locator('#file').setInputFiles(join(dir, 'bank.rsn'));
   await page.waitForSelector('#grid');
   for (const ext of ['wav', 'nbs']) {
-    await page.click('[data-a=export]');
+    await page.click('[data-a="menu:0"]');
+    await page.click('#popup [data-a=export]');
     await page.selectOption('#format', ext);
     await page.click('dialog button[type=submit]');
     await page.waitForSelector('dialog', { state: 'hidden' });

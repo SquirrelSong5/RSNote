@@ -34,7 +34,7 @@ def stretch(t,dt):
 def kind(k):page.locator(f'[data-kind="{k}"]').click()
 def check(t,span):assert page.locator(f'[data-tick="{t}"]').first.get_attribute('data-span')==str(span)
 def export(ext,name):
-    click('export');page.select_option('#format',ext)
+    click('menu:0');click('export');page.select_option('#format',ext)
     submit()
     collect(out/(name+'.'+ext))
 def save(name):
@@ -57,13 +57,14 @@ def run():
     page.click('dialog button[type=submit]')
     page.wait_for_selector('#grid')
     z=page.locator('#grid').evaluate("el=>parseFloat(el.style.getPropertyValue('--z'))")
-    click('brush');page.locator('[data-voice="2"]').click();click('applyTone')
+    click('brush');page.locator('[data-voice="2"]').click()
     m.click(*pos(2,12))
+    export('wav','single')
     stretch(2,11);check(2,12)
     click('undo');check(2,1);click('redo');check(2,12)
     m.click(*pos(2,12));click('duration')
-    assert '6 次' in page.locator('summary').inner_text()
-    kind('fade');page.locator('summary').click()
+    assert '6 次' in page.locator('#triggerDetails .disclosure-toggle').inner_text()
+    kind('fade');page.locator('#triggerDetails .disclosure-toggle').click()
     assert page.locator('.planList div').count()==6
     assert '14%' in page.locator('.planList div').last.inner_text()
     page.locator('#audition').click();page.wait_for_timeout(220);page.locator('#audition').click()
@@ -77,7 +78,22 @@ def run():
         a=array.array('h',w.readframes(w.getnframes()));rate=w.getframerate()
         peaks=[max(map(abs,a[t*rate//10:(t+1)*rate//10])) for t in range(2,14,2)]
         print('WAV peaks:',peaks)
-        assert all(a>b>0 for a,b in zip(peaks,peaks[1:]))
+        # Synth tails overlap. Compare the mix with six scaled copies of the same
+        # isolated hit instead of assuming the combined peak falls at every onset.
+        with wave.open(str(out/'single.wav')) as single:
+            assert single.getframerate()==rate and single.getnchannels()==w.getnchannels()==1
+            hit=array.array('h',single.readframes(single.getnframes()))
+        assert max(map(abs,hit))>100 and not any(hit[:2*rate//10])
+        expected=[0.0]*len(a)
+        for j in range(6):
+            delay=j*rate//5
+            gain=.14**(j/5)
+            for i,x in enumerate(hit[:len(a)-delay]):
+                expected[delay+i]+=gain*x
+        error=max(abs(x-y) for x,y in zip(a,expected))
+        print('fade WAV maximum sample error:',error)
+        # 16-bit truncation of the single hit (sum of gains < 3) and mixed output.
+        assert error<=4
     for ext in ['mid','nbs']:
         open_file('fade.'+ext)
         ns=save('check')[0]['ns']
@@ -102,7 +118,7 @@ def run():
     click('undo');click('write');check(2,12)
     m.click(*pos(2,12));page.keyboard.press('d');kind('repeat')
     page.fill('#interval','3');page.fill('#ticks','15')
-    assert '5 次' in page.locator('summary').inner_text()
+    assert '5 次' in page.locator('#triggerDetails .disclosure-toggle').inner_text()
     submit();check(2,15)
     click('duration');kind('natural');submit();check(2,1)
     click('undo');check(2,15)
@@ -116,7 +132,7 @@ def run():
     shot('琴格延音')
     click('brush');shot('乐器色谱')
     labels=[v['label'] for v in json.loads(Path('domain/voices.json').read_text('utf8'))]
-    assert page.locator('.tone small').all_text_contents()==labels
+    assert sorted(page.locator('.tone small').all_text_contents())==sorted(labels)
     assert page.locator('.tone .cube img').evaluate_all('xs=>xs.length===60 && xs.every(x=>x.complete&&x.naturalWidth===16)')
     paths=page.locator('.tone path:first-child').evaluate_all('els=>els.filter(e=>e.parentNode.classList.contains("instrumentMark")).map(e=>e.getAttribute("d"))')
     colors=page.locator('.tone .instrumentMark').evaluate_all('els=>els.map(e=>e.getAttribute("stroke"))')
@@ -125,10 +141,10 @@ def run():
         return page.locator(f'[data-tick="{t}"]').first.evaluate("e=>e.style.getPropertyValue('--tone')")
     assert tile_color(0)==colors[0] and tile_color(6)==colors[0]
     assert page.locator('[data-voice="2"]').get_attribute('data-tip').find('黏土块')>=0
-    click('libraryBack');click('arrange');click('fit');shot('彩色编排')
+    page.keyboard.press('Escape');click('arrange');click('fit');shot('彩色编排')
     assert page.locator('[data-r="0"] .clip path').count()==4
     click('add')
-    assert page.locator('.bank .instrumentMark').evaluate_all('els=>els.map(e=>e.getAttribute("stroke"))')==colors
+    assert sorted(page.locator('.bank .instrumentMark').evaluate_all('els=>els.map(e=>e.getAttribute("stroke"))'))==sorted(colors)
     assert page.locator('.bank small').all_text_contents()==labels
     assert page.locator('.bank .cube').count()==20
     shot('添加音轨')

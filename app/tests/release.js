@@ -92,7 +92,8 @@ try {
   await load(legacy);
   await page.waitForSelector('#grid');
   assert.equal(await page.locator('.rail .cube').count(), 4);
-  await click('save');
+  await click('menu:0');
+  await click('saveas');
   await wait(() => existsSync(rsn));
   assert.equal(all(saved()).length, 70);
   execFileSync(resolve(executablePath, '../bin/rsnote.exe'), [
@@ -119,15 +120,18 @@ try {
   await click('play');
   await shot('外部试改');
   await click('accept');
+  await click('menu:0');
   await click('save');
   await wait(() => existsSync(rsn + '.bak') && all(saved())[0].t === 1);
   assert.equal(all(saved())[0].i, 2);
   await load(proposal);
   await wait(() => dialogs.some((t) => t.includes('版本不一致')));
   await click('undo');
+  await click('menu:0');
   await click('save');
   await wait(() => all(saved())[0].t === 0);
   await click('solo:3');
+  await click('menu:0');
   await click('export');
   await page.selectOption('#format', 'nbs');
   await page.check('#audible');

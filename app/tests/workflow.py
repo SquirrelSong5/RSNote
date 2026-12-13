@@ -33,14 +33,8 @@ def pos(t,k):
     return x,y
 def drag(xy,ab):
     m.move(*xy);m.down();m.move(*ab,steps=9);m.up()
-def tone(i,target=None,shotname=None):
-    item=page.locator(f'[data-voice="{i}"]')
-    if target is None:return item.click()
-    item.hover()
-    m.down();m.move(*target,steps=10)
-    print('preview',page.locator('#dropHint').inner_text())
-    if shotname:shot(shotname)
-    m.up()
+def tone(i):
+    page.locator(f'[data-voice="{i}"]').click()
 def tiles():
     return page.locator('#grid [data-n]').evaluate_all('els=>els.map(x=>[+x.dataset.tick,+x.dataset.key,x.dataset.voiceName])')
 def new():
@@ -75,24 +69,20 @@ def run():
     tone(2)
     assert not tiles()
     m.click(*pos(2,12))
-    click('libraryBack')
     assert '长笛' in page.locator('.voice').inner_text()
     for t,k in [(6,14),(10,15),(14,12),(18,10),(22,9),(26,11),(30,12)]:m.click(*pos(t,k))
     assert [v[2] for v in tiles()]==['长笛']*8,tiles()
-    click('instrument:0')
-    tone(3,pos(20,13),'drag-grid')
-    assert [20,13,'吉他'] in tiles(),tiles()
-    tone(5,pos(10,15))
-    assert len(tiles())==9 and [10,15,'钟琴'] in tiles()
+    m.click(*pos(20,13))
+    click('brush');tone(5)
+    assert len(tiles())==9 and all(v[2]=='钟琴' for v in tiles())
     click('undo');assert [10,15,'长笛'] in tiles()
     click('redo');assert [10,15,'钟琴'] in tiles()
-    click('hear:12')
-    click('instrument:0');tone(0,pos(35,12));click('libraryBack')
-    assert [35,12,'竖琴'] in tiles(),tiles()
-    click('instrument:0');tone(4);click('applyTone');submit()
+    click('undo');click('hear:12')
+    m.click(*pos(35,12))
+    click('instrument:0');page.locator('[data-sound="4"]').click();submit()
     assert all(v[2]=='贝斯' for v in tiles())
     click('undo')
-    assert [35,12,'竖琴'] in tiles()
+    assert [35,12,'长笛'] in tiles()
     initial=zoom();click('more');assert zoom()>initial
     click('less');assert abs(zoom()-initial)<.3
     click('add')
@@ -118,14 +108,14 @@ def run():
     assert page.locator('#clock').inner_text()!='00:00.0'
     project=save('placed');actual=saved_notes(project)
     print('saved',actual)
-    expected=[(0,t,k,2) for t,k in [(2,12),(6,14),(14,12),(18,10),(22,9),(26,11),(30,12),(52,12)]]+[(0,10,15,5),(0,20,13,3),(0,35,12,0),(1,10,12,4)]
+    expected=[(0,t,k,2) for t,k in [(2,12),(6,14),(14,12),(18,10),(22,9),(26,11),(30,12),(52,12)]]+[(0,10,15,2),(0,20,13,2),(0,35,12,2),(1,10,12,4)]
     assert sorted(actual)==sorted(expected),actual
     click('home')
     page.locator('#file').set_input_files(out/'placed.rsn')
     page.wait_for_selector('#studio')
     assert saved_notes(save('reopened'))==actual
     for ext in ['wav','mid','nbs']:
-        click('export');page.select_option('#format',ext)
+        click('menu:0');click('export');page.select_option('#format',ext)
         submit()
         file=out/('song.'+ext);collect(file);assert file.stat().st_size>60
         if ext=='wav':
@@ -139,11 +129,11 @@ def more():
     page.wait_for_selector('#studio')
     assert page.locator('.lane').count()==2
     print('recovered recent project')
-    click('home');new();click('instrument:0');tone(3);click('applyTone')
+    click('home');new();click('brush');tone(3)
     for t in [2,3,4,6]:m.click(*pos(t,12))
     assert [n[0] for n in tiles()]==[2,3,4,6],tiles()
-    click('notevoice');page.locator('[data-sound="2"]').click();page.locator('dialog button[type="submit"]').click()
-    assert [6,12,'长笛'] in tiles()
+    click('brush');tone(2)
+    assert all(v[2]=='长笛' for v in tiles());click('undo')
     m.click(*pos(9,14));assert [9,14,'吉他'] in tiles()
     drag(pos(9,14),pos(10,13))
     assert [10,13,'吉他'] in tiles(),tiles()
@@ -167,7 +157,7 @@ def more():
     last=page.locator('.clip').last.bounding_box()
     drag((last['x']+last['width']-2,last['y']+15),(last['x']+last['width']-2+3*z,last['y']+15))
     assert len(saved_notes(save('restored')))==10
-    print('adjacent notes, selected-only timbre, drag, delete, undo, duplicate, split, overlap prevention and trim recovery OK')
+    print('adjacent notes, whole-track timbre, drag, delete, undo, duplicate, split, overlap prevention and trim recovery OK')
     m.click(*ruler(3),button='right')
     page.get_by_text('添加标记',exact=True).click()
     page.fill('#text','换乐器')
@@ -226,12 +216,12 @@ def more():
     click('arrange');click('fit')
     assert page.locator('.clip').count()==31
     click('write');click('brush');tone(3)
-    m.click(*pos(13,14));click('libraryBack')
+    m.click(*pos(13,14))
     assert [13,14,'吉他'] in tiles()
-    assert '竖琴' in page.locator('[data-a="brush"]').inner_text()
+    assert '吉他' in page.locator('[data-a="brush"]').inner_text()
     assert len(saved_notes(save('sample')))==406
     shot('sample')
-    print('eight-track sample and temporary brush passed')
+    print('eight-track sample and track voice passed')
 
 with sync_playwright() as pw:
     browser=pw.chromium.connect_over_cdp(sys.argv[-1])
