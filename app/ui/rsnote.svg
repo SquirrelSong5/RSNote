@@ -1,25 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="shell" x2=".35" y2="1">
-      <stop stop-color="#37373f"/><stop offset="1" stop-color="#101016"/>
-    </linearGradient>
-    <linearGradient id="face" x2=".25" y2="1">
-      <stop stop-color="#ff8270"/><stop offset=".52" stop-color="#ff4341"/><stop offset="1" stop-color="#ed213e"/>
-    </linearGradient>
-    <linearGradient id="edge" x2="0" y2="1">
-      <stop stop-color="#c12a3a"/><stop offset="1" stop-color="#860f2e"/>
-    </linearGradient>
-    <g id="bar">
-      <path fill="url(#edge)" d="M0 0 22-15v159L0 159z"/>
-      <path fill="url(#face)" d="M-41-8 0 0v159l-41-9z"/>
-      <path fill="#ffb39a" d="M-41-8l22-15 41 8L0 0z"/>
-    </g>
+    <pattern id="grille" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#59302a"/>
+      <path fill="#341e23" d="M0 0h4v4H0zm4 4h4v4H4z"/>
+    </pattern>
+    <path id="note" d="M22 8h6v3h4v3h3v10h-4v-5h-3v13h-3v3H13v-3h-3v-8h3v-3h9z"/>
   </defs>
-  <rect x="14" y="16" width="484" height="484" rx="112" fill="#09090e"/>
-  <rect x="14" y="12" width="484" height="480" rx="112" fill="url(#shell)" stroke="#ffffff" stroke-opacity=".18" stroke-width="5"/>
-  <use href="#bar" x="109" y="243"/>
-  <use href="#bar" x="187" y="164"/>
-  <use href="#bar" x="265" y="111"/>
-  <use href="#bar" x="343" y="180"/>
-  <use href="#bar" x="421" y="252"/>
+  <path fill="#301719" stroke="#301719" stroke-width="2" stroke-linejoin="round" d="M2 12 18 2l44 6v42L46 61 2 55Z"/>
+  <!-- Maple top and inset redstone channel -->
+  <g transform="matrix(1 .13636 -.36364 .22727 18 2)">
+    <rect width="44" height="44" fill="#f8b567"/>
+    <path fill="#d88442" d="M3 3h38v38H3z"/>
+    <path fill="#ad512c" d="M6 6h32v32H6z"/>
+    <path fill="#c16a33" d="M6 9h32v10H6zm0 13h32v8H6zm0 11h32v5H6z"/>
+    <path fill="#702620" d="M13 12h18v6h13v10H31v4H13z"/>
+    <path fill="#ff3827" d="M15 13h14v7h15v5H29v4H15z"/>
+    <path fill="#ffb478" d="M17 14h9v5h-9z"/>
+    <path fill="#ffdb89" d="M0 41h44v3H0z"/>
+  </g>
+  <!-- Shaded side and powered lamp -->
+  <g transform="matrix(1 -.625 0 1 46 18)">
+    <path fill="#763422" d="M0 0h16v42L0 43z"/>
+    <path fill="#aa4d29" d="M1 0h5v3H1zm9 0h4v3h-4zm-9 4h13v4H1zm0 31h13v5H1z"/>
+    <path fill="#ff3927" d="M6 0h2v8H6z"/>
+    <path fill="#401b1c" d="M2 8h12v26H2z"/>
+    <path fill="#9c3922" d="M3 10h10v22H3z"/>
+    <path fill="#420f1e" d="M3 15h10v14H3z"/>
+    <path fill="#f82824" d="M4 15h8v12H4z"/>
+    <path fill="#ff8b47" d="M4 15h7v6H4z"/>
+    <path fill="#ffe297" d="M4 15h4v4H4z"/>
+  </g>
+  <!-- Walnut speaker cabinet -->
+  <g transform="matrix(1 .13636 0 1 2 12)">
+    <path fill="#8f4024" d="M0 0h44v43H0z"/>
+    <path fill="#d87a3c" d="M0 0h44v40H0z"/>
+    <path fill="#ffb35c" d="M0 0h44v1.5H1.5v39H0z"/>
+    <path fill="#ae522e" d="M3 3h38v37H3z"/>
+    <path fill="#ffad55" d="M4 4h36v35H4z"/>
+    <path fill="#30191a" d="M4 4h36v33H4z"/>
+    <path fill="url(#grille)" d="M6 6h32v31H6z"/>
+    <use href="#note" y="1.5" fill="#270f15" stroke="#270f15" stroke-width="2"/>
+    <use href="#note" fill="#fff1b8"/>
+    <path fill="#ffffff" d="M22 8h6v3h-6zm-9 13h9v3h-9z"/>
+  </g>
 </svg>
