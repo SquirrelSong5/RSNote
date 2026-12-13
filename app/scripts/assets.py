@@ -1,4 +1,4 @@
-"""Build the private sound, block and demo pack from local files only."""
+"""Build the private sound and block pack from local files only."""
 import argparse, base64, json, zipfile, os, sys
 from pathlib import Path
 
@@ -10,7 +10,6 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--game", type=Path, default=game)
 parser.add_argument("--jar", type=Path)
 parser.add_argument("--index", default="30")
-parser.add_argument("--demo", type=Path, default=None)
 parser.add_argument("--out", type=Path, default=root/".local"/"media.json")
 args = parser.parse_args()
 assets = args.game/"assets"
@@ -25,7 +24,7 @@ def encode(data):
 
 sounds = json.loads(asset("sounds.json"))
 voices = json.loads((root/"domain/voices.json").read_text("utf8"))
-media = dict(bank={}, blocks=[], notes=[], lyrics=[])
+media = dict(bank={}, blocks=[])
 with zipfile.ZipFile(args.jar or next(args.game.glob("versions/26.1.2*/*.jar"))) as jar:
     print(jar.filename)
     def texture(key):
@@ -39,11 +38,6 @@ with zipfile.ZipFile(args.jar or next(args.game.glob("versions/26.1.2*/*.jar")))
         side = block+"_side" if block in ("pumpkin","hay_block","bone_block") else block
         top = block+"_top" if side != block else block
         media["blocks"].append([texture(side),texture(top)])
-if args.demo:
-    data = json.loads(args.demo.read_text("utf8"))
-    for key in ("notes","lyrics","ref","peaks","rate","duration"):
-        media[key] = data[key]
-    assert len(media["notes"]) == 6694
 args.out.parent.mkdir(parents=True, exist_ok=True)
 args.out.write_text(json.dumps(media,separators=(",",":")), "utf8")
-print(args.out, len(media["blocks"]), len(media["bank"]),len(media["notes"]))
+print(args.out, len(media["blocks"]), len(media["bank"]))

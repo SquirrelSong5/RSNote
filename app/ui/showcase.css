@@ -1,0 +1,118 @@
+#landscape {
+  overflow: hidden;
+  background: #141414;
+  pointer-events: none;
+}
+#landscape canvas {
+  position: absolute;
+  left: -24px;
+  top: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+}
+#landscape .glint {
+  position: absolute;
+  background: #fff8e9;
+  box-shadow: 0 0 10px #fff9daaa;
+}
+.sample-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#listen {
+  color: inherit;
+  border: 1px solid light-dark(#252b3540, #ffffff38);
+  background: light-dark(#ffffff60, #1f1f1f88);
+}
+#listen:hover {
+  background: light-dark(#fff, #353535);
+}
+#listen[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.sample-meter {
+  position: absolute;
+  top: calc(100% + 22px);
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: light-dark(#1112, #fff2);
+  overflow: hidden;
+}
+#sample-progress {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #landscape canvas {
+    transition: transform 0.85s cubic-bezier(0.21, 0.73, 0.25, 1);
+  }
+  #home:not([hidden]) .featureCaption {
+    animation: arrive 0.54s cubic-bezier(0.2, 0.7, 0.4, 1) both;
+  }
+  #home:not([hidden]) .featureTitle {
+    animation: arrive 0.35s ease-out both;
+  }
+  #home:not([hidden]) #landscape {
+    animation: reveal 0.7s ease-out both;
+  }
+  .entry,
+  .featureCaption button,
+  .bottomline button,
+  .choices button {
+    transition:
+      background-color 0.16s,
+      border-color 0.16s,
+      transform 0.18s;
+  }
+  .entry svg {
+    transition: transform 0.24s;
+  }
+  .entry:hover svg {
+    transform: translateX(3px);
+  }
+  .featureCaption button:hover,
+  .bottomline button:hover {
+    transform: translateY(-2px);
+  }
+  .featureCaption button:active,
+  .entry:active,
+  .bottomline button:active,
+  .choices button:active {
+    transform: scale(0.98);
+  }
+  dialog[open] {
+    animation: arrive 0.16s ease-out both;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    scale: 1.018;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@media (max-width: 1150px) {
+  .featureCaption button {
+    padding: 0 12px;
+  }
+  .featureCaption p {
+    font-size: 12px;
+  }
+}

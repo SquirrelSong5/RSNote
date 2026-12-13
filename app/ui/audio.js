@@ -95,6 +95,31 @@ function fire(c, n, at, dst, skip = 0) {
   }
   return s;
 }
+// Preview a project without opening a draft or changing the editor transport.
+export async function audition(project, cursor) {
+  await ctx.resume();
+  await bank;
+  const bus = ctx.createGain();
+  bus.gain.value = 0.65;
+  bus.connect(ctx.destination);
+  const stream = transport(project, null, cursor, null, ctx.currentTime + 0.025);
+  function schedulePreview() {
+    const now = ctx.currentTime;
+    stream.drain(now, ({ n, at }) => {
+      if (n && at >= now - 0.08) fire(ctx, n, Math.max(at, now), bus);
+    });
+  }
+  schedulePreview();
+  const id = setInterval(schedulePreview, 40);
+  return {
+    position: () => stream.position(ctx.currentTime),
+    stop() {
+      clearInterval(id);
+      bus.gain.setTargetAtTime(0, ctx.currentTime, 0.008);
+      setTimeout(() => bus.disconnect(), 50);
+    },
+  };
+}
 async function preview(i, k = 12) {
   hush();
   await ctx.resume();

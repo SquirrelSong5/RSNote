@@ -81,4 +81,4 @@ python scripts/assets.py --game "D:\Games\.minecraft" --jar "D:\Games\.minecraft
 
 ## 许可与素材
 
-RSNote 源码和原创应用图标采用 [MIT 许可证](LICENSE)。第三方依赖遵循各自许可。仓库不包含游戏采样、方块贴图、私人录音、歌词、用户工程或本地素材包。公开版本提供四轨小样。此项目为独立创作工具，与 Mojang 或 Microsoft 无隶属关系。
+RSNote 源码和原创应用图标采用 [MIT 许可证](LICENSE)。第三方依赖遵循各自许可。仓库不包含游戏采样、方块贴图、私人录音、歌词、用户工程或本地素材包。公开版本提供四轨小样和原创八轨示例《山谷来信》，可直接在首页试听或打开副本改编。此项目为独立创作工具，与 Mojang 或 Microsoft 无隶属关系。

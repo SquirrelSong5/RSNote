@@ -1,7 +1,8 @@
 Unicode true
 RequestExecutionLevel user
 SetCompressor zlib
-ShowInstDetails show
+ShowInstDetails hide
+InstProgressFlags smooth
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "WinMessages.nsh"
@@ -20,7 +21,7 @@ InstallDirRegKey HKCU "${KEY}" "InstallLocation"
 !define MUI_WELCOMEPAGE_TEXT "创作自己的 Minecraft 红石音乐。$\r$\n$\r$\n安装向导将添加桌面编辑器和 rsnote 命令。你可以选择安装位置和桌面快捷方式。$\r$\n$\r$\n升级前请先退出 RSNote。原有工程、草稿和音色缓存都会保留。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\RSNote.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "打开 RSNote"
-!define MUI_FINISHPAGE_TEXT "从开始菜单打开 RSNote，选择游戏版本后即可创作。$\r$\n$\r$\n在新终端运行 rsnote doctor 检查命令行。"
+!define MUI_FINISHPAGE_TEXT "从开始菜单打开 RSNote，试听《山谷来信》，或新建自己的工程。$\r$\n$\r$\n在新终端运行 rsnote doctor 检查命令行。"
 !define MUI_ABORTWARNING
 Var DesktopLink
 BrandingText "RSNote  ${VERSION}"
@@ -58,6 +59,15 @@ FunctionEnd
   SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=3000
 !macroend
 
+!macro Phase number title caption
+  ${IfNot} ${Silent}
+    !insertmacro MUI_HEADER_TEXT "正在安装 RSNote    ${number} / 3" "${title}"
+  ${EndIf}
+  SetDetailsPrint both
+  DetailPrint "${caption}"
+  SetDetailsPrint listonly
+!macroend
+
 Section "RSNote 编辑器与命令行" Core
   SectionIn RO
   ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
@@ -77,8 +87,15 @@ Section "RSNote 编辑器与命令行" Core
     SetErrorLevel 1
     Abort
   ready:
+  !insertmacro Phase 1 "准备桌面编辑器" "正在展开应用和运行环境…"
   SetOutPath "$INSTDIR"
-  File /r "${SRC}\*.*"
+  File /r /x resources /x bin "${SRC}\*.*"
+  !insertmacro Phase 2 "装入创作工具" "正在写入音色库、原创示例和独立命令行…"
+  SetOutPath "$INSTDIR\resources"
+  File /r "${SRC}\resources\*.*"
+  SetOutPath "$INSTDIR\bin"
+  File /r "${SRC}\bin\*.*"
+  SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 SectionEnd
 
@@ -87,12 +104,27 @@ Section "创建桌面快捷方式" Desktop
 SectionEnd
 
 Section -Register
+  !insertmacro Phase 3 "连接桌面和终端" "正在配置快捷方式和 rsnote 命令…"
+  ; Shell registration has no measurable byte progress. Use the native
+  ; animated marquee only while waiting for the shell to pick up changes.
+  ${IfNot} ${Silent}
+    System::Call 'user32::GetWindowLongW(p $mui.InstFilesPage.ProgressBar, i -16) i.r1'
+    IntOp $2 $1 | 0x08
+    System::Call 'user32::SetWindowLongW(p $mui.InstFilesPage.ProgressBar, i -16, i r2)'
+    SendMessage $mui.InstFilesPage.ProgressBar 0x40A 1 32
+  ${EndIf}
   WriteRegStr HKCU "${KEY}" "DisplayName" "RSNote"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\RSNote.exe"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   !insertmacro UserPath add
+  ${IfNot} ${Silent}
+    SendMessage $mui.InstFilesPage.ProgressBar 0x40A 0 0
+    System::Call 'user32::SetWindowLongW(p $mui.InstFilesPage.ProgressBar, i -16, i r1)'
+  ${EndIf}
+  SetDetailsPrint both
+  DetailPrint "安装完成"
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN

@@ -163,9 +163,9 @@ try {
   if (await b.page.locator('[data-a=sample]').count()) {
     await b.click('sample');
     await b.page.waitForSelector('#grid');
-    await b.shot('宿敌写音');
+    await b.shot('山谷来信写音');
     await b.click('arrange');
-    await b.shot('宿敌编排');
+    await b.shot('山谷来信编排');
   }
   console.log('restart recovery and demo OK');
   assert.deepEqual(errors, []);

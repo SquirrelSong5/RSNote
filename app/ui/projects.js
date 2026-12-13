@@ -1,5 +1,6 @@
 import { finishTrial } from './trial.js';
-import { art } from './actions.js';
+import { drawLandscape } from './landscape.js';
+import { stopShowcase } from './showcase.js';
 import { curr } from './history.js';
 import { resetTools, defaultZoom, render } from './workspace.js';
 import { versionDialog } from './versions.js';
@@ -8,12 +9,11 @@ import { $, tip, btn, ic, esc } from './dom.js';
 import { state } from './session.js';
 import { D } from './media.js';
 import { uid, clamp, all } from '../domain/score.js';
-import { sampleProject } from '../domain/sample.js';
-const example = () => sampleProject(D);
 export function createProject(q) {
   versionDialog(q, (gameVersion, name) => enter({ ...q, name, gameVersion }));
 }
 async function enter(q, view = {}) {
+  stopShowcase();
   clearTimeout(timerSave);
   if (state.p && !$('#studio').hidden && !(await persist())) return;
   pause();
@@ -99,10 +99,11 @@ async function home() {
   clearTimeout(timerSave);
   if (!(await persist())) return;
   state.p = null;
+  $('#toast').hidden = true;
   $('#studio').hidden = true;
   $('#home').hidden = false;
   document.title = 'RSNote · 红石音乐编辑器';
-  art();
+  drawLandscape();
   const list = await window.desktop.recent();
   $('#recent').innerHTML = list.length
     ? list
@@ -149,4 +150,4 @@ window.desktop.onClose(async () => {
   clearTimeout(timerSave);
   window.desktop.finish(await persist());
 });
-export { autosave, enter, example, recover, home, save, output };
+export { autosave, enter, recover, home, save, output };

@@ -253,9 +253,7 @@ export async function workflow(cmd, args, v) {
   if (cmd === 'new') {
     if (v.template === 'sketch') doc.project = sketch();
     else if (v.template === 'sample') {
-      const media = await mediaAt(profile);
-      if (!media.notes.length) throw Error('本机没有宿敌示例');
-      doc.project = sampleProject(media);
+      doc.project = sampleProject();
     } else if (v.template !== undefined && v.template !== 'blank')
       throw Error('模板为 blank、sketch 或 sample');
     if (v.name !== undefined) doc.project.name = v.name;

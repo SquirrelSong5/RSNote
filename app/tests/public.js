@@ -29,9 +29,41 @@ try {
     await page.screenshot({ path: 'test-output/shots/' + id + '.png', scale: 'css' });
   };
   await page.waitForSelector('[data-a=new]');
-  assert.equal(await page.locator('.feature h2').innerText(), '月下小调');
+  assert.equal(await page.locator('.feature h2').innerText(), '山谷来信');
   assert.ok(!(await page.locator('body').innerText()).includes('↗'));
   await shot('公开版首页');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.locator('.feature').hover({ position: { x: 90, y: 180 } });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#landscape canvas').style.transform !== 'translate3d(0px, 0px, 0px)',
+  );
+  await page.click('#listen');
+  await page.waitForFunction(() =>
+    document.querySelector('#sample-time').textContent.startsWith('00:01 /'),
+  );
+  await page.waitForSelector('.glint');
+  await shot('原创试听');
+  await page.click('#listen');
+  assert.equal(await page.locator('#listen').innerText(), '继续');
+  const progress = () => page.locator('#sample-progress').evaluate((e) => e.style.transform);
+  const paused = await progress();
+  await page.waitForTimeout(180);
+  assert.equal(await progress(), paused);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.click('#listen');
+  await page.waitForFunction(
+    (p) => document.querySelector('#sample-progress').style.transform !== p,
+    paused,
+  );
+  assert.equal(await page.locator('.glint').count(), 0);
+  await click('sample');
+  await page.waitForSelector('#grid');
+  assert.equal(await page.locator('.rail .cube').count(), 8);
+  assert.equal(await page.locator('#listen').getAttribute('aria-pressed'), 'false');
+  await click('home');
+  await page.waitForSelector('#recent button');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await click('patch');
   for (const target of ['claude', 'cursor', 'agents', 'codex']) {
     await page.click('#skill-target [data-choice=' + target + ']');
@@ -47,7 +79,8 @@ try {
     await page.click('#online');
     await page.getByText('已刷新').waitFor();
   }
-  await page.fill('#new-name', '山谷回声');
+  const longName = '山谷回声 · 木琴与钟琴的二重奏 · 第二乐章 · 低音与和声修改版';
+  await page.fill('#new-name', longName);
   await page.click('[data-choice="26.1.2"]');
   await shot('选择游戏版本');
   await page.fill('#query', '26.1.2');
@@ -66,13 +99,34 @@ try {
   await page.waitForTimeout(500);
   assert.equal(JSON.parse(readFileSync(project, 'utf8')).project.gameVersion, '26.1.2');
   await click('home');
-  await page.waitForSelector('#recent button');
-  await page.click('#recent button');
+  const row = page.locator('#recent button').filter({ hasText: '木琴与钟琴' });
+  await row.waitFor();
+  const checkPadding = async () => {
+    await row.hover();
+    const [left, right] = await row.evaluate((e) => {
+      const rect = e.getBoundingClientRect();
+      return [
+        e.querySelector('svg').getBoundingClientRect().left - rect.left,
+        rect.right - e.querySelector('small').getBoundingClientRect().right,
+      ];
+    });
+    console.log('Recent project padding', left, right);
+    assert.ok(Math.abs(left - 14) < 0.5 && Math.abs(right - 14) < 0.5);
+  };
+  await checkPadding();
+  assert.ok(await page.isHidden('#toast'));
+  const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  await page.setViewportSize({ width: 1050, height: 690 });
+  await checkPadding();
+  assert.ok(await row.locator('span').evaluate((e) => e.scrollWidth > e.clientWidth));
+  await shot('最近工程间距');
+  await page.setViewportSize(size);
+  await row.click();
   await page.waitForSelector('#grid');
   assert.match(await page.locator('#project').innerText(), /26\.1\.2/);
   await click('home');
   await page.waitForSelector('[data-a=new]');
-  await click('demo');
+  await click('sketch');
   await page.waitForSelector('#grid');
   await click('play');
   await page.waitForTimeout(350);

@@ -179,15 +179,14 @@ def more():
         click('sample');page.wait_for_selector('#ruler',timeout=8000)
         rule=box('#ruler')
         lane(1);z=zoom()
-        click('mode:ref');click('mode:mix');click('mode:rs')
         page.select_option('#ghost','0')
         assert page.locator('.tile.ghost').count()>0
         click('solo:0');click('solo:1')
         drag((rule['x']+16*z,rule['y']+13),(rule['x']+115*z,rule['y']+13))
         page.keyboard.press('l');click('selectrange')
         print(page.locator('.detail').inner_text())
-        assert '20' in page.locator('.detail').inner_text()
-        baseline=saved_notes(save('prior'));assert len(baseline)==6694
+        assert '17' in page.locator('.detail').inner_text()
+        baseline=saved_notes(save('prior'));assert len(baseline)==405
         click('trial');click('early')
         click('play');page.wait_for_timeout(460)
         clock=page.locator('#clock').inner_text()
@@ -196,11 +195,11 @@ def more():
         click('play');click('discard');assert saved_notes(save('discarded'))==baseline
         click('trial');click('early');click('accept')
         changed=saved_notes(save('adopted'))
-        assert len(changed)==6694
+        assert len(changed)==405
         diff=[(a,b) for a,b in zip(baseline,changed) if a!=b]
-        assert len(diff)==20 and all(b==(1,a[1]-1,a[2],a[3]) for a,b in diff)
+        assert len(diff)==17 and all(b==(1,a[1]-1,a[2],a[3]) for a,b in diff)
         click('undo');assert saved_notes(save('undone'))==baseline
-        print('sample: 20 / 6694 changed, discard and undo restored all; audition controls OK')
+        print('sample: 17 / 405 changed, discard and undo restored all; audition controls OK')
         click('home')
     for fmt in ['mid','nbs','wav']:
         with page.expect_file_chooser() as fc:click('import')

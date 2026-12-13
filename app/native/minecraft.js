@@ -112,9 +112,9 @@ export async function mediaAt(dir, legacy = dir, game) {
       : null;
   });
   return {
-    ...(local ?? {}),
-    notes: local?.notes ?? [],
-    lyrics: local?.lyrics ?? [],
+    // Only older projects with ref.sample need the legacy reference audio.
+    ref: local?.ref,
+    peaks: local?.peaks,
     bank: source?.bank ?? null,
     blocks,
     version: selected?.version ?? (source?.bank ? 'local' : 'builtin'),

@@ -137,7 +137,7 @@ def run():
     page.wait_for_selector('[data-a=new]')
     if page.locator('[data-a=sample]').count():
         click('sample');page.wait_for_selector('#grid')
-        click('arrange');shot('宿敌多轨')
+        click('arrange');shot('原创示例多轨')
     print(width,'passed',errors)
     assert not errors
 with sync_playwright() as pw:

@@ -1,4 +1,4 @@
-﻿* {
+* {
   box-sizing: border-box;
 }
 :root {
@@ -208,8 +208,17 @@ h1 {
 }
 #recent button {
   font-size: 13px;
-  height: 38px;
-  padding-left: 0;
+  height: 40px;
+  padding-inline: 14px;
+  gap: 12px;
+}
+#recent span {
+  min-width: 0;
+}
+#recent svg,
+#recent small {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 .bottomline,
 .featureTitle,

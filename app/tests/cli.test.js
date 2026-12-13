@@ -81,6 +81,12 @@ test('independent CLI without PATH, GUI, Python or media', (t) => {
   assert.equal(call(['apply', file, '--proposal', out, '--out', 'after.rsn']).tracks, 4);
   assert.ok(call(['apply', 'after.rsn', '--proposal', out, '--dry-run'], true).error);
   assert.ok(call(['new', '--dry-run'], true).error);
+  call(['new', '--game', '26.1.2', '--template', 'sample', '--out', 'original.rsn']);
+  const sample = JSON.parse(readFileSync(join(home, 'original.rsn'), 'utf8')).project;
+  assert.equal(sample.name, '山谷来信');
+  assert.equal(sample.tracks.length, 8);
+  assert.equal(sample.ref, null);
+  assert.deepEqual(sample.lyrics, []);
   const initial = call(['new', '--game', '26.1.2', '--name', 'test', '--out', 'a.rsn']);
   writeFileSync(
     join(home, 'score.json'),

@@ -12,57 +12,12 @@ import { exportDlg, importFile } from './files.js';
 import { update, undo, length, curr } from './history.js';
 import { rail, scale } from './timeline.js';
 import { blank, sketch, clamp, fmt, pad } from '../domain/score.js';
-import { createProject, enter, example, recover, home, save, autosave } from './projects.js';
+import { createProject, enter, recover, home, save, autosave } from './projects.js';
+import { sampleProject } from '../domain/sample.js';
 import { state } from './session.js';
 import { $, btn, ic, pop, tip, dlg, promptText, modal, esc } from './dom.js';
-function art() {
-  const cv = $('#landscape'),
-    w = cv.clientWidth,
-    h = cv.clientHeight;
-  if (!w || !h) return;
-  const d = devicePixelRatio;
-  cv.width = w * d;
-  cv.height = h * d;
-  const g = cv.getContext('2d');
-  g.scale(d, d);
-  const wave = (x, i) =>
-    h *
-    (0.48 +
-      0.075 * Math.sin(x * 6 + i * 0.32) -
-      0.12 * Math.cos(x * 4.9 + 1 + i * 1.1) +
-      0.025 * Math.sin(13 * x + i * 2) +
-      0.016 * Math.sin(22 * x - i * 1.4) +
-      0.007 * Math.cos(48 * x + i * 2) +
-      i * 0.084);
-  g.fillStyle = '#141414';
-  g.fillRect(0, 0, w, h);
-  let rad = Math.min(w, h) * 0.085,
-    cx = 0.67 * w,
-    cy = 0.29 * h;
-  g.save();
-  g.beginPath();
-  g.arc(cx, cy, rad, 0, 7);
-  g.clip();
-  for (let i = 0; i < rad * 2; i += 2.4) {
-    g.fillStyle = 'rgba(246,246,241,' + (0.96 - (i / (rad * 2)) * 0.32) + ')';
-    g.fillRect(cx - rad, cy - rad + i, rad * 2, 2);
-  }
-  g.restore();
-  for (let i = -1; i < 4; i++) {
-    let inc = 5 + i * 0.45;
-    for (let j = 0; j < w; j += inc) {
-      const y = wave(j / w, i);
-      g.fillStyle = '#141414';
-      g.fillRect(j, y, inc + 0.6, h);
-      for (let k = 0; k < 45; k++) {
-        const opacity =
-          (1 - k / 45) ** 2 * (0.58 + i * 0.1) * (0.72 + 0.25 * Math.cos(j / 28 + k * 0.18 + i));
-        g.fillStyle = 'rgba(238,238,238,' + opacity + ')';
-        g.fillRect(j, Math.round(y / inc) * inc + k * inc, inc - 1.4, inc - 1.5);
-      }
-    }
-  }
-}
+import { drawLandscape } from './landscape.js';
+import { stopShowcase } from './showcase.js';
 $('#entries').innerHTML = [
   ['new', 'plus', '新建工程', 'Ctrl N'],
   ['import', 'import', '导入素材', '音频 / MIDI / NBS'],
@@ -124,6 +79,7 @@ function menus(j, el) {
   pop(rect.x, rect.bottom + 5, items);
 }
 function act(action, el) {
+  if (!$('#home').hidden) stopShowcase();
   const [a, b] = action.split(':'),
     r = +b;
   if (
@@ -164,16 +120,14 @@ function act(action, el) {
       );
     case 'new':
       return createProject(blank());
-    case 'demo':
     case 'sketch':
       return enter(sketch(), {
         guide: 1,
         z: clamp(Math.floor((innerWidth - rail() - 8) / 62), 8, 40),
       });
     case 'sample': {
-      if (!D.notes.length) return tip('本地素材包未包含宿敌');
       const z = clamp(Math.floor((innerWidth - 310) / 120), 7, 24);
-      return enter(example(), { z, cursor: 616, scroll: z * 600 });
+      return enter(sampleProject(), { z });
     }
     case 'recent':
       return recover(b);
@@ -515,7 +469,7 @@ document.addEventListener('keydown', (e) => {
     act(action);
   }
 });
-window.onresize = () => ($('#studio').hidden ? art() : render());
+window.onresize = () => ($('#studio').hidden ? drawLandscape() : render());
 
 document.ondragover = (e) => e.preventDefault();
 document.ondrop = (e) => {
@@ -524,4 +478,4 @@ document.ondrop = (e) => {
 };
 home();
 
-export { act, art };
+export { act };

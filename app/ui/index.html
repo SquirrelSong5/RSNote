@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="blocks.css" />
     <link rel="stylesheet" href="window.css" />
     <link rel="stylesheet" href="choices.css" />
+    <link rel="stylesheet" href="showcase.css" />
   </head>
   <body>
     <main id="home">
@@ -42,14 +43,18 @@
         </div>
       </section>
       <section class="feature">
-        <canvas id="landscape"></canvas>
-        <div class="featureTitle"><span>示例工程</span><span>04:23</span></div>
+        <div id="landscape" aria-hidden="true"></div>
+        <div class="featureTitle"><span>原创示例</span><span id="sample-time"></span></div>
         <div class="featureCaption">
           <div>
-            <h2>天龙八部之宿敌</h2>
-            <p>许嵩　 ·　16 条音轨　 ·　6,694 个音符</p>
+            <h2></h2>
+            <p></p>
           </div>
-          <button class="white" data-a="sample">打开副本</button>
+          <div class="sample-controls">
+            <button id="listen" type="button">试听</button>
+            <button class="white" data-a="sample">打开副本</button>
+          </div>
+          <div aria-hidden="true" class="sample-meter"><i id="sample-progress"></i></div>
         </div>
       </section>
     </main>
