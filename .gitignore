@@ -1,0 +1,25 @@
+node_modules/
+.local/
+release/
+test-output/
+*.log
+__pycache__/
+# Private verification artifacts and local projects
+/docs/local/
+/app/验收/
+*.rsn
+*.rsnp
+*.bak
+*.mp3
+*.wav
+*.ogg
+*.jar
+media.json
+.env*
+.DS_Store
+
+*.mid
+*.nbs
+*.lrc
+*.icns
+*.ico

@@ -1,0 +1,55 @@
+<img src="app/ui/rsnote.svg" alt="RSNote" width="84">
+
+# RSNote
+
+RSNote 是一款面向 Minecraft 音符盒创作者的离线桌面编曲工具。左侧选音轨，中间写音或编排片段，底部查看全曲。横向一格是一红石刻，按标称速度为 0.1 秒。
+
+## 可以做什么
+
+- **写音与编排**　25 个调音值，20 种原版音色。每种音色都有固定颜色、乐器图标、代表底座方块和中文名称。支持混合音色、参照音、框选、移动和拆分。
+- **听辨与调整**　自然、延音、渐弱和轮奏可展开查看实际触发。支持多轨独奏、循环、参考原曲、LRC 歌词和手动标记。
+- **安全试改**　可对比改前改后，采用或放弃整组改动。支持撤销、自动草稿、备份恢复及带版本校验的外部建议。
+- **文件交换**　读写 .rsn、MIDI、NBS，导入参考音频和 .rsnp，导出 WAV。支持深浅主题和一体化窗口栏。
+
+## 从源码运行
+
+使用 Node.js 24、npm 和 Python 3.10 或更新版本。项目使用 Electron 和 Web Audio，编辑时无需联网。首次安装依赖与下载 Electron 运行时需要网络。
+
+```sh
+git clone https://github.com/SquirrelSong5/RSNote.git
+cd RSNote/app
+npm ci
+npm test
+```
+
+**启动前需从自己的游戏安装生成本地素材包。** 当前适配 Minecraft Java 版 26.1.2 和资源索引 30。需要完整的客户端 JAR、assets/indexes/30.json 和对应的 assets/objects。使用默认游戏目录时，在 app 目录执行以下命令。macOS 可将 python 换成 python3。
+
+```sh
+python scripts/assets.py
+npm start
+```
+
+自定义游戏目录时，按本机路径填写。启动器使用版本隔离时可用 --jar 单独指定客户端文件。
+
+```powershell
+python scripts/assets.py --game "D:\Games\.minecraft" --jar "D:\Games\.minecraft\versions\26.1.2\26.1.2.jar"
+```
+
+## 试写第一句
+
+1. 在首页打开「试写四轨小样」。空格播放，点击轨名切换声部，M 静音，S 独奏。
+2. 点画笔旁的乐器，试听后拖动音色到空格，或拖到已有音符上替换它。拖音符右边缘调整时长，按 D 查看每次实际触发。
+3. 切换到「编排」移动片段。播放时拖动底部全曲可自由查看其他位置，重新播放或点击时间尺恢复跟随。
+4. Ctrl+S 保存工程。macOS 可用 ⌘。右上角的太阳或月亮按钮可切换主题。
+
+## 构建与测试
+
+在 app 目录执行 `npm run pack -- --local` 生成当前平台的目录版，并将素材单独安装到当前用户的数据目录。仅构建代码用 `npm run pack`。Windows x64 输出为 `release/RSNote-win-x64/RSNote.exe`，macOS 为 `release/RSNote.app`。保留完整目录。构建脚本不会覆盖已有产物。
+
+Windows x64 已实测。macOS 已提供构建和本地签名路径，尚未在 Mac 上验证。详见 [构建与测试](docs/构建与测试.md)。
+
+[使用指南与 CLI](docs/使用指南.md) · [创作术语](docs/术语.md) · [客户端架构](docs/架构.md)
+
+## 许可与素材
+
+RSNote 源码和原创应用图标采用 [MIT 许可证](LICENSE)。第三方依赖遵循各自许可。仓库不包含游戏采样、方块贴图、私人录音、歌词、用户工程或本地素材包。公开版本提供四轨小样。此项目为独立创作工具，与 Mojang 或 Microsoft 无隶属关系。

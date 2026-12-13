@@ -1,0 +1,77 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RSNote · 红石音乐编辑器</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="blocks.css" />
+    <link rel="stylesheet" href="window.css" />
+  </head>
+  <body>
+    <main id="home">
+      <div class="home-window"><button class="theme-switch"></button></div>
+      <section class="start">
+        <div class="brand"><img src="rsnote.svg" alt="" width="26" height="26" />RSNote</div>
+        <div class="startbody">
+          <h1>开始创作</h1>
+          <div id="entries"></div>
+          <h3>最近工程</h3>
+          <div id="recent"></div>
+        </div>
+        <div class="bottomline">红石音乐编辑器 <span>桌面版 1.1</span></div>
+      </section>
+      <section class="feature">
+        <canvas id="landscape"></canvas>
+        <div class="featureTitle"><span>示例工程</span><span>04:23</span></div>
+        <div class="featureCaption">
+          <div>
+            <h2>天龙八部之宿敌</h2>
+            <p>许嵩　 ·　16 条音轨　 ·　6,694 个音符</p>
+          </div>
+          <button class="white" data-a="sample">打开副本　↗</button>
+        </div>
+      </section>
+    </main>
+    <main id="studio" hidden>
+      <header>
+        <button class="mark" data-a="home" title="返回开始页">
+          <img src="rsnote.svg" alt="" width="26" height="26" />
+        </button>
+        <div id="menus"></div>
+        <button id="project" data-a="rename"></button>
+        <div class="fill"></div>
+        <div id="session"></div>
+        <button class="theme-switch"></button>
+      </header>
+      <div id="transport"></div>
+      <section id="workspace">
+        <aside id="trackList"></aside>
+        <div id="upper">
+          <div id="axis"></div>
+          <div id="arrange"></div>
+          <div id="lower"></div>
+        </div>
+      </section>
+      <div id="overview">
+        <div id="summary"></div>
+        <div id="navigator">
+          <canvas></canvas>
+          <div id="window"></div>
+          <i></i>
+        </div>
+      </div>
+      <footer></footer>
+    </main>
+    <input id="file" type="file" hidden />
+    <div id="popup" hidden></div>
+    <dialog></dialog>
+    <div role="status" id="toast" hidden></div>
+    <script type="module" src="boot.js"></script>
+  </body>
+</html>

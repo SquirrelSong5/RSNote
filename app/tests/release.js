@@ -1,0 +1,164 @@
+import { _electron } from 'playwright-core';
+import { resolve, join } from 'node:path';
+import {
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  mkdirSync,
+  mkdtempSync,
+  writeFileSync,
+} from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { readNbs } from '../domain/codecs.js';
+import { all, sketch, uid } from '../domain/score.js';
+mkdirSync('test-output/shots', { recursive: true });
+const profile = mkdtempSync(resolve('test-output/package-'));
+const executablePath = resolve(process.env.RSNOTE_DIST || 'release/RSNote-win-x64', 'RSNote.exe');
+copyFileSync('.local/media.json', join(profile, 'media.json'));
+const rsn = join(profile, 'test.rsn'),
+  proposal = join(profile, 'change.rsnp');
+const errors = [],
+  dialogs = [];
+async function launch() {
+  const app = await _electron.launch({
+    executablePath,
+    args: ['--user-data-dir=' + profile],
+    timeout: 16000,
+  });
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(5000);
+  page.on('pageerror', (e) => {
+    errors.push(e.message);
+    console.log(e.stack);
+  });
+  page.on('dialog', (d) => {
+    dialogs.push(d.message());
+    console.log(d.message());
+    d.accept();
+  });
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showSaveDialog = async (_, opts) => ({
+      filePath: dir + '/test.' + opts.filters[0].extensions[0],
+    });
+  }, profile);
+  const click = (a) =>
+    page
+      .locator('[data-a="' + a + '"]')
+      .first()
+      .click();
+  const shot = async (n) => {
+    await page.mouse.move(400, 12);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: 'test-output/shots/' + n + '.png', scale: 'css' });
+  };
+  const load = async (path) => page.locator('#file').setInputFiles(path);
+  return { app, page, click, shot, load };
+}
+async function wait(f) {
+  for (let n = 0; n < 120; n++) {
+    if (f()) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw Error('timeout ' + f);
+}
+const saved = () => JSON.parse(readFileSync(rsn, 'utf8')).project;
+const a = await launch();
+try {
+  const { page, click, shot, load } = a;
+  console.log(
+    profile,
+    await a.app.evaluate(({ app }) => [app.isPackaged, app.getPath('userData')]),
+  );
+  await page.waitForSelector('[data-a=new]');
+  await shot('桌面首页');
+  const legacy = join(profile, 'legacy.rsn');
+  writeFileSync(
+    legacy,
+    JSON.stringify({ format: 'RSNote-prototype-1', project: { ...sketch(), revision: uid() } }),
+  );
+  await load(legacy);
+  await page.waitForSelector('#grid');
+  assert.equal(await page.locator('.rail .cube').count(), 4);
+  await click('save');
+  await wait(() => existsSync(rsn));
+  assert.equal(all(saved()).length, 70);
+  execFileSync('python', [
+    'rsnote.py',
+    rsn,
+    '--track',
+    '1',
+    '--start',
+    '0',
+    '--end',
+    '2',
+    '--shift',
+    '1',
+    '--voice',
+    'flute',
+    '--out',
+    proposal,
+  ]);
+  await load(proposal);
+  await click('before');
+  await click('play');
+  await page.waitForTimeout(310);
+  await click('after');
+  await click('play');
+  await shot('外部试改');
+  await click('accept');
+  await click('save');
+  await wait(() => existsSync(rsn + '.bak') && all(saved())[0].t === 1);
+  assert.equal(all(saved())[0].i, 2);
+  await load(proposal);
+  await wait(() => dialogs.some((t) => t.includes('版本不一致')));
+  await click('undo');
+  await click('save');
+  await wait(() => all(saved())[0].t === 0);
+  await click('solo:3');
+  await click('export');
+  await page.selectOption('#format', 'nbs');
+  await page.check('#audible');
+  await page.click('dialog button[type=submit]');
+  const nbs = join(profile, 'test.nbs');
+  await wait(() => existsSync(nbs));
+  assert.equal(readNbs(readFileSync(nbs)).flatMap((r) => r.ns).length, 10);
+  const lrc = join(profile, 'test.lrc');
+  writeFileSync(lrc, '[00:00.10]第一句\n[00:02.20]第二句');
+  await load(lrc);
+  await page.waitForSelector('.lyric');
+  await page.setViewportSize({ width: 1050, height: 680 });
+  await shot('小屏歌词');
+  await click('add');
+  await page.click('[data-sound="19"]');
+  await page.click('dialog button[type=submit]');
+  await page.waitForSelector('[data-r="4"]');
+  await a.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  await wait(() => page.isClosed());
+  console.log('package save, backup, CLI, stale patch, undo, solo-only NBS, LRC and close OK');
+} finally {
+  if (!a.page.isClosed()) await a.app.close();
+}
+await new Promise((r) => setTimeout(r, 1000));
+const b = await launch();
+try {
+  await b.page.click('#recent button');
+  await b.page.waitForSelector('[data-r="4"]');
+  assert.equal(await b.page.locator('.lyric').count(), 2);
+  assert.ok((await b.page.locator('[data-r="4"] .voice').innerText()).includes('氧化的铜块'));
+  await b.shot('重启恢复');
+  await b.click('home');
+  await b.page.waitForSelector('[data-a=new]');
+  if (await b.page.locator('[data-a=sample]').count()) {
+    await b.click('sample');
+    await b.page.waitForSelector('#grid');
+    await b.shot('宿敌写音');
+    await b.click('arrange');
+    await b.shot('宿敌编排');
+  }
+  console.log('restart recovery and demo OK');
+  assert.deepEqual(errors, []);
+  assert.equal(dialogs.length, 1);
+} finally {
+  await b.app.close();
+}

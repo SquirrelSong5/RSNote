@@ -1,0 +1,149 @@
+/* Keep the native resize edges, Windows snap layout and macOS traffic lights. */
+:root {
+  --control-space: 152px;
+  --window-height: 46px;
+}
+:root[data-platform='darwin'] {
+  --control-space: 14px;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+header,
+.home-window {
+  app-region: drag;
+  height: var(--window-height);
+  padding-right: var(--control-space);
+}
+header button,
+.theme-switch {
+  app-region: no-drag;
+}
+header {
+  gap: 10px;
+}
+[data-platform='darwin'] header {
+  padding-left: 88px;
+}
+.home-window {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.theme-switch {
+  width: 33px;
+  height: 30px;
+  padding: 0;
+  color: light-dark(#474b54, #cbcbcb);
+}
+header .theme-switch {
+  margin-left: 3px;
+}
+#project {
+  max-width: min(30%, calc(100vw - 770px));
+}
+#home .start {
+  padding-top: max(48px, 5vh);
+}
+#home .feature {
+  padding-top: max(52px, 6vh);
+}
+@media (max-width: 1140px) {
+  header {
+    gap: 6px;
+  }
+  #menus button {
+    padding: 0 7px;
+  }
+  #project {
+    max-width: 18%;
+  }
+  [data-platform='darwin'] #project {
+    left: 54%;
+  }
+}
+@media (max-height: 750px) {
+  #home #recent {
+    max-height: 16vh;
+  }
+  #home .start h3 {
+    margin-top: 18px;
+  }
+}
+[data-theme='light'] #landscape {
+  filter: invert(1) sepia(0.08) hue-rotate(175deg);
+}
+[data-theme='light'] .feature:after {
+  background: linear-gradient(transparent, #f1f2f4 86%);
+}
+[data-theme='light'] #grid .tile:not(.ghost) {
+  color: #171a20;
+  box-shadow: inset 0 0 0 1px #15243e26;
+}
+[data-theme='light'] #grid .tile.chosen {
+  box-shadow:
+    0 0 0 1px white,
+    0 0 0 2px #222;
+}
+[data-theme='light'] #grid .tile.ghost {
+  border-color: color-mix(in srgb, var(--tone) 62%, #555);
+}
+[data-theme='light'] .instrumentMark {
+  filter: brightness(0.72) saturate(1.4);
+}
+[data-theme='light'] .focused .voice,
+[data-theme='light'] .rail .voice:hover {
+  color: color-mix(in srgb, var(--tone) 48%, #17191e);
+}
+[data-theme='light'] .pkey {
+  background: #fafafa;
+  color: #363940;
+}
+[data-theme='light'] .pkey.sharp {
+  background: #454a52;
+  color: #fff;
+}
+[data-theme='light'] .pkey.sounding,
+[data-theme='light'] .pkey.overKey {
+  background: #c8d3e5;
+  color: #23252b;
+}
+[data-theme='light'] #grid {
+  background-color: #f9fafb;
+}
+[data-theme='light'] #grid .pitch.sharp {
+  background: #19273909;
+}
+[data-theme='light'] #grid .pitch {
+  box-shadow: inset 0 -1px #20253015;
+}
+[data-theme='light'] #navigator canvas {
+  filter: brightness(0.79) saturate(1.3);
+}
+[data-theme='light'] .clip svg {
+  filter: brightness(0.74) saturate(1.3);
+}
+[data-theme='light'] #overview #window {
+  border-color: #3e4653;
+}
+[data-theme='light'] .tile .spanTag {
+  color: #171a20;
+}
+[data-theme='light'] .entry:first-child small {
+  color: #ccd0d5;
+}
+body:has(dialog[open]) :is(header, .home-window) {
+  app-region: no-drag;
+}
+
+.brand img {
+  width: 34px;
+  height: 34px;
+}
+.mark img,
+.brand img {
+  pointer-events: none;
+}

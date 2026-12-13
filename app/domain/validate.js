@@ -1,0 +1,107 @@
+import { validTail, clamp, spanOf } from './score.js';
+export const validId = (v) => typeof v === 'string' && /^[a-f0-9-]{1,64}$/i.test(v);
+const int = (n, min = 0, max = 360000) => Number.isInteger(n) && n >= min && n <= max;
+const label = (s) => typeof s === 'string' && s.length <= 1024;
+const check = (ok, what) => {
+  if (!ok) throw Error('工程数据无效 · ' + what);
+};
+export function validate(data) {
+  check(
+    data?.format === 'RSNote-prototype-1' && [undefined, 1].includes(data.schema),
+    '格式或版本',
+  );
+  const q = data.project;
+  check(validId(q?.id) && validId(q.revision) && label(q.name), '标识或名称');
+  check(
+    int(q.meter, 2, 8) &&
+      Number.isFinite(q.bpm) &&
+      q.bpm >= 20 &&
+      q.bpm <= 350 &&
+      int(q.origin) &&
+      int(q.shift, -360000),
+    '节拍',
+  );
+  check(
+    Array.isArray(q.marks) &&
+      q.marks.length <= 10000 &&
+      q.marks.every((m) => int(m.t) && label(m.name)),
+    '标记',
+  );
+  check(
+    Array.isArray(q.lyrics) &&
+      q.lyrics.length <= 50000 &&
+      q.lyrics.every(
+        (l) =>
+          Array.isArray(l) && Number.isFinite(l[0]) && l[0] >= 0 && l[0] <= 360000 && label(l[1]),
+      ),
+    '歌词',
+  );
+  check(
+    !q.ref ||
+      (label(q.ref.name) &&
+        (q.ref.sample === true ||
+          (typeof q.ref.data === 'string' &&
+            q.ref.data.length <= 110000000 &&
+            /^[A-Za-z0-9+/=]+$/.test(q.ref.data)))),
+    '原曲',
+  );
+  check(Array.isArray(q.tracks) && int(q.tracks.length, 1, 256), '轨数');
+  const ids = new Set();
+  function unique(id) {
+    check(validId(id) && !ids.has(id), '重复或非法编号');
+    ids.add(id);
+  }
+  let count = 0,
+    hits = 0;
+  for (const tr of q.tracks) {
+    check(
+      label(tr.name) &&
+        int(tr.i, 0, 19) &&
+        Array.isArray(tr.clips) &&
+        tr.clips.length <= 30000 &&
+        [tr.solo, tr.mute, tr.aux].every((x) => x === undefined || typeof x === 'boolean'),
+      '音轨',
+    );
+    let end = 0;
+    for (const c of [...tr.clips].sort((a, b) => a.a - b.a)) {
+      unique(c.id);
+      check(
+        int(c.a, end) &&
+          int(c.b, c.a + 1) &&
+          Array.isArray(c.ns) &&
+          (c.originalEnd == null || int(c.originalEnd, c.a + 1, c.b)),
+        '片段或重叠',
+      );
+      end = c.b;
+      for (const n of c.ns) {
+        unique(n.id);
+        check(
+          int(n.i, 0, 19) &&
+            int(n.k, 0, 24) &&
+            int(n.t, -360000) &&
+            Number.isFinite(n.a) &&
+            n.a >= 0 &&
+            n.a <= 1 &&
+            validTail(n.tail),
+          '音符',
+        );
+        hits += spanOf(n);
+        check(++count <= 60000 && hits <= 500000, '音符数量或延音总长');
+      }
+    }
+  }
+  const v = data.view ?? {},
+    view = {};
+  for (const [k, min, max] of [
+    ['z', 0.025, 64],
+    ['cursor', 0, 360000],
+    ['scroll', 0, 23040000],
+  ])
+    if (Number.isFinite(v[k])) view[k] = clamp(v[k], min, max);
+  for (const k of ['range', 'loop'])
+    if (Array.isArray(v[k]) && v[k].length === 2 && int(v[k][0]) && int(v[k][1], v[k][0] + 1))
+      view[k] = v[k];
+  for (const k of ['writing', 'beat', 'pro']) if (typeof v[k] === 'boolean') view[k] = v[k];
+  for (const k of ['focus', 'guide']) if (int(v[k], 0, q.tracks.length - 1)) view[k] = v[k];
+  return { project: q, view, format: data.format, schema: 1 };
+}

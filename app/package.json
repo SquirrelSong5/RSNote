@@ -1,0 +1,28 @@
+{
+  "name": "rsnote",
+  "productName": "RSNote",
+  "private": true,
+  "version": "1.1.0",
+  "main": "native/main.js",
+  "type": "module",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.js",
+    "pack": "node scripts/pack.js",
+    "e2e": "node tests/run.js",
+    "test:theme": "node tests/theme.js"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "electron": "^45.3.2",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.1",
+    "rcedit": "^5.0.2"
+  },
+  "license": "MIT",
+  "description": "A desktop piano roll for composing Minecraft note block music",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SquirrelSong5/RSNote.git"
+  }
+}

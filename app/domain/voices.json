@@ -1,0 +1,182 @@
+[
+  {
+    "id": "harp",
+    "block": "dirt",
+    "label": "泥土",
+    "name": "竖琴",
+    "octave": 0,
+    "color": "#f0be75",
+    "icon": "M3 3c6 0 7 7 16 1l-1 16H8C6 14 6 8 3 3ZM8 20h12M9 8l2 9M12.5 8l1 9M16 7l-.2 10"
+  },
+  {
+    "id": "pling",
+    "block": "glowstone",
+    "label": "荧石",
+    "name": "电子琴",
+    "octave": 0,
+    "color": "#87adff",
+    "icon": "M2.5 5h19v14h-19zM7 5v8m5-8v8m5-8v8M7 15v4m5-4v4m5-4v4"
+  },
+  {
+    "id": "flute",
+    "block": "clay",
+    "label": "黏土块",
+    "name": "长笛",
+    "octave": 1,
+    "color": "#64d9b4",
+    "icon": "M2 19 18 3l3 3L5 22zM15 6l3 3M17.5 3.5l3 3M6 17l.4.4M8.5 14.5l.4.4M11 12l.4.4M13.5 9.5l.4.4"
+  },
+  {
+    "id": "guitar",
+    "block": "white_wool",
+    "label": "白色羊毛",
+    "name": "吉他",
+    "octave": -1,
+    "color": "#fc9671",
+    "icon": "M12 8c-3-2-5-1-6 2-.2 1.1-1 2-2 2.5-5 2.8 2.5 11.4 6.5 8 .9-.9 1.3-2.3 3-2.5 3-.5 4-3.7 2-6L20 7l2-2-3-3-2 2zM12 13a1.7 1.7 0 1 1-3.4 0 1.7 1.7 0 1 1 3.4 0M5 16l3 3"
+  },
+  {
+    "id": "bass",
+    "block": "oak_planks",
+    "label": "橡木木板",
+    "name": "贝斯",
+    "octave": -2,
+    "color": "#c6a0fa",
+    "icon": "M13 6c-5 0-4 5-8 6-7 2 0 12 5 9 2-1 2-4 4-5l3-2c-4 0-5-2-3-4l5-4 3-1-1-3-4 1-6 6q-1-1 2-3ZM6 14l4 4M9 12l3 3M17 3l-1-1m4 4 1 1"
+  },
+  {
+    "id": "bell",
+    "block": "gold_block",
+    "label": "金块",
+    "name": "钟琴",
+    "octave": 2,
+    "color": "#f4db67",
+    "icon": "M4 17h16l-2-4V9A6 6 0 0 0 6 9v4zM10 20q2 2 4 0M12 2v1M9 10q0-2 2-3"
+  },
+  {
+    "id": "chime",
+    "block": "packed_ice",
+    "label": "浮冰",
+    "name": "风铃",
+    "octave": 2,
+    "color": "#8bdfef",
+    "icon": "M3 7h18L12 2zM5 10v6m3.5-6v10m3.5-10v4m3.5-4v12M19 10v7"
+  },
+  {
+    "id": "basedrum",
+    "block": "stone",
+    "label": "石头",
+    "name": "底鼓",
+    "octave": 0,
+    "color": "#f37e8e",
+    "icon": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0ZM5 18l-2 3m16-3 2 3M12 12v9m-2 0h4"
+  },
+  {
+    "id": "snare",
+    "block": "sand",
+    "label": "沙子",
+    "name": "小鼓",
+    "octave": 0,
+    "color": "#ed99ca",
+    "icon": "M3 10q9-3 18 0v8q-9 4-18 0zM3 10q9 4 18 0M4 12l4 7 4-7 4 7 4-7M4 2l11 7M20 2 9 9"
+  },
+  {
+    "id": "hat",
+    "block": "glass",
+    "label": "玻璃",
+    "name": "踩镲",
+    "octave": 0,
+    "color": "#aed577",
+    "icon": "M12 2v19M3 8q9-6 18 0zM3 12q9-4 18 0zM7 22l5-6 5 6"
+  },
+  {
+    "id": "banjo",
+    "block": "hay_block",
+    "label": "干草捆",
+    "name": "班卓琴",
+    "octave": 0,
+    "color": "#d3d47c",
+    "icon": "M15 15a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM11 9l6-6 3-1 2 2-1 3-2 .5-5 5M6 13l4 4M8 15l7-7"
+  },
+  {
+    "id": "bit",
+    "block": "emerald_block",
+    "label": "绿宝石块",
+    "name": "方波",
+    "octave": 0,
+    "color": "#47c5d0",
+    "icon": "M2 17h4V6h6v11h6V6h4"
+  },
+  {
+    "id": "cow_bell",
+    "block": "soul_sand",
+    "label": "灵魂沙",
+    "name": "牛铃",
+    "octave": 1,
+    "color": "#d39a69",
+    "icon": "M5 19 8 6h8l3 13q-7 4-14 0ZM5 19q7-4 14 0M10 6V3h4v3M11 9l-1 5"
+  },
+  {
+    "id": "didgeridoo",
+    "block": "pumpkin",
+    "label": "南瓜",
+    "name": "迪吉里杜管",
+    "octave": -2,
+    "color": "#a18add",
+    "icon": "M3 17Q8 14 18 2l3 3Q11 15 9 21zM14 7l3 3M11 10l3 3M7 14l4 3"
+  },
+  {
+    "id": "iron_xylophone",
+    "block": "iron_block",
+    "label": "铁块",
+    "name": "铁木琴",
+    "octave": 0,
+    "color": "#b2c6df",
+    "icon": "M4 5v14m4-13v12m4-11v10m4-9v8m4-7v6M2 9h20M2 15h20"
+  },
+  {
+    "id": "xylophone",
+    "block": "bone_block",
+    "label": "骨块",
+    "name": "木琴",
+    "octave": 2,
+    "color": "#dfae51",
+    "icon": "M4 6h16M4 18h16M6 4v16m5-15v14m5-12v10M2 11h20M3 2l6 6m11-6-6 6"
+  },
+  {
+    "id": "trumpet",
+    "block": "copper_block",
+    "label": "铜块",
+    "name": "铜号",
+    "octave": 0,
+    "color": "#feaa82",
+    "icon": "M2 9h12q5 0 7-4v13q-2-4-7-4H7a2.5 2.5 0 0 0 0 5h6a2.5 2.5 0 0 0 0-5M2 7v4M7 6v5m3-5v5m3-5v5"
+  },
+  {
+    "id": "trumpet_exposed",
+    "block": "exposed_copper",
+    "label": "斑驳的铜块",
+    "name": "斑驳铜号",
+    "octave": 0,
+    "color": "#dc8580",
+    "icon": "M2 9h11q5 0 8-4v13q-3-4-8-4H7a2.5 2.5 0 0 0 0 5h5q3 0 3-4M2 7v4M7 5v6m4-6v6M18 9v5"
+  },
+  {
+    "id": "trumpet_weathered",
+    "block": "weathered_copper",
+    "label": "锈蚀的铜块",
+    "name": "锈蚀铜号",
+    "octave": 0,
+    "color": "#84c798",
+    "icon": "M2 9h12q5 0 7-4v13q-2-4-7-4H8a2.5 2.5 0 0 0 0 5h7M2 7v4M6 6v5m4-5v5m4-5v5M17 11l2 1"
+  },
+  {
+    "id": "trumpet_oxidized",
+    "block": "oxidized_copper",
+    "label": "氧化的铜块",
+    "name": "氧化铜号",
+    "octave": 0,
+    "color": "#51b8a8",
+    "icon": "M2 9h12q5 0 7-4v13q-2-4-7-4H7a2.5 2.5 0 0 0 0 5h9M2 7v4M7 5v6m5-6v6M17 10v3m2-5v7"
+  }
+]

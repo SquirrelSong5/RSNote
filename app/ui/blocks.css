@@ -1,0 +1,95 @@
+#recent {
+  max-height: 24vh;
+  overflow: auto;
+}
+.cube {
+  display: inline-block;
+  position: relative;
+  width: 26px;
+  height: 30px;
+  flex: none;
+  pointer-events: none;
+}
+.cube img {
+  position: absolute;
+  width: 50%;
+  height: 50%;
+  image-rendering: pixelated;
+  transform-origin: 0 0;
+  left: 0;
+  top: 25%;
+  transform: skewY(30deg);
+  filter: brightness(0.91);
+}
+.cube img:nth-child(2) {
+  left: 50%;
+  top: 50%;
+  transform: skewY(-30deg);
+  filter: brightness(0.68);
+}
+.cube img:last-child {
+  left: 50%;
+  top: 0;
+  transform: matrix(1, 0.577, -0.866, 0.5, 0, 0);
+  filter: none;
+}
+dialog:has(.bank) {
+  width: 820px;
+}
+.bank button {
+  gap: 10px;
+  padding: 0 12px;
+}
+.bank small,
+.tone small,
+.name .voice small {
+  color: light-dark(#596271, #aaa);
+  font-size: 11px;
+}
+.bank .cube,
+.tone .cube {
+  margin-left: auto;
+}
+.tone.on small,
+.tone.moving small {
+  color: light-dark(#373e49, #ccc);
+}
+.tones .tone {
+  height: 40px;
+  gap: 9px;
+  padding: 0 12px;
+}
+.tones .tone small {
+  min-width: 56px;
+  text-align: right;
+}
+.name .voice {
+  gap: 5px;
+}
+.rail .cube,
+.paint .cube,
+.tone .cube {
+  width: 20px;
+  height: 23px;
+}
+.name .voice small {
+  font-size: 10px;
+}
+.rail .instrument {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.rail .instrument .instrumentMark {
+  height: 16px;
+}
+@media (max-width: 1150px) {
+  .paint .cube {
+    display: none;
+  }
+  .name .voice {
+    gap: 3px;
+    font-size: 11px;
+  }
+}

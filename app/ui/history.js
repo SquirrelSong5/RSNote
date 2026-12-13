@@ -1,0 +1,83 @@
+import { validate } from '../domain/validate.js';
+import { autosave } from './projects.js';
+import { render, revealTrack } from './workspace.js';
+import { uid } from '../domain/score.js';
+import { tip } from './dom.js';
+import { audioRef, hush, refreshAudio, decodeRef } from './audio.js';
+import { state } from './session.js';
+const curr = () => state.p.tracks[state.focus],
+  findClip = (id) => state.p.tracks.flatMap((r) => r.clips).find((c) => c.id === id),
+  editing = () => state.edit && findClip(state.edit);
+function length() {
+  return Math.max(
+    1,
+    ...state.p.tracks.map((t) => Math.max(0, ...t.clips.map((c) => c.b))),
+    state.p.ref ? Math.ceil(audioRef.duration * 10 + state.p.shift) : 0,
+  );
+}
+function snap() {
+  return {
+    tracks: structuredClone(state.p.tracks),
+    marks: structuredClone(state.p.marks),
+    bpm: state.p.bpm,
+    origin: state.p.origin,
+    meter: state.p.meter,
+    shift: state.p.shift,
+    lyrics: state.p.lyrics,
+    ref: state.p.ref,
+    name: state.p.name,
+  };
+}
+function push(label, s = snap()) {
+  state.historyList.push({ label, s });
+  if (state.historyList.length > 32) state.historyList.shift();
+  state.future = [];
+}
+function update(label, fn) {
+  if (state.trial) return tip('先采用或放弃试改');
+  const prior = snap(),
+    focus = state.focus;
+  try {
+    fn();
+    validate({ format: 'RSNote-prototype-1', project: state.p });
+  } catch (error) {
+    Object.assign(state.p, prior);
+    state.focus = focus;
+    state.selected = [];
+    state.sel = [];
+    render();
+    tip(error.message);
+    return;
+  }
+  push(label, prior);
+  changed();
+}
+function changed() {
+  hush();
+  state.p.revision = uid();
+  state.dirty = true;
+  refreshAudio();
+  render();
+  autosave();
+}
+async function undo(re = false) {
+  if (state.trial) return tip('先采用或放弃试改');
+  const a = re ? state.future : state.historyList,
+    b = re ? state.historyList : state.future;
+  if (!a.length) return;
+  let { label, s } = a.pop();
+  b.push({ label, s: snap() });
+  if (s.ref !== state.p.ref) await decodeRef(s.ref);
+  Object.assign(state.p, s);
+  state.focus = Math.min(state.focus, state.p.tracks.length - 1);
+  state.sel = state.sel.filter(findClip);
+  state.selected = [];
+  if (state.edit && !curr().clips.some((c) => c.id === state.edit)) state.edit = null;
+  if (curr().aux) state.fold = false;
+  state.library = null;
+  changed();
+  revealTrack();
+  tip((re ? '重做　' : '撤销　') + label);
+}
+
+export { length, curr, update, snap, push, changed, findClip, undo };

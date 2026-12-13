@@ -1,0 +1,92 @@
+import { open, rename, unlink, readFile, readdir, stat, mkdir } from 'node:fs/promises';
+import { join, dirname } from 'node:path';
+import { validate, validId } from '../domain/validate.js';
+import { createHash } from 'node:crypto';
+
+export const hash = (data) => createHash('sha256').update(data).digest('hex');
+async function existing(path) {
+  try {
+    return await readFile(path);
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+  }
+}
+async function replace(path, data) {
+  const tmp = path + '.' + crypto.randomUUID() + '.tmp';
+  const file = await open(tmp, 'wx', 0o600);
+  try {
+    try {
+      await file.writeFile(data);
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    await rename(tmp, path);
+  } finally {
+    await unlink(tmp).catch(() => {});
+  }
+}
+export async function atomic(path, data, { backup = false, expected } = {}) {
+  await mkdir(dirname(path), { recursive: true });
+  const prior = backup || expected ? await existing(path) : null;
+  if (expected && (!prior || hash(prior) !== expected))
+    throw Error('文件已在外部修改或移动，请另存为');
+  if (prior && prior.equals(Buffer.from(data))) return;
+  if (prior && backup) {
+    let valid = true;
+    try {
+      validate(JSON.parse(prior));
+    } catch {
+      valid = false;
+    }
+    if (valid) await replace(path + '.bak', prior);
+  }
+  await replace(path, data);
+}
+export function serialize(data) {
+  const text = JSON.stringify(validate(data));
+  if (Buffer.byteLength(text) > 134217728) throw Error('工程超过 128 MiB');
+  return text;
+}
+export class Drafts {
+  constructor(dir) {
+    this.dir = dir;
+  }
+  path(id) {
+    if (!validId(id)) throw Error('工程编号无效');
+    return join(this.dir, id + '.rsn');
+  }
+  async write(data) {
+    const text = serialize(data),
+      path = this.path(data.project.id);
+    await atomic(path, text, { backup: true });
+  }
+  async read(id) {
+    const path = this.path(id);
+    for (const suffix of ['', '.bak']) {
+      try {
+        const result = validate(JSON.parse(await readFile(path + suffix, 'utf8')));
+        if (result.project.id === id) return { ...result, backup: !!suffix };
+      } catch {}
+    }
+    throw Error('无法恢复该草稿');
+  }
+  async recent() {
+    await mkdir(this.dir, { recursive: true });
+    const list = [];
+    for (const file of await readdir(this.dir)) {
+      const id = file.split('.')[0];
+      if (!validId(id) || !/^[-a-f0-9]+\.rsn(\.bak)?$/i.test(file) || list.some((r) => r.id === id))
+        continue;
+      try {
+        const { project, backup } = await this.read(id);
+        list.push({
+          id,
+          name: project.name + (backup ? ' · 备份' : ''),
+          date: (await stat(this.path(id) + (backup ? '.bak' : ''))).mtimeMs,
+        });
+      } catch {}
+    }
+    return list.sort((a, b) => b.date - a.date);
+  }
+}

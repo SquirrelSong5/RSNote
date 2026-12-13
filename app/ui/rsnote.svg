@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="shell" x2=".35" y2="1">
+      <stop stop-color="#37373f"/><stop offset="1" stop-color="#101016"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".25" y2="1">
+      <stop stop-color="#ff8270"/><stop offset=".52" stop-color="#ff4341"/><stop offset="1" stop-color="#ed213e"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#c12a3a"/><stop offset="1" stop-color="#860f2e"/>
+    </linearGradient>
+    <g id="bar">
+      <path fill="url(#edge)" d="M0 0 22-15v159L0 159z"/>
+      <path fill="url(#face)" d="M-41-8 0 0v159l-41-9z"/>
+      <path fill="#ffb39a" d="M-41-8l22-15 41 8L0 0z"/>
+    </g>
+  </defs>
+  <rect x="14" y="16" width="484" height="484" rx="112" fill="#09090e"/>
+  <rect x="14" y="12" width="484" height="480" rx="112" fill="url(#shell)" stroke="#ffffff" stroke-opacity=".18" stroke-width="5"/>
+  <use href="#bar" x="109" y="243"/>
+  <use href="#bar" x="187" y="164"/>
+  <use href="#bar" x="265" y="111"/>
+  <use href="#bar" x="343" y="180"/>
+  <use href="#bar" x="421" y="252"/>
+</svg>
