@@ -58,7 +58,11 @@ export async function render(ns, p, media, start, end, mix = 'score') {
     ref = await decode(Buffer.from(encoded, 'base64'));
     end ??= Math.ceil((ref.data.length * 10) / ref.sampleRate) + p.shift;
   }
-  const last = Math.max(0, ...p.tracks.map((t) => t.clips.reduce((b, c) => Math.max(b, c.b), 0)));
+  const last = Math.max(
+    0,
+    ...(p.cues ?? []).map((c) => c.t + Math.ceil(c.duration * 10)),
+    ...p.tracks.map((t) => t.clips.reduce((b, c) => Math.max(b, c.b), 0)),
+  );
   const ticks = (end ?? last) - start;
   if (ticks <= 0 || ticks > 18000) throw Error('请指定不超过 30 分钟的时间范围');
   const result = new Float32Array((ticks + 20) * 3200);
@@ -73,10 +77,14 @@ export async function render(ns, p, media, start, end, mix = 'score') {
   }
   if (ref) layer(ref, (p.shift - start) * 3200, 1, mix === 'ref' ? 0.8 : 0.44);
   if (mix !== 'ref') {
+    for (const c of p.cues ?? [])
+      if (c.t < start + ticks && c.t + c.duration * 10 > start)
+        layer(await decode(Buffer.from(c.ogg, 'base64')), (c.t - start) * 3200, 1, c.volume * 0.68);
     const buffers = new Map();
     for (const n of ns) {
       if (!buffers.has(n.i)) {
-        const sample = media.bank?.[voices[n.i].id];
+        const sample =
+          p.samples?.find((s) => s.id === voices[n.i].id)?.ogg ?? media.bank?.[voices[n.i].id];
         buffers.set(
           n.i,
           sample

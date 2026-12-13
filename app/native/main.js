@@ -10,11 +10,12 @@ import { Preferences } from './preferences.js';
 
 import { pathToFileURL } from 'node:url';
 import { Drafts, atomic, serialize, hash } from './storage.js';
-import { assets, mediaAt } from './minecraft.js';
+import { archive, readPack, makeCue, makeSample, makePack, installPack } from './samples.ts';
+import { assets, mediaAt, textures, packVersion } from './minecraft.js';
 import { readSkill, manageSkill } from './skills.js';
 app.setName('RSNote');
 if (process.platform === 'win32') app.setAppUserModelId('RSNote.Desktop');
-const root = app.getAppPath(),
+const root = join(import.meta.dirname, '..'),
   page = pathToFileURL(join(root, 'ui/index.html')).href;
 const profile = app.getPath('userData');
 const prefs = new Preferences(profile, app.getPath('documents'));
@@ -67,8 +68,28 @@ function handle(channel, fn) {
   });
 }
 handle('repository', () => shell.openExternal('https://github.com/SquirrelSong5/RSNote'));
-handle('skill', (target, action) => manageSkill(readSkill(root), target, action));
-const legacy = app.isPackaged ? profile : join(root, '.local');
+handle('skill', (target, action) => manageSkill(readSkill(app.getAppPath()), target, action));
+const legacy = app.isPackaged ? profile : join(app.getAppPath(), '.local');
+handle('textures', (game, ids) => textures(profile, game, ids));
+handle('zip', archive);
+handle('community', async (action, payload) =>
+  (await import('./community.ts')).community(action, payload),
+);
+handle('sample', async (action, value) => {
+  if (action === 'cue') return makeCue(value);
+  if (action === 'add') return makeSample(value);
+  if (action === 'import') return readPack(value);
+  if (action === 'export') return makePack(value, await packVersion(profile, value.gameVersion));
+  if (action === 'install') {
+    const { filePaths, canceled } = await dialog.showOpenDialog(win, {
+      title: '选择 Java 存档文件夹 · 将新增 resources.zip',
+      properties: ['openDirectory'],
+    });
+    if (canceled) return false;
+    return installPack(filePaths[0], value, await packVersion(profile, value.gameVersion));
+  }
+  throw Error('未知音色操作');
+});
 handle('media', (game) => mediaAt(profile, legacy, game));
 handle('assets', (action, id) => assets(profile, action, id, legacy));
 handle('draft', (data) => drafts.write(data));
@@ -139,7 +160,7 @@ async function choose(name, ext) {
 handle('save', async (data, as) => {
   const { id, name } = data.project,
     link = library.links.get(id),
-    previous = !as && link?.writable && link;
+    previous = !as && link?.writable === true && link;
   if (link) data.project.id = link.fileId;
   const text = serialize(data);
   const path = previous?.path || (await choose(name + '.rsn', 'rsn'));
@@ -153,7 +174,7 @@ handle('save', async (data, as) => {
     backup: true,
     expected: same && (!as || existsSync(path)) ? link.digest : undefined,
   });
-  await library.bind(id, path, data.project, hash(text), true);
+  await library.bind(id, path, data.project, hash(text));
   return true;
 });
 handle('output', async (name, data) => {
@@ -161,7 +182,21 @@ handle('output', async (name, data) => {
   if (
     !(data instanceof Uint8Array) ||
     data.length > 134217728 ||
-    !['mid', 'wav', 'nbs'].includes(ext)
+    ![
+      'mid',
+      'wav',
+      'nbs',
+      'ogg',
+      'mp3',
+      'flac',
+      'zip',
+      'litematic',
+      'nbt',
+      'csv',
+      'json',
+      'schem',
+      'mcfunction',
+    ].includes(ext)
   )
     throw Error('导出数据无效');
   const path = await choose(name, ext);
@@ -186,13 +221,13 @@ ipcMain.on('flushed', (event, ok) => {
 const overlay = (light) => ({
   height: 46,
   color: '#00000000',
-  symbolColor: light ? '#27292f' : '#dedede',
+  symbolColor: light ? '#292929' : '#dedede',
 });
 ipcMain.on('theme', (event, mode) => {
   if (!trusted(event) || !['light', 'dark'].includes(mode)) return;
   nativeTheme.themeSource = mode;
   if (process.platform === 'win32') win.setTitleBarOverlay(overlay(mode === 'light'));
-  win.setBackgroundColor(mode === 'light' ? '#fafafa' : '#171717');
+  win.setBackgroundColor(mode === 'light' ? '#e9e9e9' : '#171717');
 });
 function createWindow() {
   win = new BrowserWindow({

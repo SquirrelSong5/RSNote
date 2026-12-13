@@ -90,11 +90,12 @@ export class Library {
     }
     return [...entries, ...this.files.values()].sort((a, b) => b.date - a.date);
   }
-  async bind(id, path, project, digest, writable = false) {
-    const link = { path, digest, writable, revision: project.revision, fileId: project.id };
-    this.links.set(id, link);
-    await this.prefs.remember(id, path, link);
+  // Only called after reading an actual project file or committing a user-selected target.
+  async bind(id, path, project, digest) {
+    const link = { path, digest, writable: true, revision: project.revision, fileId: project.id };
     await registerProject(this.profile, path, project.name);
+    await this.prefs.remember(id, path, link);
+    this.links.set(id, link);
   }
   async attach(id, path) {
     if (!validId(id) || !validPath(path)) return;
@@ -108,7 +109,10 @@ export class Library {
     if (!row) {
       const draft = await this.drafts.read(id);
       const link = this.prefs.binding(id);
-      if (link?.digest && !draft.backup) this.links.set(id, link);
+      // A backup can predate Save As. Don't reattach it after autosave repairs the draft.
+      if (draft.backup && link?.digest) await this.prefs.remember(id, link.path);
+      this.links.delete(id);
+      if (link?.digest && validPath(link.path) && !draft.backup) this.links.set(id, link);
       return { ...draft, dirty: !!link?.digest && draft.project.revision !== link.revision };
     }
     const { path, draftId } = row;

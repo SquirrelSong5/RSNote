@@ -1,4 +1,5 @@
 import { homedir } from 'node:os';
+import { skillTargets } from '../domain/skill-targets.ts';
 import { join, isAbsolute } from 'node:path';
 import {
   mkdirSync,
@@ -16,19 +17,14 @@ export function readSkill(root) {
 
 // Do not let a renderer supply paths, file content or shell commands.
 export function manageSkill(files, target = 'agents', action = 'status') {
-  const roots = {
-    agents: join(homedir(), '.agents'),
-    codex: process.env.CODEX_HOME || join(homedir(), '.codex'),
-    claude: process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'),
-    cursor: join(homedir(), '.cursor'),
-  };
   if (
     typeof target !== 'string' ||
-    !Object.hasOwn(roots, target) ||
+    !Object.hasOwn(skillTargets, target) ||
     !['install', 'status'].includes(action)
   )
-    throw Error('请选择 agents、codex、claude 或 cursor');
-  const base = roots[target];
+    throw Error('仅支持 status 或 install，目标可选 ' + Object.keys(skillTargets).join('、'));
+  const { root, env } = skillTargets[target];
+  const base = (env && process.env[env]) || join(homedir(), root);
   if (!isAbsolute(base)) throw Error('配置目录应为绝对路径');
   const parent = join(base, 'skills'),
     path = join(parent, 'rsnote');

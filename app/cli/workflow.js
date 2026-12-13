@@ -1,3 +1,5 @@
+import { importTrack } from '../domain/adapt.ts';
+import { budgetSettings } from '../domain/optimize.ts';
 import { registerProject } from '../native/library.js';
 import releases from '../domain/releases.json' with { type: 'json' };
 import { join, basename, extname, resolve } from 'node:path';
@@ -5,18 +7,7 @@ import { homedir } from 'node:os';
 import { statSync, readFileSync, writeFileSync } from 'node:fs';
 import { assets, mediaAt } from '../native/minecraft.js';
 import { serialize, hash, atomic, Drafts } from '../native/storage.js';
-import {
-  blank,
-  uid,
-  note,
-  track,
-  groupNotes,
-  oct,
-  triggers,
-  heard,
-  modify,
-  vis,
-} from '../domain/score.js';
+import { blank, uid, triggers, heard, modify, vis } from '../domain/score.js';
 import { sampleProject } from '../domain/sample.js';
 import { readMidi, readNbs, readLyrics, writeMidi, writeNbs } from '../domain/codecs.js';
 import { edit, operations, voiceId } from '../domain/edit.js';
@@ -24,7 +15,7 @@ import { checkProposal } from '../domain/proposal.js';
 import { validate } from '../domain/validate.js';
 import { render, play, reference } from './audio.js';
 
-const profile =
+export const profile =
   process.env.RSNOTE_PROFILE ||
   join(
     process.platform === 'darwin'
@@ -46,7 +37,7 @@ export const commands = {
   apply: [1, 'proposal', ...save],
   undo: [1, ...save],
   redo: [1, ...save],
-  import: [1, 'game', 'into', 'voice', 'track', ...save],
+  import: [1, 'game', 'into', 'lyrics', 'voice', 'track', ...save],
   inspect: [1, ...reads, 'full'],
   triggers: [1, ...reads, 'audible', 'proposal'],
   propose: [1, ...reads, 'out', 'shift', 'voice', 'dry-run'],
@@ -66,17 +57,22 @@ function load(path, limit = 16) {
   return readFileSync(path);
 }
 const parse = (b) => JSON.parse(b.toString('utf8').replace(/^\uFEFF/, ''));
-function readDoc(path) {
+export function readDoc(path) {
   if (!/\.(rsn|bak)$/i.test(path)) throw Error('需要 .rsn 或 .bak 工程');
   const raw = load(path, 128);
   return { doc: validate(parse(raw)), expected: hash(raw) };
 }
 function summary({ project: p, view }, start = 0, end = Infinity, r) {
+  const { routing, support, layout, width } = budgetSettings(p);
   const notes = (t) =>
     t.clips.flatMap((c) => c.ns.filter((n) => vis(c, n) && n.t >= start && n.t < end));
   return {
     project: p.name,
     gameVersion: p.gameVersion ?? null,
+    buildRouting: routing,
+    buildSupport: support,
+    buildLayout: layout,
+    buildWidth: width,
     revision: p.revision,
     bpm: p.bpm,
     meter: p.meter,
@@ -84,6 +80,7 @@ function summary({ project: p, view }, start = 0, end = Infinity, r) {
     shift: p.shift,
     marks: p.marks,
     lyrics: p.lyrics,
+    samples: p.samples?.map(({ id, name, file, sha256 }) => ({ id, name, file, sha256 })),
     reference: p.ref?.name ?? null,
     range: view.range ?? null,
     view,
@@ -101,7 +98,7 @@ function summary({ project: p, view }, start = 0, end = Infinity, r) {
     notes: r ? notes(p.tracks[r - 1]) : undefined,
   };
 }
-function writeNew(path, data, dry) {
+export function writeNew(path, data, dry) {
   if (!path && !dry) throw Error('请用 --out 指定新文件');
   if (!dry) writeFileSync(path, data, { flag: 'wx', flush: true });
   return { dryRun: dry, out: dry ? null : resolve(path) };
@@ -109,13 +106,16 @@ function writeNew(path, data, dry) {
 async function importData(doc, file, v) {
   const ext = extname(file).toLowerCase(),
     p = doc.project;
-  const music = ['.mid', '.midi', '.nbs'].includes(ext);
+  const music = ['.mid', '.midi', '.nbs'].includes(ext),
+    audio = ['.wav', '.mp3', '.ogg', '.flac'].includes(ext);
+  if (v.lyrics !== undefined) {
+    if (!audio) throw Error('只有导入原曲时可用 --lyrics');
+    if (extname(v.lyrics).toLowerCase() !== '.lrc') throw Error('--lyrics 需要 .lrc 歌词文件');
+  }
   if (!music && (v.track !== undefined || v.voice !== undefined))
     throw Error('只有乐谱可选轨或换音色');
-  const bytes = load(file, music || ext === '.lrc' ? 16 : 128);
-  if (ext === '.lrc') p.lyrics = readLyrics(bytes.toString('utf8'));
-  else if (music) {
-    const rows = (ext === '.nbs' ? readNbs : readMidi)(bytes);
+  if (music) {
+    const rows = (ext === '.nbs' ? readNbs : readMidi)(load(file));
     if (!rows.length || rows.length > 256 || rows.reduce((n, r) => n + r.ns.length, 0) > 60000)
       throw Error('乐谱为空或过大');
     if (!v.into) p.tracks = [];
@@ -124,22 +124,16 @@ async function importData(doc, file, v) {
     for (const [j, row] of rows.entries()) {
       if (chosen && chosen !== j + 1) continue;
       const forced = v.voice === undefined ? undefined : voiceId(v.voice);
-      const tr = track(row.name, forced ?? row.ns[0].i);
-      tr.clips = groupNotes(
-        row.ns.map((n) => {
-          const i = forced ?? n.i;
-          let k = n.k + 12 * (oct[n.i] - oct[i]);
-          if (!Number.isFinite(k) || Math.abs(k) > 2048) throw Error('音高无效');
-          while (k < 0) k += 12;
-          while (k > 24) k -= 12;
-          return note(Math.round(n.time), i, k, n.a);
-        }),
-      );
-      p.tracks.push(tr);
+      p.tracks.push(importTrack(row, forced ?? -1));
     }
-  } else if (['.wav', '.mp3', '.ogg', '.flac'].includes(ext)) {
-    p.ref = { name: basename(file), ...(await reference(bytes)) };
-    p.shift = 0;
+  } else if (audio || ext === '.lrc') {
+    const lyrics = audio ? v.lyrics : file;
+    const rows = lyrics === undefined ? undefined : readLyrics(load(lyrics).toString('utf8'));
+    if (audio) {
+      p.ref = { name: basename(file), ...(await reference(load(file, 128))) };
+      p.shift = 0;
+    }
+    if (rows) p.lyrics = rows;
   } else throw Error('支持 MIDI、NBS、LRC、WAV、MP3、Ogg Vorbis、FLAC');
   if (!v.into) p.name = basename(file, extname(file));
 }
@@ -171,6 +165,7 @@ export async function workflow(cmd, args, v) {
   if (cmd === 'assets') return assets(profile, ...args);
   const drafts = new Drafts(join(profile, 'drafts'));
   if (cmd === 'drafts') return drafts.recent();
+  if (cmd === 'import' && v.into === '') throw Error('--into 需要源工程路径');
   const source = cmd === 'import' ? v.into : ['new', 'recover'].includes(cmd) ? undefined : file;
   if (!source && (v['in-place'] || v.revision !== undefined)) throw Error('未指定源工程');
   let { doc, expected } = source
@@ -239,11 +234,27 @@ export async function workflow(cmd, args, v) {
     if (!['.wav', '.mid', '.midi', '.nbs'].includes(ext))
       throw Error('请用 --out 指定 WAV、MIDI 或 NBS');
     if (v.mix && ext !== '.wav') throw Error('仅 WAV 支持 --mix');
-    if (!ns.length && (!v.mix || v.mix === 'score')) throw Error('范围内没有可用音符');
+    if (
+      !ns.length &&
+      (!v.mix || v.mix === 'score') &&
+      !(
+        ext === '.wav' &&
+        !r &&
+        p.cues?.some((c) => c.t < (end ?? Infinity) && c.t + c.duration * 10 > start)
+      )
+    )
+      throw Error('范围内没有可用音符');
     for (const n of ns) n.t -= start;
     const data =
       ext === '.wav'
-        ? await render(ns, p, await mediaAt(profile, profile, p.gameVersion), start, end, v.mix)
+        ? await render(
+            ns,
+            r ? { ...p, cues: [] } : p,
+            await mediaAt(profile, profile, p.gameVersion),
+            start,
+            end,
+            v.mix,
+          )
         : ext === '.nbs'
           ? writeNbs(ns, p)
           : writeMidi(ns, p);

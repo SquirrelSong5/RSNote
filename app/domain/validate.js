@@ -1,3 +1,8 @@
+import { checkCues } from './cues.ts';
+import { supportBlocks } from './circuit-check.ts';
+import { readStage } from './stage.ts';
+import { validateSamples } from './samples.ts';
+import { voices } from './catalog.js';
 import { validTail, clamp, spanOf } from './score.js';
 export const validId = (v) => typeof v === 'string' && /^[a-f0-9-]{1,64}$/i.test(v);
 const int = (n, min = 0, max = 360000) => Number.isInteger(n) && n >= min && n <= max;
@@ -57,6 +62,17 @@ export function validate(data) {
     check(validId(id) && !ids.has(id), '重复或非法编号');
     ids.add(id);
   }
+  if (q.buildRouting !== undefined)
+    check(['track', 'compact', 'instrument', 'group'].includes(q.buildRouting), '布线方式');
+  if (q.buildSupport !== undefined) check(supportBlocks.includes(q.buildSupport), '布线支撑方块');
+  if (q.buildLayout !== undefined) check(['straight', 'snake'].includes(q.buildLayout), '布线布局');
+  if (q.buildWidth !== undefined) check(int(q.buildWidth, 1, 360000), '布线宽度');
+  checkCues(q.cues);
+  if (q.stage !== undefined) readStage(q.stage);
+  validateSamples(
+    q.samples,
+    voices.map((v) => v.id),
+  );
   let count = 0,
     hits = 0;
   for (const tr of q.tracks) {
@@ -101,7 +117,7 @@ export function validate(data) {
   const v = data.view ?? {},
     view = {};
   for (const [k, min, max] of [
-    ['z', 0.025, 64],
+    ['z', v.z > 0 ? 0.000001 : 0.025, 64],
     ['cursor', 0, 360000],
     ['scroll', 0, 23040000],
   ])

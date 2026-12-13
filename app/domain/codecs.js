@@ -45,11 +45,18 @@ function readNbs(buf) {
       const raw = read(),
         k = read() - 33,
         vol = ver >= 4 ? read() / 100 : 1;
-      if (ver >= 4) q += 3;
+      const pan = ver >= 4 ? read() : 100,
+        fine = ver >= 4 ? (read(2) << 16) >> 16 : 0;
       if (raw >= total || order[raw] == null) throw Error('检测到自定义音色，RSNote只支持原版音色');
       const i = order[raw];
       if (!rows.has(r)) rows.set(r, { name: '音层 ' + (r + 1), ns: [] });
-      rows.get(r).ns.push({ time: (t * 10) / tempo, i, k, a: vol });
+      rows.get(r).ns.push({
+        time: (t * 10) / tempo,
+        i,
+        k,
+        a: vol,
+        source: { format: 'nbs', tick: t, tempo, layer: r, raw, key: k + 33, vol, pan, fine },
+      });
     }
   }
   for (let i = 0; i < h && q < a.length; i++) {
@@ -59,7 +66,10 @@ function readNbs(buf) {
     if (ver >= 2) read();
     if (rows.has(i)) {
       if (name) rows.get(i).name = name;
-      rows.get(i).ns.forEach((n) => (n.a *= v));
+      rows.get(i).ns.forEach((n) => {
+        n.source.layerVolume = v;
+        n.a *= v;
+      });
     }
   }
   return [...rows.values()];
@@ -179,6 +189,7 @@ function readMidi(buf) {
       status = 0,
       title = '',
       parts = new Map(),
+      active = new Map(),
       pr = Array(16).fill(0);
     if (end > a.length) throw Error('MIDI 轨道长度错误');
     while (q < end) {
@@ -190,8 +201,11 @@ function readMidi(buf) {
       if (status === 255) {
         let type = num(),
           size = variable();
-        if (type === 81 && size === 3) tempo.push([t, num(3)]);
-        else {
+        if (type === 81 && size === 3) {
+          const micros = num(3);
+          if (!micros || tempo.length > 60000) throw Error('MIDI 速度无效或事件过多');
+          tempo.push([t, micros]);
+        } else {
           if (type === 3) title = decode(a.slice(q, q + size));
           q += size;
         }
@@ -206,7 +220,13 @@ function readMidi(buf) {
         ch = status & 15,
         key = num(),
         vel = op === 12 || op === 13 ? 0 : num();
+      if (key > 127 || vel > 127) throw Error('MIDI 音符数据无效');
       if (op === 12) pr[ch] = key;
+      const slot = ch * 128 + key;
+      if (op === 8 || (op === 9 && !vel)) {
+        const queue = active.get(slot);
+        if (queue && queue.head < queue.items.length) queue.items[queue.head++].end = t;
+      }
       if (op === 9 && vel) {
         if (++count > 60000) throw Error('音符超过 60000');
         let i =
@@ -228,25 +248,44 @@ function readMidi(buf) {
                   : 0;
         if (!parts.has(ch))
           parts.set(ch, { name: title || '音轨 ' + (rows.length + parts.size + 1), ns: [] });
-        parts.get(ch).ns.push({ time: t, i, k: ch === 9 ? 12 : key - midi(0, i), a: vel / 127 });
+        const source = { format: 'midi', tick: t, div, track: r, ch, program: pr[ch], key, vel };
+        if (!active.has(slot)) active.set(slot, { head: 0, items: [] });
+        active.get(slot).items.push(source);
+        parts
+          .get(ch)
+          .ns.push({ time: t, i, k: ch === 9 ? 12 : key - midi(0, i), a: vel / 127, source });
       }
     }
     if (q !== end) throw Error('MIDI 越过轨道边界');
     rows.push(...parts.values());
   }
   tempo.sort((a, b) => a[0] - b[0]);
-  for (const r of rows) {
-    let j = 0,
-      sec = 0;
-    const unit = div * 100000;
-    for (let n of r.ns) {
-      while (j + 1 < tempo.length && tempo[j + 1][0] <= n.time) {
-        sec += ((tempo[j + 1][0] - tempo[j][0]) * tempo[j][1]) / unit;
-        j++;
-      }
-      n.time = sec + ((n.time - tempo[j][0]) * tempo[j][1]) / unit;
-    }
+  const unit = div * 100000;
+  tempo[0][2] = 0;
+  for (let j = 1; j < tempo.length; j++) {
+    const [tick, micros, time] = tempo[j - 1];
+    tempo[j][2] = time + ((tempo[j][0] - tick) * micros) / unit;
   }
+  function segment(t) {
+    let lo = 0,
+      hi = tempo.length;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (tempo[mid][0] <= t) lo = mid;
+      else hi = mid;
+    }
+    return tempo[lo];
+  }
+  function at(t) {
+    const [tick, micros, time] = segment(t);
+    return time + ((t - tick) * micros) / unit;
+  }
+  for (const r of rows)
+    for (const n of r.ns) {
+      n.source.micros = segment(n.time)[1];
+      n.time = at(n.time);
+      if (n.source.end != null) n.source.duration = at(n.source.end) - n.time;
+    }
   return rows;
 }
 function writeMidi(ns, p) {

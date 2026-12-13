@@ -1,5 +1,9 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('desktop', {
+  textures: (game, ids) => ipcRenderer.invoke('textures', game, ids),
+  zip: (files) => ipcRenderer.invoke('zip', files),
+  sample: (action, value) => ipcRenderer.invoke('sample', action, value),
+  community: (action, payload) => ipcRenderer.invoke('community', action, payload),
   platform: process.platform,
   repository: () => ipcRenderer.invoke('repository'),
   preferences: (action, value) => ipcRenderer.invoke('preferences', action, value),
