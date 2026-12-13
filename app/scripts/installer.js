@@ -1,14 +1,8 @@
+import { installerArt } from './installer-art.js';
+import { buildMacInstaller } from './mac-installer.js';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import {
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-  copyFileSync,
-  chmodSync,
-  existsSync,
-} from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import manifest from '../package.json' with { type: 'json' };
 
@@ -21,6 +15,7 @@ const out = resolve(
 );
 const work = mkdtempSync(join(tmpdir(), 'rsnote-installer-'));
 function windows() {
+  installerArt(work);
   const entries = readdirSync(src, { recursive: true });
   if (
     !entries.includes('bin\\rsnote.exe') ||
@@ -49,36 +44,16 @@ function windows() {
       '/DVERSION=' + manifest.version,
       '/DSRC=' + src,
       '/DOUT=' + out,
+      '/DART=' + work,
       '/DFILES=' + list,
       resolve('installer/windows.nsi'),
     ],
     { stdio: 'inherit' },
   );
 }
-function macOS() {
-  copyFileSync('installer/postinstall', join(work, 'postinstall'));
-  chmodSync(join(work, 'postinstall'), 0o755);
-  execFileSync(
-    'pkgbuild',
-    [
-      '--component',
-      src,
-      '--install-location',
-      '/Applications',
-      '--scripts',
-      work,
-      '--identifier',
-      'local.rsnote.editor.pkg',
-      '--version',
-      manifest.version,
-      out,
-    ],
-    { stdio: 'inherit' },
-  );
-}
 try {
   if (existsSync(out)) throw Error('安装包已存在 ' + out);
-  if (mac) macOS();
+  if (mac) buildMacInstaller(src, work, out, manifest.version);
   else if (process.platform === 'win32') windows();
   else throw Error('需要 Windows 或 macOS');
   console.log(out);

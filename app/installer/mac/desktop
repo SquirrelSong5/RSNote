@@ -1,0 +1,12 @@
+#!/bin/sh
+# Installer scripts run as root. Only create the link as the console user.
+set -eu
+user=$(/usr/bin/stat -f %Su /dev/console)
+case "$user" in root|loginwindow|_mbsetupuser|'') exit 0;; esac
+home=$(/usr/bin/dscl . -read "/Users/$user" NFSHomeDirectory | /usr/bin/sed 's/^NFSHomeDirectory: //')
+case "$home" in /*) ;; *) exit 0;; esac
+alias_path="$home/Desktop/RSNote.app"
+if [ -d "$home/Desktop" ] && [ ! -e "$alias_path" ] && [ ! -L "$alias_path" ]; then
+  /usr/bin/sudo -H -u "$user" /bin/ln -s /Applications/RSNote.app "$alias_path" ||
+    echo "Desktop is unavailable. Open RSNote from Applications."
+fi

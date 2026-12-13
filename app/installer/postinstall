@@ -4,5 +4,8 @@ cli="/Applications/RSNote.app/Contents/Resources/bin/rsnote"
 link="/usr/local/bin/rsnote"
 test -x "$cli"
 mkdir -p /usr/local/bin
-if [ -L "$link" ] && [ "$(readlink "$link")" = "$cli" ]; then exit 0; fi
-ln -s "$cli" "$link"
+if [ -L "$link" ] || [ -e "$link" ]; then
+  echo "Keeping existing $link"
+else
+  ln -s "$cli" "$link"
+fi

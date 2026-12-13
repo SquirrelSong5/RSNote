@@ -1,0 +1,31 @@
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable runners only' }
+$setup = (Get-Item 'release/RSNote-Setup-*.exe').FullName
+$dir = Join-Path $env:RUNNER_TEMP 'RSNote install'
+$desk = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'RSNote.lnk'
+$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'RSNote.lnk'
+$oldPath = [Environment]::GetEnvironmentVariable('Path','User')
+function Invoke-Setup([string]$Path, [string]$Arguments) {
+  $proc = Start-Process -FilePath $Path -ArgumentList $Arguments -Wait -PassThru -WindowStyle Hidden
+  if ($proc.ExitCode -ne 0) { throw "Installer exit code $($proc.ExitCode)" }
+}
+Invoke-Setup $setup "/S /D=$dir"
+$system = New-Object -ComObject WScript.Shell
+foreach ($item in @($desk,$menu)) {
+  if (!(Test-Path -LiteralPath $item) -or $system.CreateShortcut($item).TargetPath -ne "$dir\RSNote.exe") { throw "Invalid shortcut $item" }
+}
+$env:Path += ';' + [Environment]::GetEnvironmentVariable('Path','User')
+if ((Get-Command rsnote).Source -ne "$dir\bin\rsnote.exe") { throw 'PATH registration failed' }
+rsnote doctor --json
+if ($LASTEXITCODE -ne 0) { throw 'CLI failed' }
+$env:RSNOTE_DIST = $dir
+node tests/public.js
+if ($LASTEXITCODE -ne 0) { throw 'Client QA failed' }
+Set-Content -LiteralPath $desk -Value 'preserve' -NoNewline
+Invoke-Setup $setup "/S /D=$dir"
+if ((Get-Content -LiteralPath $desk -Raw) -ne 'preserve') { throw 'Overwrote user shortcut' }
+Invoke-Setup "$dir\Uninstall.exe" '/S'
+if ((Get-Content -LiteralPath $desk -Raw) -ne 'preserve') { throw 'Removed user shortcut' }
+if ((Test-Path -LiteralPath $menu) -or (Test-Path -LiteralPath "$dir\RSNote.exe")) { throw 'Incomplete uninstall' }
+if ([Environment]::GetEnvironmentVariable('Path','User') -ne $oldPath) { throw 'PATH changed on uninstall' }
+'Windows shortcuts, PATH, launch, project QA, upgrade and uninstall OK'

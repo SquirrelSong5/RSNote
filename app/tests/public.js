@@ -4,7 +4,11 @@ import { mkdtempSync, mkdirSync, readFileSync, existsSync, copyFileSync } from '
 import assert from 'node:assert/strict';
 mkdirSync('test-output/shots', { recursive: true });
 const profile = mkdtempSync(resolve('test-output/public-'));
-const executablePath = resolve(process.env.RSNOTE_DIST || 'release/RSNote-win-x64', 'RSNote.exe');
+const mac = process.platform === 'darwin';
+const executablePath = resolve(
+  process.env.RSNOTE_DIST || (mac ? 'release/RSNote.app' : 'release/RSNote-win-x64'),
+  mac ? 'Contents/MacOS/RSNote' : 'RSNote.exe',
+);
 const app = await _electron.launch({ executablePath, args: ['--user-data-dir=' + profile] });
 try {
   const page = await app.firstWindow();
@@ -14,7 +18,7 @@ try {
     errors.push(d.message());
     await d.accept();
   });
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(process.env.CI ? 30000 : 8000);
   const click = (action) =>
     page
       .locator('[data-a="' + action + '"]')

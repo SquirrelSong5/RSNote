@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>RSNote @VERSION@</title>
+  <options customize="always" require-scripts="false" hostArchitectures="@ARCH@" />
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+  <welcome file="welcome.html"/>
+  <conclusion file="finish.html"/>
+  <choices-outline>
+    <line choice="app"/>
+    <line choice="desktop"/>
+  </choices-outline>
+  <choice id="app" title="RSNote 与命令行" description="安装到应用程序文件夹，并提供 rsnote 命令。" enabled="false" selected="true">
+    <pkg-ref id="local.rsnote.editor.pkg"/>
+  </choice>
+  <choice id="desktop" title="创建桌面快捷方式" description="在当前登录用户的桌面创建指向 RSNote 的链接。保留同名文件。" start_selected="true">
+    <pkg-ref id="local.rsnote.desktop"/>
+  </choice>
+  <pkg-ref id="local.rsnote.editor.pkg" version="@VERSION@" auth="root">app.pkg</pkg-ref>
+  <pkg-ref id="local.rsnote.desktop" version="@VERSION@" auth="root">desktop.pkg</pkg-ref>
+</installer-gui-script>

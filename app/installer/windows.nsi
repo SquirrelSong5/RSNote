@@ -1,5 +1,8 @@
 Unicode true
 RequestExecutionLevel user
+SetCompressor zlib
+ShowInstDetails show
+!include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "WinMessages.nsh"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RSNote"
@@ -7,11 +10,31 @@ Name "RSNote"
 OutFile "${OUT}"
 InstallDir "D:\Program Files\RSNote"
 InstallDirRegKey HKCU "${KEY}" "InstallLocation"
-Icon "${SRC}\resources\RSNote.ico"
-UninstallIcon "${SRC}\resources\RSNote.ico"
-SetCompressor zlib
-ShowInstDetails show
+!define MUI_ICON "${SRC}\resources\RSNote.ico"
+!define MUI_UNICON "${SRC}\resources\RSNote.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${ART}\welcome.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "${ART}\header.bmp"
+!define MUI_WELCOMEPAGE_TITLE "欢迎安装 RSNote ${VERSION}"
+!define MUI_WELCOMEPAGE_TEXT "创作自己的 Minecraft 红石音乐。$\r$\n$\r$\n安装向导将添加桌面编辑器和 rsnote 命令。你可以选择安装位置和桌面快捷方式。$\r$\n$\r$\n升级前请先退出 RSNote。原有工程、草稿和音色缓存都会保留。"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\RSNote.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "打开 RSNote"
+!define MUI_FINISHPAGE_TEXT "从开始菜单打开 RSNote，选择游戏版本后即可创作。$\r$\n$\r$\n在新终端运行 rsnote doctor 检查命令行。"
+!define MUI_ABORTWARNING
+Var DesktopLink
+BrandingText "RSNote  ${VERSION}"
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "SimpChinese"
+
 Function .onInit
+  StrCpy $DesktopLink "no"
   ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
   ${If} $0 == ""
   ${AndIf} $INSTDIR == "D:\Program Files\RSNote"
@@ -19,17 +42,13 @@ Function .onInit
     StrCpy $INSTDIR "$LOCALAPPDATA\Programs\RSNote"
   ${EndIf}
 FunctionEnd
-Page directory
-Page instfiles
-UninstPage uninstConfirm
-UninstPage instfiles
-LoadLanguageFile "${NSISDIR}\Contrib\Language files\SimpChinese.nlf"
+
 
 !macro UserPath action
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
   File "path.ps1"
-  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\path.ps1" -Action ${action} -Bin "$INSTDIR\bin"'
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\path.ps1" -Action ${action} -Bin "$INSTDIR\bin" -DesktopLink "$DesktopLink" -Version "${VERSION}"'
   Pop $0
   ${If} $0 != 0
     MessageBox MB_ICONSTOP "无法更新当前用户 PATH，请检查目录和权限。" /SD IDOK
@@ -39,7 +58,8 @@ LoadLanguageFile "${NSISDIR}\Contrib\Language files\SimpChinese.nlf"
   SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=3000
 !macroend
 
-Section
+Section "RSNote 编辑器与命令行" Core
+  SectionIn RO
   ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
   ${If} $0 != ""
   ${AndIf} $0 != $INSTDIR
@@ -60,7 +80,13 @@ Section
   SetOutPath "$INSTDIR"
   File /r "${SRC}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortCut "$SMPROGRAMS\RSNote.lnk" "$INSTDIR\RSNote.exe" "" "$INSTDIR\resources\RSNote-${VERSION}.ico" 0
+SectionEnd
+
+Section "创建桌面快捷方式" Desktop
+  StrCpy $DesktopLink "yes"
+SectionEnd
+
+Section -Register
   WriteRegStr HKCU "${KEY}" "DisplayName" "RSNote"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
@@ -69,9 +95,14 @@ Section
   !insertmacro UserPath add
 SectionEnd
 
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${Core} "安装编辑器、开始菜单入口和独立的 rsnote 命令。命令行会自动加入当前用户 PATH。"
+  !insertmacro MUI_DESCRIPTION_TEXT ${Desktop} "在当前用户的桌面上放置 RSNote 图标，双击即可打开。"
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
 Section "Uninstall"
+  StrCpy $DesktopLink "no"
   !insertmacro UserPath remove
-  Delete "$SMPROGRAMS\RSNote.lnk"
   !include "${FILES}"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

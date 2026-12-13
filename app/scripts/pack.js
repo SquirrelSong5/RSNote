@@ -52,12 +52,14 @@ if (mac) {
     CFBundleName: 'RSNote',
     CFBundleIconFile: 'RSNote.icns',
     CFBundleExecutable: 'RSNote',
+    CFBundleVersion: JSON.parse(readFileSync('package.json', 'utf8')).version,
     CFBundleShortVersionString: JSON.parse(readFileSync('package.json', 'utf8')).version,
   })) {
     execFileSync('plutil', ['-replace', key, '-string', value, plist]);
   }
   renameSync(join(target, 'Contents/MacOS/Electron'), join(target, 'Contents/MacOS/RSNote'));
   execFileSync('codesign', ['--force', '--deep', '--sign', '-', target]);
+  execFileSync('codesign', ['--verify', '--deep', '--strict', target]);
 } else {
   copyFileSync(
     join(resources, 'RSNote.ico'),

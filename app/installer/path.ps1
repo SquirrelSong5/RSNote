@@ -1,8 +1,38 @@
 param(
   [Parameter(Mandatory)][ValidateSet('add','remove')][string]$Action,
-  [Parameter(Mandatory)][string]$Bin
+  [Parameter(Mandatory)][string]$Bin,
+  [ValidateSet('yes','no')][string]$DesktopLink='no',
+  [string]$Version
 )
 $ErrorActionPreference = 'Stop'
+$directory = Split-Path -LiteralPath $Bin
+$exe = Join-Path $directory 'RSNote.exe'
+$shell = New-Object -ComObject WScript.Shell
+function Sync-RSNoteLink([string]$Folder, [bool]$Wanted) {
+  if (!$Folder -or !(Test-Path -LiteralPath $Folder -PathType Container)) { return }
+  $path = Join-Path $Folder 'RSNote.lnk'
+  $exists = Test-Path -LiteralPath $path
+  if (!$exists -and !$Wanted) { return }
+  try {
+    if ($exists -and ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+    $shortcut = $shell.CreateShortcut($path)
+    if ($exists -and $shortcut.TargetPath -ne $exe) { return }
+    if ($Wanted) {
+      $shortcut.TargetPath = $exe
+      $shortcut.WorkingDirectory = $directory
+      $shortcut.IconLocation = (Join-Path $directory "resources\RSNote-$Version.ico") + ',0'
+      $shortcut.Description = 'RSNote'
+      $shortcut.Save()
+    } else {
+      Remove-Item -LiteralPath $path
+    }
+  } catch {
+    Write-Warning "Could not update $path. $($_.Exception.Message)"
+  }
+}
+Sync-RSNoteLink ([Environment]::GetFolderPath('Programs')) ($Action -eq 'add')
+Sync-RSNoteLink ([Environment]::GetFolderPath('DesktopDirectory')) ($Action -eq 'add' -and $DesktopLink -eq 'yes')
+
 # Preserve expandable references and entries longer than NSIS's string buffer.
 $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
 $owner = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\RSNote')
