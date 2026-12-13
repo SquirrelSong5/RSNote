@@ -111,14 +111,18 @@ export async function run(args: string[]) {
   if (op === 'add') {
     if (!!v.public === !!v.file) throw Error('请指定 --public 或 --file 其中一项');
     if (!v.replace && sample) throw Error('请用 --replace 确认替换');
-    const s = await makeSample({
-      id,
-      key: v.public,
-      name: v.name,
-      license: v.license,
-      file: v.file && basename(v.file),
-      bytes: v.file && (await input(v.file, sourceLimit)),
-    });
+    const s = await makeSample(
+      {
+        id,
+        key: v.public,
+        name: v.name,
+        license: v.license,
+        file: v.file && basename(v.file),
+        bytes: v.file && (await input(v.file, sourceLimit)),
+      },
+      profile,
+      list,
+    );
     p.samples = mergeSamples(list, [s], v.replace);
   } else if (op === 'import') {
     p.samples = mergeSamples(list, await readPack(await input(v.file, 32 * 1048576)), v.replace);

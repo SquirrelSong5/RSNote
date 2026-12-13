@@ -2,6 +2,7 @@
 import { decode } from './audio.js';
 import { mediaAt } from '../native/minecraft.js';
 import { voices } from '../domain/catalog.js';
+import { slotSample } from '../domain/voice-slots.ts';
 import { synth } from '../domain/synth.js';
 
 const rate = 24000;
@@ -65,7 +66,7 @@ export async function spatial(
     audible++;
     if (!samples.has(b.i)) {
       const id = voices[b.i].id;
-      const override = project.samples?.find((s) => s.id === id)?.ogg;
+      const override = slotSample(project.samples, b.i)?.ogg;
       if (override) custom.push(id);
       else if (bank === undefined && gameVersion) {
         const media = await mediaAt(profile, profile, gameVersion);

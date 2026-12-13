@@ -8,6 +8,9 @@ import formats from '../domain/pack-formats.json' with { type: 'json' };
 import type { Sample, SampleInput, SamplePack } from '../domain/samples.ts';
 import { publicSounds, sourceLimit, validateSamples } from '../domain/samples.ts';
 import { hash } from './storage.js';
+import { publicAudio } from './sample-cache.ts';
+import { normalizePublicSound } from '../domain/sample-catalog.ts';
+export { cacheSample, sampleStatus } from './sample-cache.ts';
 const ids = voices.map((v) => v.id);
 const json = (x) => strToU8(JSON.stringify(x, null, 2));
 const folder = 'assets/minecraft/';
@@ -33,7 +36,7 @@ export async function makeCue({ name, kind, t, volume, bytes }: CueInput): Promi
   checkCues([cue]);
   return cue;
 }
-async function mono(raw: Buffer, decoded?: Awaited<ReturnType<typeof decode>>) {
+async function mono(raw: Buffer, decoded?: Awaited<ReturnType<typeof decode>>, key?: string) {
   const { data, sampleRate } = decoded ?? (await decode(raw));
   if (!decoded && data.length > sampleRate * 15) throw Error('请使用不超过 15 秒的音色单音');
   if (sampleRate < 8000 || sampleRate > 192000) throw Error('采样率须在 8000–192000 Hz 之间');
@@ -41,6 +44,7 @@ async function mono(raw: Buffer, decoded?: Awaited<ReturnType<typeof decode>>) {
     checkOgg(raw);
     return raw;
   }
+  if (key) normalizePublicSound(key, data);
   const { default: lib } = await import('vorbis-encoder-js');
   const encoder = new lib.encoder(44100, 1, 0.5, {});
   // Convert to one spatial source per note block.
@@ -58,38 +62,26 @@ async function mono(raw: Buffer, decoded?: Awaited<ReturnType<typeof decode>>) {
   checkOgg(result);
   return result;
 }
-export async function makeSample({
-  id,
-  name,
-  file,
-  bytes,
-  key,
-  license = '',
-  source = '本地文件',
-}: SampleInput): Promise<Sample> {
+export async function makeSample(
+  { id, name, file, bytes, key, license = '', source = '本地文件' }: SampleInput,
+  profile?: string,
+  list?: Sample[],
+): Promise<Sample> {
   if (!ids.includes(id)) throw Error('请选择音符盒槽位');
   if (key !== undefined) {
     const item = publicSounds.find((x) => x.key === key);
     if (!item) throw Error('公共音色不存在');
     ({ source, license } = item);
     name = name || item.title;
-    file = key + '-Fs4.ogg';
-    const res = await fetch(source, { signal: AbortSignal.timeout(20000), redirect: 'error' });
-    if (!res.ok) throw Error('下载失败 HTTP ' + res.status);
-    const parts = [];
-    let total = 0;
-    for await (const part of res.body) {
-      if ((total += part.length) > sourceLimit) throw Error('音色过大');
-      parts.push(part);
-    }
-    bytes = Buffer.concat(parts);
+    file = item.file;
+    bytes = await publicAudio(item, profile, list);
   }
   if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > sourceLimit)
     throw Error('音色文件需在 4 MiB 以内');
   const raw = Buffer.from(bytes);
   const ext = { RIFF: 'wav', OggS: 'ogg', fLaC: 'flac' }[raw.toString('ascii', 0, 4)] || 'mp3';
   if (!file?.toLowerCase().endsWith('.' + ext)) throw Error('文件扩展名与音频格式不匹配');
-  const ogg = await mono(raw);
+  const ogg = await mono(raw, undefined, key);
   const sample = {
     id,
     name: name?.trim() || file.replace(/\.[^.]+$/, ''),

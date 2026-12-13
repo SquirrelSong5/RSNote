@@ -23,24 +23,7 @@ export type SampleInput = {
   source?: string;
   bytes?: Uint8Array;
 };
-export const publicSounds = [
-  ['piano', '钢琴'],
-  ['cello', '大提琴'],
-  ['organ', '管风琴'],
-  ['saxophone', '萨克斯'],
-  ['guitar-acoustic', '原声吉他'],
-  ['guitar-electric', '电吉他'],
-  ['guitar-nylon', '尼龙弦吉他'],
-].map(([key, title]) => ({
-  key,
-  title,
-  license:
-    'nbrosowsky / tonejs-instruments · CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/',
-  source:
-    'https://raw.githubusercontent.com/nbrosowsky/tonejs-instruments/622c2f1c32c8cfce4158ddc3eb26e518ddef37e5/samples/' +
-    key +
-    '/Fs4.ogg',
-}));
+export { publicSounds } from './sample-catalog.ts';
 export const sourceLimit = 4 * 1024 * 1024;
 function short(s: unknown) {
   return typeof s === 'string' && s.length <= 512 && !/[\x00-\x1f]/.test(s);
