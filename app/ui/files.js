@@ -1,17 +1,16 @@
 import { checkProposal } from '../domain/proposal.js';
 import { validate } from '../domain/validate.js';
-import { importTrack } from '../domain/adapt.ts';
 import { startTrial, adjust } from './trial.js';
 
-import { chooseTrack, revealTrack } from './workspace.js';
-import { output, enter, createProject } from './projects.js';
-import { writeMidi, writeNbs, readNbs, readMidi } from '../domain/codecs.js';
-import { wav, preview, pause } from './audio.js';
-import { importReference } from './reference.ts';
-import { length, update, curr } from './history.js';
-import { fmt, triggers, heard, voice, oct, blank, uid } from '../domain/score.js';
+import { chooseTrack } from './workspace.js';
+import { output, enter } from './projects.js';
+import { writeMidi, writeNbs } from '../domain/codecs.js';
+import { wav, pause } from './audio.js';
+import { importMaterials } from './materials.ts';
+import { length, curr } from './history.js';
+import { fmt, triggers, heard, uid } from '../domain/score.js';
 import { state } from './session.js';
-import { modal, $, tip, esc, $$ } from './dom.js';
+import { modal, $, tip } from './dom.js';
 function exportDlg() {
   modal(
     '导出',
@@ -19,7 +18,7 @@ function exportDlg() {
       (state.range
         ? '<option>时间选区　' + fmt(state.range[0]) + ' – ' + fmt(state.range[1]) + '</option>'
         : '') +
-      '</select></label><label><input id="audible" type="checkbox"> 遵循当前静音与独奏</label><p id="loss"></p><p>长音按实际触发导出。WAV 包含人声和独立音效，MIDI 与 NBS 仅导出音符。参考原曲不导出。保留 .rsn 工程可继续调整时长。</p>',
+      '</select></label><label><input id="audible" type="checkbox" role="switch"> 遵循当前静音与独奏</label><p id="loss"></p><p>长音按实际触发导出。WAV 包含人声和独立音效，MIDI 与 NBS 仅导出音符。参考原曲不导出。保留 .rsn 工程可继续调整时长。</p>',
     async (f) => {
       const ext = $('#format').value,
         [a, b] = $('#extent').selectedIndex ? state.range : [0, length()],
@@ -61,94 +60,6 @@ function exportDlg() {
   $('#format').onchange = desc;
   desc();
 }
-function mapImport(rows, name) {
-  if (
-    rows.reduce((sum, r) => sum + r.ns.length, 0) > 60000 ||
-    rows.some(
-      (r) =>
-        r.name.length > 1024 ||
-        r.ns.some((n) => !Number.isFinite(n.time) || n.time > 359995 || n.time < 0 || n.a > 1),
-    )
-  )
-    throw Error('乐谱超过容量或参数无效');
-  if (!rows.length) throw Error('没有找到音符');
-  if (rows.length > 256) throw Error('最多预览 256 条音轨');
-  modal(
-    '导入乐谱 · ' + esc(name),
-    '<p>起音就近对齐红石刻，工程保留精确起音与原始音高。取消勾选可跳过该轨。</p><label><input type="checkbox" checked id="adapt-import">按乐句统一移八度，减少旋律跳变（取消则逐音折回）</label><div id="mapping">' +
-      rows
-        .map(
-          (r, j) =>
-            '<div><input type="checkbox" checked><span>' +
-            esc(r.name) +
-            '</span><select><option value="-1">沿用映射 · ' +
-            voice[r.ns[0].i] +
-            '</option>' +
-            voice.map((v, i) => '<option value="' + i + '">' + v + '</option>').join('') +
-            '</select><small></small></div>',
-        )
-        .join('') +
-      '</div>',
-    async () => {
-      let created = [];
-      $$('#mapping>div').forEach((d, j) => {
-        if (!d.querySelector('input').checked) return;
-        created.push(
-          importTrack(rows[j], +d.querySelector('select').value, $('#adapt-import').checked),
-        );
-      });
-      if (!created.length) return false;
-      if ($('#studio').hidden) {
-        let q = blank();
-        q.name = name;
-        q.tracks = created;
-        const micros = created[0].clips[0].ns[0].source.micros;
-        if (micros && 60000000 / micros >= 20 && 60000000 / micros <= 350)
-          q.bpm = 60000000 / micros;
-        return createProject(q);
-      } else
-        update('导入乐谱', () => {
-          state.p.tracks.push(...created);
-          chooseTrack(state.p.tracks.length - created.length);
-        });
-      revealTrack();
-    },
-    '导入',
-  );
-  $$('#mapping>div').forEach((d, j) => {
-    let select = d.querySelector('select');
-    const updateInfo = () => {
-      let count = 0,
-        shift = 0,
-        same = 0,
-        seen = new Set();
-      const mapped = importTrack(rows[j], +select.value, $('#adapt-import').checked);
-      for (const { source: n, k: mappedKey } of mapped.clips.flatMap((c) => c.ns)) {
-        let k = n.k + 12 * (oct[n.i] - oct[+select.value < 0 ? n.i : +select.value]);
-        if (k > 24 || k < 0) count++;
-        shift = Math.max(shift, Math.abs(n.time - Math.round(n.time)));
-        let key = Math.round(n.time) + '/' + mappedKey;
-        if (seen.has(key)) same++;
-        seen.add(key);
-      }
-      d.querySelector('small').textContent =
-        rows[j].ns.length +
-        ' 音 · 越界 ' +
-        count +
-        ' · 重合 ' +
-        same +
-        ' · 最大偏移 ' +
-        Math.round(shift * 100) +
-        ' ms';
-    };
-    select.onchange = () => {
-      updateInfo();
-      preview(+select.value < 0 ? rows[j].ns[0].i : +select.value);
-    };
-    updateInfo();
-    $('#adapt-import').addEventListener('change', updateInfo);
-  });
-}
 let importing = false;
 async function importFile(input) {
   const files = Array.isArray(input) ? input : [input];
@@ -164,14 +75,14 @@ async function importFile(input) {
 }
 async function readInput(files) {
   try {
-    if (files.length > 1) return await importReference(files);
+    if (files.length > 1) return await importMaterials(files, importFile);
     const [f] = files,
-      name = f.name.replace(/\.[^.]*$/, ''),
       ext = f.name.split('.').pop().toLowerCase();
     if (['mid', 'midi', 'nbs', 'rsnp'].includes(ext) && f.size > 16777216)
       throw Error('乐谱或建议超过 16 MiB');
     if (f.size > 134217728) throw Error('文件超过 128 MiB');
     if (ext === 'rsnp') {
+      if (!state.p) throw Error('请先打开修改建议对应的工程');
       const a = JSON.parse(await f.text());
       const { ns, v } = checkProposal(a, state.p);
       pause();
@@ -199,12 +110,7 @@ async function readInput(files) {
       await enter(project, view);
       return;
     }
-    if (ext === 'mid' || ext === 'midi' || ext === 'nbs')
-      return mapImport(
-        ext === 'nbs' ? readNbs(await f.arrayBuffer()) : readMidi(await f.arrayBuffer()),
-        name,
-      );
-    await importReference(files);
+    await importMaterials(files, importFile);
   } catch (err) {
     alert('无法导入。' + err.message);
   }

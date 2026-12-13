@@ -3,6 +3,7 @@ import { readFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { pcm } from '../cli/audio.js';
+import { Drafts } from '../native/storage.js';
 
 // Run from app with RSNOTE_TEST_CHROME. Only synthetic projects and audio are used.
 mkdirSync('test-output', { recursive: true });
@@ -19,10 +20,15 @@ const bundle = await build({
       import { decodeRef } from './ui/audio.js';
       import {prepareMedia} from './ui/media.js';
       await prepareMedia();
+      window.currentProject = () => state.p;
       window.setup = async (writing, count, name, trial) => {
         const p = {...blank(), revision: uid()};
         p.tracks[0].clips.push(clip(0, 50, [note(12, 0, 12),note(18, 0, 16)]));
         for(let i=1;i<count;i++) p.tracks.push(track('音轨 '+(i+1), i%12));
+        if(count === 100) {
+          p.tracks[1].name = '长轨名'.repeat(20);
+          p.tracks[1].group = p.tracks[99].group = '弦乐';
+        }
         if(name) p.ref = {name, data: window.wav};
         await decodeRef(p.ref);
         Object.assign(state,{p, writing, trial:trial ? {d:0,k:0,ids:[],counts:'',name:'试改'}:null, cursor:4, z:16});
@@ -110,8 +116,36 @@ try {
     page.evaluate((args) => (window as any).setup(...args), [writing, count, title, trial]);
   const trigger = page.getByRole('button', { name: '原曲操作', exact: true });
   const popup = page.locator('#popup');
+  const addMark = page.locator('.ruler').getByRole('button', { name: '添加标记', exact: true });
+  const drafts = new Drafts(dir);
+  const savedMarks = async () => {
+    const project = await page.evaluate(() => (window as any).currentProject());
+    await drafts.write({ format: 'RSNote-prototype-1', schema: 1, project });
+    const restored = await drafts.read(project.id);
+    assert.equal(restored.backup, false);
+    return restored.project.marks;
+  };
+  const nameMark = async (name: string) => {
+    await page.fill('dialog[open] #text', name);
+    await page.click('dialog button[type=submit]');
+  };
   const snap = () => page.evaluate(() => (window as any).snapshot());
   const shot = (file: string) => page.screenshot({ path: dir + '/' + file + '.png' });
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await setup(false, 100, name);
+  const numbers = page.locator('#trackList .rail > .index');
+  assert.deepEqual((await numbers.allTextContents()).slice(0, 4), ['01', '02', '100', '03']);
+  for (const row of [1, 99]) {
+    const head = page.locator('[data-r="' + row + '"] .rail');
+    assert.ok(await head.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    const index = head.locator('.index');
+    assert.ok(await index.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  }
+  await numbers.nth(2).click();
+  assert.equal(await page.locator('.focused .index').textContent(), '100');
+  await page.click('[data-a="fold:1"]');
+  assert.deepEqual((await numbers.allTextContents()).slice(0, 2), ['01', '03']);
+  await page.click('[data-a="fold:1"]');
   for (const writing of [false, true]) {
     await setup(writing, 2, '');
     assert.equal(await page.locator('.reference,#refwave').count(), 0);
@@ -120,19 +154,24 @@ try {
     assert.deepEqual(await page.locator('.ruler .rail button').allTextContents(), [
       '新建分组',
       '添加音轨',
+      '添加标记',
     ]);
-    assert.equal(await page.locator('.ruler .rail button svg:visible').count(), 2);
+    assert.equal(await page.locator('.ruler .rail button svg:visible').count(), 3);
+    assert.ok(await addMark.isVisible());
+    assert.equal(await addMark.getAttribute('aria-keyshortcuts'), 'M');
     await shot(writing ? 'write-empty' : 'arrange-empty');
     await page.click('[data-a="menu:0"]');
-    assert.equal(await popup.locator('[data-a=reference]').count(), 1);
+    assert.equal(await popup.locator('[data-a=reference]').count(), 0);
+    assert.equal(await popup.locator('[data-a=import]').count(), 1);
     await shot(writing ? 'file-write' : 'file');
-    await popup.locator('[data-a=reference]').click();
-    await page.locator('dialog[open] #reference-editor').waitFor();
+    const chooser = page.waitForEvent('filechooser');
+    await popup.locator('[data-a=import]').click();
+    assert.ok((await chooser).isMultiple());
     await page.keyboard.press('Escape');
-    for (const [width, height, theme, count] of [
-      [1360, 880, 'dark', 14],
-      [1024, 720, 'light', 16],
-      [2010, 980, 'light', 3],
+    for (const [width, height, theme, count, originX] of [
+      [1360, 880, 'dark', 14, 270],
+      [1024, 720, 'light', 16, 254],
+      [2010, 980, 'light', 3, 300],
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
@@ -161,6 +200,12 @@ try {
           };
         });
       const g = await geometry();
+      const ruler = await page.locator('#ruler').boundingBox();
+      assert.equal(ruler.x, originX);
+      assert.ok(await page.locator('.ruler .rail').evaluate((el) => el.scrollWidth <= el.clientWidth));
+      const button = await addMark.boundingBox();
+      assert.ok(button.x + button.width <= ruler.x);
+      assert.equal(ruler.x + ruler.width, width - 8);
       console.log({ writing, width, ...g });
       assert.ok(g.deltas.every((d) => Math.abs(d) <= 1));
       assert.equal(g.fonts[0], g.fonts[1]);
@@ -171,6 +216,13 @@ try {
       await page.mouse.move(5, 5);
       if (count > 10) {
         await shot((writing ? 'write' : 'arrange') + (width === 1024 ? '-narrow' : ''));
+        await addMark.hover();
+        await page.locator('#hint kbd').waitFor();
+        assert.equal(await page.textContent('#hint'), '在播放头位置添加标记M');
+        const hint = await page.locator('#hint').boundingBox();
+        assert.ok(hint.x + hint.width <= ruler.x);
+        await shot('marker-' + theme + (writing ? '-write' : '-arrange'));
+        await page.mouse.move(5, 5);
         const scroll = await page.locator('.trackRows').evaluate((el) => (el.scrollTop = 180));
         assert.ok(
           scroll > 0 && (await page.locator('.trackRows').evaluate((el) => el.scrollTop)) > 0,
@@ -179,6 +231,30 @@ try {
       }
     }
     await page.setViewportSize({ width: 1360, height: 880 });
+    await setup(writing, 14, '山谷来信.wav');
+    await addMark.click();
+    await shot(writing ? 'marker-dialog-write' : 'marker-dialog-arrange');
+    await nameMark('主歌');
+    assert.deepEqual(await savedMarks(), [{ t: 4, name: '主歌' }]);
+    await shot(writing ? 'marker-added-write' : 'marker-added-arrange');
+    await page.keyboard.press('Control+z');
+    assert.deepEqual(await savedMarks(), []);
+    await page.keyboard.press('Control+Shift+z');
+    const flag = page.locator('.flag');
+    assert.equal(await flag.innerText(), '主歌');
+    await flag.click({ button: 'right' });
+    await popup.locator('[data-a="markname:0"]').click();
+    await nameMark('副歌');
+    assert.deepEqual(await savedMarks(), [{ t: 4, name: '副歌' }]);
+    await flag.click({ button: 'right' });
+    await popup.locator('[data-a="markdel:0"]').click();
+    assert.deepEqual(await savedMarks(), []);
+    await addMark.press(writing ? 'Space' : 'Enter');
+    await page.locator('dialog[open] #text').waitFor();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('m');
+    await nameMark('尾声');
+    assert.deepEqual(await savedMarks(), [{ t: 4, name: '尾声' }]);
     await setup(writing, 14, '山谷来信.wav');
     const before = await snap();
     await trigger.focus();
@@ -265,13 +341,15 @@ try {
     await page.mouse.move(origin.x + 160, origin.y + 12);
     await page.mouse.up();
     assert.deepEqual(await page.evaluate(() => (window as any).position()), [8, 2]);
-    await page.click('#ruler', { button: 'right' });
-    assert.ok(await popup.locator('[data-a^="mark:"]').isVisible());
-    await page.keyboard.press('Escape');
+    await page.click('#ruler', { button: 'right', position: { x: 192, y: 12 } });
+    await popup.locator('[data-a="mark:12"]').click();
+    await nameMark('间奏');
+    assert.deepEqual(await savedMarks(), [{ t: 12, name: '间奏' }]);
     await page.click('#trackList .lane .rail', { button: 'right' });
     assert.ok(await popup.locator('[data-a^="instrument:"]').isVisible());
     await page.keyboard.press('Escape');
     await setup(writing, 12, name, true);
+    assert.ok(await addMark.isDisabled());
     await page.click('#refwave', { button: 'right' });
     assert.ok(await popup.isHidden());
     assert.ok(await trigger.isDisabled());

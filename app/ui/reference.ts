@@ -8,11 +8,11 @@ import { createProject } from './projects.js';
 import { state } from './session.js';
 
 type Selection = { audio?: File; lrc?: File };
-const audioExtensions = ['.mp3', '.wav', '.flac', '.ogg', '.m4a', '.aac', '.opus', '.webm'];
+export const audioExtensions = ['.mp3', '.wav', '.flac', '.ogg', '.m4a', '.aac', '.opus', '.webm'];
 const audioTypes = ['audio/*', ...audioExtensions].join(',');
 const proxyLimit = 12 * 1024 * 1024;
 
-function classify(files: File[], probeAudio = false) {
+export function classify(files: File[], probeAudio = false) {
   if (files.length > 2) throw Error('一次最多导入一首原曲和一份 LRC 歌词');
   const next: Selection = {};
   for (const file of files) {
@@ -37,7 +37,7 @@ function classify(files: File[], probeAudio = false) {
   return next;
 }
 
-async function readAudio(file: File, creating: boolean) {
+export async function readAudio(file: File, creating = false) {
   const proxy = file.size > proxyLimit;
   const input = proxy ? await compactAudio(file) : file;
   // Reject corrupt input before opening the version picker, without changing live playback.
@@ -89,13 +89,14 @@ async function applyReference({ audio, lrc }: Selection, progress: (text: string
     q.name = (audio ?? lrc).name.replace(/\.[^.]*$/, '');
     if (ref) q.ref = ref;
     if (lyrics) q.lyrics = lyrics;
+    checkImport(q);
     createProject(q);
     return;
   }
   const changes = { ...(ref && { ref, shift: 0 }), ...(lyrics && { lyrics }) };
+  checkImport({ ...p, ...changes });
   // decodeRef publishes the waveform and playback buffer together. Validate everything first.
   if (ref) {
-    validate({ format: 'RSNote-prototype-1', project: { ...p, ...changes } });
     await decodeRef(ref);
     pause();
   }
@@ -105,6 +106,11 @@ async function applyReference({ audio, lrc }: Selection, progress: (text: string
     if (ref) state.mode = 'ref';
     state.collapsed = false;
   });
+}
+
+export function checkImport(project) {
+  const doc = validate({ format: 'RSNote-prototype-1', project: { revision: '0', ...project } });
+  if (new Blob([JSON.stringify(doc)]).size > 134217728) throw Error('工程超过 128 MiB');
 }
 
 export function referenceDialog() {

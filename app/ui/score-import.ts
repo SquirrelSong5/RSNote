@@ -1,0 +1,182 @@
+import { importTrack, type ScoreTrack } from '../domain/adapt.ts';
+import { partKey, scoreTempo, type Part } from '../domain/materials.ts';
+import { blank, fmt, oct, voice } from '../domain/score.js';
+import { voiceName } from './instruments.js';
+import { decodeRef, pause, preview } from './audio.js';
+import { $, dlg, esc, ic, modal, onModalClose } from './dom.js';
+import { update } from './history.js';
+import { previewBar, previewPlayer } from './import-preview.ts';
+import { createProject } from './projects.js';
+import { checkImport } from './reference.ts';
+import { state } from './session.js';
+import { chooseTrack, revealTrack } from './workspace.js';
+
+interface Materials {
+  score: File;
+  rows: Part[];
+  ref?: { name: string; data: string; proxy: boolean };
+  buffer?: AudioBuffer;
+  lyrics?: [number, string][];
+  lrc?: File;
+}
+function stats(row: Part, track: ScoreTrack, forced: number) {
+  let count = 0,
+    shift = 0,
+    same = 0;
+  const seen = new Set<string>();
+  for (const n of track.clips.flatMap((c) => c.ns)) {
+    const { time, i, k } = n.source;
+    const key = Number(k) + 12 * (oct[Number(i)] - oct[forced < 0 ? Number(i) : forced]);
+    if (key > 24 || key < 0) count++;
+    shift = Math.max(shift, Math.abs(time - Math.round(time)));
+    const id = n.t + '/' + n.k;
+    if (seen.has(id)) same++;
+    seen.add(id);
+  }
+  return (
+    row.ns.length +
+    ' 音 · 越界 ' +
+    count +
+    ' · 重合 ' +
+    same +
+    ' · 最大偏移 ' +
+    Math.round(shift * 100) +
+    ' ms'
+  );
+}
+export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials) {
+  const p = state.p;
+  const existing = new Set<string>((p?.tracks ?? []).map(partKey));
+  const options = voice
+    .map((_, i) => `<option value="${i}">${esc(voiceName(i))}</option>`)
+    .join('');
+  const files = `<b>${ic('file')}${esc(score.name)}</b>
+    ${
+      ref
+        ? `<b>${ic('wave')}${p?.ref ? '替换 ' + esc(p.ref.name) + ' → ' : ''}${esc(ref.name)} · ${fmt(buffer.duration * 10)}${ref.proxy ? ' · 24 kHz 单声道副本' : ''}</b>
+      <div class="btn-row"><label>原曲偏移<input id="material-shift" type="number" value="0" required min="-360000" max="360000">刻</label><small>负值提前，正值延后 · 每刻 0.1 秒</small></div>`
+        : ''
+    }
+    ${
+      lyrics
+        ? `<b>${ic('file')}${p?.lyrics.length ? '替换现有歌词 → ' : ''}${esc(lrc.name)} · ${lyrics.length} 句</b>
+      <div id="material-line"></div>`
+        : ''
+    }`;
+  modal(
+    '导入素材',
+    `<section id="score-import">
+    ${files}
+    ${previewBar(!!buffer)}
+    <div class="btn-row">
+      <label class="choice-row"><input type="checkbox" id="material-all" aria-label="全选音轨"><strong></strong></label>
+      <div class="segmented" role="group" aria-label="音域适配">
+        <label><input type="radio" checked name="fit" id="adapt-import">乐句移八度</label>
+        <label><input type="radio" name="fit">逐音折回</label>
+      </div>
+    </div>
+    <p>点击音轨选择或跳过。起音就近对齐红石刻，保留原始时间和音高。</p>
+    <div id="mapping">${rows
+      .map(
+        (row, j) => `<div>
+      <label class="choice-row"><input type="checkbox" checked><span>${j + 1}　${esc(row.name)}<em></em></span><small></small></label>
+      <select aria-label="音轨 ${j + 1} 配器"><option value="-1">沿用映射 · ${esc(voiceName(row.ns[0].i))}</option>${options}</select>
+    </div>`,
+      )
+      .join('')}</div>
+    <p role="status"></p></section>`,
+    apply,
+    p ? '导入当前工程' : '下一步',
+  );
+  const all = $('#material-all') as HTMLInputElement;
+  const offset = $('#material-shift') as HTMLInputElement;
+  const submit = dlg.querySelector('button[type=submit]') as HTMLButtonElement;
+  const listen = previewPlayer(buffer, lyrics);
+  // The shared dialog normally retains its last form. Release the staged buffer on cancellation.
+  const form = submit.form;
+  onModalClose(() => form.remove());
+  const items = Array.from(document.querySelectorAll<HTMLElement>('#mapping>div'), (d, j) => {
+    const toggle = d.querySelector('input'),
+      select = d.querySelector('select');
+    function map() {
+      const track = importTrack(rows[j], +select.value, $('#adapt-import').checked);
+      d.querySelector('small').textContent = stats(rows[j], track, +select.value);
+      return track;
+    }
+    const item = { toggle, track: map(), map };
+    if (existing.has(partKey(item.track))) {
+      toggle.checked = false;
+      d.querySelector('em').textContent = ' · 已有声部';
+    }
+    toggle.onchange = refresh;
+    select.onchange = () => {
+      item.track = map();
+      refresh();
+      preview(+select.value < 0 ? rows[j].ns[0].i : +select.value);
+    };
+    return item;
+  });
+  const selected = () => items.filter((x) => x.toggle.checked).map((x) => x.track);
+  const shift = () => (offset?.validity.valid ? offset.valueAsNumber : 0);
+  function refresh() {
+    const tracks = selected();
+    all.checked = tracks.length === items.length;
+    all.indeterminate = !!tracks.length && !all.checked;
+    all.nextElementSibling.textContent = '全选 · ' + tracks.length + ' / ' + items.length + ' 轨';
+    submit.disabled = !tracks.length && (!p || (!ref && !lyrics));
+    const message = submit.disabled
+      ? '请至少选择一轨。'
+      : p
+        ? '追加 ' +
+          tracks.length +
+          ' 轨到「' +
+          p.name +
+          '」' +
+          (ref ? ' · 导入原曲' : '') +
+          (lyrics ? ' · 导入歌词' : '')
+        : '将新建工程 · ' + tracks.length + ' 轨';
+    $('#score-import [role=status]').textContent = message;
+    listen(tracks, shift());
+  }
+  all.onchange = () => {
+    for (const { toggle } of items) toggle.checked = all.checked;
+    refresh();
+  };
+  $('.segmented[aria-label="音域适配"]').onchange = () => {
+    for (const item of items) item.track = item.map();
+    refresh();
+  };
+  if (offset) offset.oninput = refresh;
+  refresh();
+
+  async function apply() {
+    if (submit.disabled || state.p !== p || state.trial) return false;
+    const tracks = selected();
+    const changes = {
+      tracks: [...(p?.tracks ?? []), ...tracks],
+      ...(ref && { ref, shift: shift() }),
+      ...(lyrics && { lyrics }),
+    };
+    if (!p) {
+      const project = { ...blank(), ...changes, name: score.name.replace(/\.[^.]*$/, '') };
+      project.bpm = scoreTempo(tracks[0]) ?? project.bpm;
+      checkImport(project);
+      createProject(project);
+      return;
+    }
+    checkImport({ ...p, ...changes });
+    const first = p.tracks.length;
+    if (ref) {
+      // Already decoded in isolation. No asynchronous work remains before the history update.
+      pause();
+      await decodeRef(ref, buffer);
+    }
+    update('导入素材', () => {
+      Object.assign(p, changes);
+      if (tracks.length) chooseTrack(first);
+      if (ref) state.mode = tracks.length ? 'mix' : 'ref';
+      if (ref || lyrics) state.collapsed = false;
+    });
+    if (tracks.length) revealTrack();
+  }
+}

@@ -55,8 +55,7 @@ function menus(j, el) {
     [
       ['new', '新建工程', 'Ctrl N'],
       ['open', '打开工程', 'Ctrl O'],
-      ['import', '导入音频、歌词或乐谱'],
-      referenceCommand,
+      ['import', '导入素材…'],
       ['proposal', '导入外部修改…'],
       null,
       ['rename', '重命名'],
@@ -75,6 +74,7 @@ function menus(j, el) {
       ['undo', '撤销', 'Ctrl Z', !state.historyList.length],
       ['redo', '重做', 'Ctrl Shift Z', !state.future.length],
       ['history', '历史记录'],
+      ['samples', '修改方块声音与资源包…'],
       null,
       ['dup', '复制片段', 'Ctrl D', !state.sel.length],
       ['split', '在播放头处拆分', 'S', !state.sel.length],
@@ -183,7 +183,7 @@ function act(action, el) {
       $('#file').multiple = a === 'import';
       $('#file').oncancel = (e) => (e.target.multiple = false);
       $('#file').accept =
-        a === 'open' ? '.rsn,.rsn.bak' : 'audio/*,.mp3,.wav,.flac,.ogg,.m4a,.mid,.midi,.nbs,.lrc';
+        a === 'open' ? '.rsn,.rsn.bak' : 'audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac,.opus,.webm,.mid,.midi,.nbs,.lrc';
       return $('#file').click();
     case 'menu':
       return menus(r, el);
@@ -484,7 +484,10 @@ document.addEventListener('keydown', (e) => {
     return act(k === 'o' ? 'open' : 'new');
   }
   if ($('#studio').hidden) return;
-  if ((k === 'enter' || k === ' ') && e.target.closest('[data-a="brush"], .reference button')) return;
+  if (
+    (k === 'enter' || k === ' ') &&
+    e.target.closest('[data-a="brush"], .ruler [data-a="mark"], .reference button')
+  ) return;
   if (state.drag?.kind === 'resizeNote') {
     e.preventDefault();
     if (k === 'escape') {
