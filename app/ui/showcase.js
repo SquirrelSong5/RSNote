@@ -24,8 +24,9 @@ function display(tick) {
 }
 function control() {
   button.setAttribute('aria-pressed', String(!!player));
-  button.innerHTML =
-    ic(player ? 'pause' : 'play', 15) + (player ? '暂停' : offset ? '继续' : '试听');
+  button.setAttribute('aria-label', player ? '暂停' : offset ? '继续' : '试听');
+  button.dataset.tip = button.getAttribute('aria-label');
+  button.innerHTML = ic(player ? 'pause' : 'play', 15);
 }
 export function stopShowcase(reset = true) {
   epoch++;

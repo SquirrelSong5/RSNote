@@ -10,6 +10,7 @@
     />
     <link rel="stylesheet" href="ui.css" />
     <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="help.css" />
     <link rel="stylesheet" href="controls.css" />
     <link rel="stylesheet" href="blocks.css" />
     <link rel="stylesheet" href="window.css" />
@@ -17,6 +18,15 @@
     <link rel="stylesheet" href="showcase.css" />
     <link rel="stylesheet" href="preferences.css" />
     <link rel="stylesheet" href="library.css" />
+    <link rel="stylesheet" href="samples.css" />
+    <link rel="stylesheet" href="adapt.css" />
+    <link rel="stylesheet" href="optimize.css" />
+    <link rel="stylesheet" href="stems.css" />
+    <link rel="stylesheet" href="engineering.css" />
+    <link rel="stylesheet" href="stage.css" />
+    <link rel="stylesheet" href="effects.css" />
+    <link rel="stylesheet" href="cues.css" />
+    <link rel="stylesheet" href="community.css" />
   </head>
   <body>
     <main id="home">
@@ -58,7 +68,7 @@
             <p></p>
           </div>
           <div class="sample-controls">
-            <button id="listen" type="button">试听</button>
+            <button id="listen" type="button" aria-label="试听"></button>
             <button class="white" data-a="sample">打开副本</button>
           </div>
           <div aria-hidden="true" class="sample-meter"><i id="sample-progress"></i></div>
@@ -71,27 +81,29 @@
           <img src="rsnote.svg" alt="" width="26" height="26" />
         </button>
         <div id="menus"></div>
+        <div id="edit-tools" role="group" aria-label="整曲编辑"></div>
         <button id="project" data-a="rename"></button>
         <div class="fill"></div>
-        <div id="session"></div>
+        <span id="session" role="status"></span>
         <button class="theme-switch"></button>
       </header>
       <div id="transport"></div>
       <section id="workspace">
-        <aside id="trackList"></aside>
+        <div id="axis"></div>
         <div id="upper">
-          <div id="axis"></div>
+          <div id="trackList"></div>
           <div id="arrange"></div>
           <div id="lower"></div>
         </div>
       </section>
       <div id="overview">
         <div id="summary"></div>
-        <div id="navigator">
+        <div id="navigator" data-tip="全曲条 · 拖动窗口平移视野 · Alt + 滚轮缩放时间轴">
           <canvas></canvas>
           <div id="window"></div>
           <i></i>
         </div>
+        <div id="structure-launch" role="group" aria-label="结构与材料"></div>
       </div>
       <footer></footer>
     </main>

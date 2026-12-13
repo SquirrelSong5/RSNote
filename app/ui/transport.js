@@ -1,6 +1,6 @@
-import { voice } from '../domain/score.js';
+import { zoomMin } from './time-zoom.ts';
 import { ink } from './workspace.js';
-import { instrumentMark, cube } from './instruments.js';
+import { instrumentMark, cube, voiceName } from './instruments.js';
 import { state } from './session.js';
 import { btn, ic, on, esc } from './dom.js';
 function switcher() {
@@ -41,14 +41,18 @@ function tools() {
     ? '<div class="paint">' +
       btn('pencil', ic('pen') + '画笔', '写音 · P', on(state.tool === 'pen'), disabled) +
       btn(
-        'brush',
-        instrumentMark(ink(), 16) + cube(ink()) + voice[ink()],
-        '选择写入音色',
-        on(state.library != null),
+        { 'data-a': 'brush', 'aria-haspopup': 'dialog' },
+        instrumentMark(ink(), 16) +
+          cube(ink()) +
+          '<span class="brushVoice">' +
+          esc(voiceName(ink())) +
+          '</span>',
+        '更换当前整轨音色 · ' + voiceName(ink()),
+        '',
         disabled,
       ) +
-      '</div>' +
-      btn('pointer', ic('arrow') + '框选', '框选 · V', on(state.tool === 'select'), disabled)
+      btn('pointer', ic('arrow') + '框选', '框选 · V', on(state.tool === 'select'), disabled) +
+      '</div>'
     : btn('split', ic('cut') + '拆分', '在播放头拆分 · S', '', !state.sel.length || disabled) +
       btn('dup', ic('copy') + '复制', '复制片段 · Ctrl D', '', !state.sel.length || disabled);
   const ref =
@@ -87,9 +91,9 @@ function tools() {
     btn('beat', state.beat ? '节拍' : '红石刻', '切换刻线与节拍线') +
     '<i></i>' +
     btn('less', ic('minus'), '缩小时间刻度') +
-    '<input aria-label="时间缩放" data-tip="拖动调整横向缩放，也可以按住 Ctrl 滚动滚轮" type="range" id="zoom" min="' +
-    (state.writing ? 7 : 1) +
-    '" max="64" value="' +
+    '<input aria-label="时间缩放" data-tip="拖动调整时间刻度 · Alt + 滚轮缩放" type="range" id="zoom" min="' +
+    zoomMin() +
+    '" max="64" step="any" style="padding-inline:0" value="' +
     state.z +
     '">' +
     btn('more', ic('plus'), '放大时间刻度') +

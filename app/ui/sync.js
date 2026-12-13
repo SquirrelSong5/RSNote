@@ -10,7 +10,13 @@ let pending,
   failure;
 const notice = $('#sync-notice');
 const blocked = () =>
-  state.drag || state.trial || dlg.open || $('#studio').inert || !$('#popup').hidden;
+  state.drag ||
+  state.trial ||
+  dlg.open ||
+  !!$('.fx-editor:popover-open,.fx-hit:active') ||
+  $('#studio').inert ||
+  !$('#popup').hidden ||
+  !!$('select:open');
 
 export function clearSync() {
   pending = null;
@@ -43,14 +49,15 @@ async function apply(data) {
   const previous = $('#studio').inert;
   $('#studio').inert = true;
   const differentRef = JSON.stringify(old.ref) !== JSON.stringify(q.ref);
-  const differentBank = old.gameVersion !== q.gameVersion;
+  const differentBank =
+    old.gameVersion !== q.gameVersion || JSON.stringify(old.samples) !== JSON.stringify(q.samples);
   try {
     if (differentRef) await decodeRef(q.ref);
-    if (differentBank) await loadBank(q.gameVersion);
+    if (differentBank) await loadBank(q.gameVersion, q.samples);
     await window.desktop.accept(old.id, data.digest);
   } catch (error) {
     if (differentRef) await decodeRef(old.ref);
-    if (differentBank) await loadBank(old.gameVersion);
+    if (differentBank) await loadBank(old.gameVersion, old.samples);
     throw error;
   } finally {
     $('#studio').inert = previous;
@@ -59,13 +66,15 @@ async function apply(data) {
   if (!differentRef) q.ref = old.ref;
   state.p = q;
   state.dirty = false;
+  state.savedAt = 0;
+  state.draftAt = 0;
+  state.draftRevision = null;
   state.focus = Math.min(state.focus, q.tracks.length - 1);
   if (!q.tracks[state.guide]) state.guide = -1;
   if (!q.ref) state.mode = 'rs';
   state.sel = [];
   state.selected = [];
   state.edit = null;
-  state.library = null;
   state.folded.delete(q.tracks[state.focus].group || (q.tracks[state.focus].aux ? '延音辅助' : ''));
   clearSync();
   render();

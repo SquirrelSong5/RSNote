@@ -1,0 +1,111 @@
+dialog:has(#stage) {
+  --dialog-width: 940px;
+  --dialog-body-height: calc(88vh - 132px);
+}
+#stage {
+  --ink: var(--tool-accent);
+  padding: 2px 1px;
+}
+#stage .stage-level {
+  width: 68px;
+}
+#stage .stage-list,
+#stage .stage-export label,
+#stage [data-cmd='add'] {
+  margin-left: auto;
+}
+#stage p {
+  margin: 9px 0;
+  font-size: 12px;
+}
+.stage-time,
+.stage-grid {
+  font: 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.stage-grid {
+  display: grid;
+  grid-template-columns: 78px repeat(40, minmax(0, 1fr));
+  grid-template-rows: 22px 23px repeat(4, 30px);
+  margin: 14px 0;
+  align-items: stretch;
+}
+.stage-grid b {
+  font:
+    12px/1.5 'Microsoft YaHei UI',
+    sans-serif;
+  align-self: center;
+}
+.stage-mark {
+  white-space: nowrap;
+  z-index: 1;
+}
+#stage .stage-cell,
+.stage-hit {
+  border: solid var(--edge);
+  border-width: 0 0 1px 1px;
+  border-radius: 0;
+  padding: 0;
+  height: auto;
+  position: relative;
+}
+#stage .stage-cell:nth-child(41n),
+.stage-hit:nth-child(41n) {
+  border-right-width: 1px;
+}
+#stage .stage-cell:is([data-t$='0'], [data-t$='5']) {
+  border-left-color: light-dark(#969696, #777);
+}
+#stage .stage-cell:not([data-index='-1']) {
+  cursor: grab;
+  touch-action: none;
+}
+#stage .stage-cell:active {
+  cursor: grabbing;
+}
+
+#stage .stage-cell[data-kind='light'] {
+  --ink: light-dark(#b07708, #f6cd69);
+}
+#stage .stage-cell[data-kind='spark'] {
+  --ink: light-dark(#ac4f39, #f59872);
+}
+#stage .stage-cell[data-kind='note'] {
+  --ink: light-dark(#2564b4, #86baff);
+}
+#stage .stage-cell[data-kind='pulse'] {
+  --ink: light-dark(#bc3158, #f384ab);
+}
+.stage-hit:after,
+.stage-cell:after {
+  content: '';
+  position: absolute;
+  bottom: 1px;
+  left: 2px;
+  right: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+  height: var(--h);
+}
+#stage .stage-cell[aria-pressed='true'] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+#stage .stage-cell:focus-visible {
+  z-index: 2;
+  box-shadow:
+    0 0 0 1px light-dark(white, #292929),
+    0 0 0 3px var(--tool-accent);
+}
+#stage .stage-now {
+  background: light-dark(#24242418, #ffffff12);
+}
+.stage-export {
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+}
+.stage-status {
+  color: var(--ink);
+  user-select: text;
+  overflow-wrap: anywhere;
+}

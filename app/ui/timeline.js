@@ -1,10 +1,12 @@
-import { trackRows } from './groups.js';
-import { listHeader, trackHead } from './tracks.js';
+import { cueRows, bindCues } from './cues.ts';
+import { listHeader, referenceHead } from './tracks.js';
 import { peaks, audioRef, playing } from './audio.js';
 import { tint } from './instruments.js';
-import { clipSpans, vis, fmt, heard, all, clamp } from '../domain/score.js';
+import { clipSpans, vis, fmt, clamp } from '../domain/score.js';
+import { changeZoom, rulerStep } from './time-zoom.ts';
 import { $, btn, ic, $$, esc } from './dom.js';
-import { length } from './history.js';
+import { timelineLength as length } from './history.js';
+import { mountEffects } from './effects.ts';
 import { gridX, viewWidth, render, renderViewport } from './workspace.js';
 import { state } from './session.js';
 const rail = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--rail'));
@@ -13,15 +15,25 @@ const x = (t) => t * state.z - state.scroll,
   bar = (t, w) => 'left:' + x(t) + 'px;width:' + w * state.z + 'px',
   endView = () =>
     Math.max(length() + 70, Math.ceil((state.scroll + viewWidth()) / state.z), state.cursor + 1);
+let overviewCache;
 function overview() {
   const cv = $('#navigator canvas'),
     w = cv.clientWidth,
     g = cv.getContext('2d');
   const span = viewWidth() / state.z;
-  state.total = Math.max(150, length() + 10, state.scroll / state.z + span);
+  const events = state.p.stage ?? [];
+  const hasAudio =
+    state.p.ref || state.p.cues?.length || state.p.tracks.some((tr) => tr.clips.length);
+  const end = events.reduce((last, e) => Math.max(last, e.t + 1), hasAudio ? length() : 0);
+  state.total = Math.max(150, end + 10, state.scroll / state.z + span);
+  const f = w / state.total;
+  $('#window').style.cssText =
+    'width:' + Math.min(w, span * f) + 'px;left:' + (state.scroll / state.z) * f + 'px';
+  const key = [cv, w, state.total, state.p, state.p.revision, state.p.tracks, state.focus, state.trial?.d, state.trial?.k, end];
+  if (key.every((v, i) => overviewCache?.[i] === v)) return;
+  overviewCache = key;
   cv.width = w;
   cv.height = 26;
-  let f = w / state.total;
   const bands = Math.max(1, Math.min(12, state.p.tracks.length)),
     h = 22 / bands;
   for (const [i, r] of state.p.tracks.entries()) {
@@ -45,9 +57,12 @@ function overview() {
     g.fillStyle = '#777';
     const len = audioRef.duration * 10,
       step = peaks.length / (len * f);
-    for (let j = 0; j < len * f; j++) {
+    const shift = state.p.shift * f;
+    // Crop negative reference offsets before scanning peaks in the navigator.
+    for (let j = Math.max(0, Math.floor(-shift)); j < Math.min(len * f, w - shift); j++) {
       let pk = 0;
-      for (let i = Math.floor(j * step); i < (j + 1) * step; i += 3)
+      const stop = Math.min(peaks.length, (j + 1) * step);
+      for (let i = Math.floor(j * step); i < stop; i += 3)
         pk = Math.max(pk, peaks[i] || 0);
       g.fillRect(j + state.p.shift * f, 13 - pk / 25, 1, pk / 12.5);
     }
@@ -56,12 +71,12 @@ function overview() {
     g.fillStyle = '#ddd';
     g.fillRect(m.t * f, 0, 1, 26);
   }
-  $('#window').style.cssText =
-    'width:' + Math.min(w, span * f) + 'px;left:' + (state.scroll / state.z) * f + 'px';
+  g.fillStyle = '#d49332';
+  for (const event of events) g.fillRect(event.t * f, 0, 3, 5);
   $('#summary').innerHTML =
-    btn('fit', ic('arrange', 15) + '全曲', '在编排中显示全曲') +
+    btn('fit', ic('arrange', 15) + '全曲', '在编排中显示全曲', 'tool-btn') +
     '<span>' +
-    fmt(!state.p.ref && !state.p.tracks.some((tr) => tr.clips.length) ? 0 : length()) +
+    fmt(end) +
     '</span>';
 }
 function head() {
@@ -87,6 +102,8 @@ function head() {
   if (b && b.dataset.play !== String(playing)) {
     b.dataset.play = playing;
     b.innerHTML = ic(playing ? 'pause' : 'play', 20);
+    b.setAttribute('aria-label', playing ? '暂停' : '播放');
+    b.dataset.tip = b.getAttribute('aria-label') + ' · 空格';
   }
 }
 function selBox() {
@@ -106,7 +123,8 @@ function wave() {
     const t = ((state.scroll + j) / state.z - state.p.shift) * ratio;
     if (t < 0 || t >= peaks.length) continue;
     let h = 0;
-    for (let u = Math.floor(t); u < t + (2 * ratio) / state.z; u++) h = Math.max(h, peaks[u] || 0);
+    const end = Math.min(peaks.length, t + (2 * ratio) / state.z);
+    for (let u = Math.floor(t); u < end; u++) h = Math.max(h, peaks[u] || 0);
     h = Math.max(1, (h / 255) * 19);
     d += 'M' + j + ' ' + (20 - h) + 'v' + h * 2;
   }
@@ -116,20 +134,92 @@ function wave() {
     '" stroke="currentColor" stroke-width="1.3"/></svg>'
   );
 }
+function referenceRow() {
+  return (
+    '<div class="tr lane reference">' +
+    referenceHead() +
+    '<div class="strip wave" id="refwave" data-tip="单击定位 · 左右拖动对齐原曲 · 右键更换原曲">' +
+    '<i class="reference-span" aria-hidden="true" style="' +
+    bar(state.p.shift, audioRef.duration * 10) +
+    '"></i>' +
+    wave() +
+    selBox() +
+    '</div></div>'
+  );
+}
+function eventLabels(kind, width) {
+  const flags = kind === 'flag';
+  const events = [];
+  // Marks can be inserted or dragged out of order. Keep their original edit indices.
+  if (flags) {
+    state.p.marks.forEach(({ t, name }, i) => {
+      const left = x(t);
+      if (left >= 0 && left < width) events.push({ t, name, i, left: Math.floor(left) });
+    });
+  } else {
+    const rows = state.p.lyrics;
+    rows.forEach(([t, name], i) => {
+      const left = x(t);
+      if (left >= width) return;
+      const end = x(rows[i + 1]?.[0] ?? t + 50);
+      if (left < 0 && end <= 0) return;
+      events.push({ t, name, i, left: Math.max(0, Math.floor(left)), end });
+    });
+  }
+  events.sort((a, b) => a.t - b.t);
+  let html = '';
+  for (let start = 0; start < events.length;) {
+    const left = events[start].left;
+    let next = start + 1;
+    const spacing = events.length > width / 3 ? 8 : 1;
+    while (next < events.length && events[next].left - left < spacing) next++;
+    const end = events[next]?.left ?? Math.min(width, events[next - 1].end ?? width);
+    const space = Math.max(1, end - left);
+    const total = next - start;
+    const count = total > 3 || spacing > 1 ? 1 : total;
+    // Split coincident hit targets vertically instead of covering earlier events.
+    for (let j = start; j < start + count; j++) {
+      const { name, i } = events[j];
+      const text = esc(name + (count < total ? '（共 ' + total + ' 项，放大查看）' : ''));
+      const action = flags ? `data-mark="${i}"` : `data-a="lyric:${i}"`;
+      const stack = count > 1 ? `top:${((j - start) * 100) / count}%;height:${100 / count}%;` : '';
+      const style = `left:${left}px;--space:${space}px;${stack}`;
+      const icon = flags && space >= 20 && count === 1 ? ic('flag', 13) : '';
+      // Leave room for at least one full character and the ellipsis.
+      const label = space >= (flags ? 52 : 36) && count === 1 ? `<span>${text}</span>` : '';
+      html += `<button class="${kind}" ${action} data-tip="${text}" aria-label="${text}" style="${style}">${icon}${label}</button>`;
+    }
+    start = next;
+  }
+  return html;
+}
+let cueProject,
+  cueScroll = 0;
 function axis() {
-  const step = [5, 10, 20, 50, 100, 200, 500].find((v) => v * state.z >= 68) || 1000;
+  const stack = $('.cue-stack');
+  if (cueProject !== state.p.id) {
+    cueProject = state.p.id;
+    cueScroll = 0;
+  } else if (stack) cueScroll = stack.scrollTop;
+  const width = viewWidth();
+  const step = rulerStep(state.z);
   let ticks = '',
     lines = '';
-  for (let t = Math.ceil(state.scroll / state.z / step) * step; x(t) < viewWidth(); t += step)
+  const firstTick = Math.ceil(state.scroll / state.z / step);
+  for (let i = 0; i <= Math.ceil(width / 68); i++) {
+    const t = (firstTick + i) * step;
+    if (x(t) >= width) break;
     ticks += '<span style="left:' + x(t) + 'px">' + fmt(t) + '</span>';
-  let interval = state.beat ? 600 / state.p.bpm : step,
-    baseT = state.beat ? state.p.origin : 0;
-  for (
-    let j = Math.floor((state.scroll / state.z - baseT) / interval);
-    x(baseT + j * interval) < viewWidth();
-    j++
-  ) {
+  }
+  const interval = state.beat ? 600 / state.p.bpm : step;
+  const baseT = state.beat ? state.p.origin : 0;
+  const stride = interval * state.z >= 9 ? 1 :
+    state.p.meter * Math.ceil(9 / (state.p.meter * interval * state.z));
+  const firstLine = Math.floor((state.scroll / state.z - baseT) / (interval * stride));
+  for (let i = 0; i <= Math.ceil(width / 9) + 1; i++) {
+    const j = (firstLine + i) * stride;
     const t = baseT + j * interval;
+    if (x(t) >= width) break;
     if (t >= 0)
       lines +=
         '<i class="line ' +
@@ -138,46 +228,9 @@ function axis() {
         x(t) +
         'px"></i>';
   }
-  const marks = state.p.marks
-    .map(
-      (m, i) =>
-        '<button class="flag" data-mark="' +
-        i +
-        '" style="left:' +
-        x(m.t) +
-        'px">' +
-        ic('flag', 13) +
-        esc(m.name) +
-        '</button>',
-    )
-    .join('');
-  const lyrics = state.p.lyrics
-    .map(([t, l], i) => {
-      let next = state.p.lyrics[i + 1]?.[0] ?? t + 50;
-      return x(next) < 0 || x(t) > viewWidth()
-        ? ''
-        : '<button class="lyric" data-a="lyric:' +
-            i +
-            '" data-tip="' +
-            esc(l) +
-            '" style="' +
-            bar(t, next - t) +
-            '">' +
-            esc(l) +
-            '</button>';
-    })
-    .join('');
   $('#axis').innerHTML =
     '<div class="tr ruler"><div class="rail">' +
-    (state.writing ? '' : listHeader()) +
-    btn('mark', ic('flag'), '在播放位置添加标记') +
-    (state.p.ref || state.p.lyrics.length
-      ? btn(
-          'collapse',
-          ic(state.collapsed ? 'plus' : 'minus'),
-          state.collapsed ? '展开参考区' : '折叠参考区',
-        )
-      : '') +
+    listHeader() +
     '</div><div class="strip" id="ruler" style="background-position:' +
     -state.scroll +
     'px bottom;--steps:' +
@@ -190,57 +243,74 @@ function axis() {
     selBox() +
     '</div></div>' +
     (state.p.marks.length
-      ? '<div class="tr"><div class="rail meta">标记</div><div class="strip labels">' +
-        marks +
+      ? '<div class="tr" role="group" aria-label="标记"><div class="rail meta"></div><div class="strip labels">' +
+        eventLabels('flag', width) +
         selBox() +
         '</div></div>'
       : '') +
-    (!state.collapsed && state.p.ref
-      ? '<div class="tr reference"><div class="rail">' +
-        (state.writing
-          ? ''
-          : '<span class="source-name">' +
-            ic('wave', 16) +
-            '<span>' +
-            esc(state.p.ref.name || '原曲') +
-            '</span></span>') +
-        btn(
-          'shift',
-          state.writing ? ic('wave', 16) : (state.p.shift > 0 ? '+' : '') + state.p.shift + ' 刻',
-          '参考音频偏移',
-          'sub',
-        ) +
-        '</div><div class="strip wave" id="refwave" data-tip="单击定位 · 左右拖动对齐原曲">' +
-        wave() +
-        selBox() +
-        '</div></div>'
-      : '') +
+    (!state.collapsed && state.p.ref ? referenceRow() : '') +
     (!state.collapsed && state.p.lyrics.length
-      ? '<div class="tr"><div class="rail meta">同步歌词</div><div class="strip labels">' +
-        lyrics +
+      ? '<div class="tr" role="group" aria-label="同步歌词"><div class="rail meta"></div><div class="strip labels">' +
+        '<i class="reference-span" aria-hidden="true" style="' +
+        bar(state.p.lyrics[0][0], state.p.lyrics.at(-1)[0] + 50 - state.p.lyrics[0][0]) +
+        '"></i>' +
+        eventLabels('lyric', width) +
         selBox() +
         '</div></div>'
       : '');
+  if (!state.collapsed) mountEffects($('#axis'), lines, selBox(), x, width);
+  if (!state.collapsed && state.p.cues?.length) {
+    $('#axis').insertAdjacentHTML(
+      'beforeend',
+      '<div class="cue-stack">' + cueRows(lines, x, selBox()) + '</div>',
+    );
+    $('.cue-stack').scrollTop = cueScroll;
+    bindCues($('#axis'));
+  }
+  // The fixed waveform shares the flexible lane height, even with few visible tracks.
+  const reference = $('#axis .reference');
+  if (reference) {
+    const rows = $('.trackRows');
+    const lanes = rows.querySelectorAll('.lane').length;
+    const base = reference.offsetHeight;
+    if (lanes && rows.clientHeight > base * lanes) {
+      const groups = Array.from(rows.querySelectorAll('.aux')).reduce((h, el) => h + el.offsetHeight, 0);
+      reference.style.height = Math.max(base, (rows.clientHeight - groups + base) / (lanes + 1)) + 'px';
+    }
+  }
   return lines;
 }
-function graphic(c, r, selected, clips) {
-  if (x(c.b) < -2 || x(c.a) > viewWidth()) return '';
+function graphic(c, r, selected, clips, width) {
+  if (x(c.b) < -2 || x(c.a) > width) return '';
   const w = (c.b - c.a) * state.z,
     ns = c.ns.filter((n) => vis(c, n));
   const paths = new Map();
-  const ks = ns.map((n) => n.k),
-    low = ks.length ? Math.min(...ks) : 0,
-    high = ks.length ? Math.max(...ks) : 0,
-    mid = (low + high) / 2,
+  // Avoid spreading large clips into a call with one argument per note.
+  let low = ns[0]?.k ?? 0, high = low;
+  for (const { k } of ns) {
+    low = Math.min(low, k);
+    high = Math.max(high, k);
+  }
+  const mid = (low + high) / 2,
     scale = Math.min(2.8, 21 / Math.max(high - low, 1));
   const spans = clipSpans(c);
+  const columns = ns.length > width ? new Set() : null;
+  const offset = Math.max(0, -x(c.a));
+  const visible = Math.max(1, Math.min(w - offset, width - Math.max(0, x(c.a))));
   for (const n of ns) {
+    const end = x(n.t + (spans.get(n.id) ?? 1));
+    if (x(n.t) > width || end < 0) continue;
     const color = selected.has(n.id) ? -1 : n.i;
+    if (columns) {
+      const bucket = Math.floor(x(n.t)) * 8 + Math.floor(n.k / 7) + (color === -1 ? 4 : 0);
+      if (columns.has(bucket)) continue;
+      columns.add(bucket);
+    }
     paths.set(
       color,
       (paths.get(color) || '') +
         'M' +
-        ((n.t - c.a) * state.z + 1) +
+        ((n.t - c.a) * state.z + Math.min(1, state.z / 2)) +
         ' ' +
         (13.5 + (mid - n.k) * scale) +
         'h' +
@@ -264,8 +334,8 @@ function graphic(c, r, selected, clips) {
     '　' +
     ns.length +
     ' 个音符 · 双击编辑">' +
-    '<svg viewBox="0 0 ' +
-    w +
+    '<svg style="position:relative;left:' + offset + 'px;width:' + visible + 'px" viewBox="' + offset + ' 0 ' +
+    visible +
     ' 27" preserveAspectRatio="none">' +
     Array.from(
       paths,
@@ -284,48 +354,28 @@ function graphic(c, r, selected, clips) {
   );
 }
 function arrange(lines) {
-  const arr = $('#arrange'),
-    old = arr.scrollTop;
+  const arr = $('#arrange');
   const source = state.before && state.trial ? state.trial.s : state.p;
   const selected = new Set(state.selected),
     clips = new Set(state.sel);
-  const html = trackRows(
-    (head) =>
-      '<div class="tr aux">' + head + '<div class="strip">' + lines + selBox() + '</div></div>',
-    (tr, r) =>
-      '<div class="tr lane ' +
-      (r === state.focus ? 'focused ' : '') +
-      (!heard(r, state.p) ? 'mutedTrack' : '') +
-      '" data-r="' +
-      r +
-      '">' +
-      trackHead(r) +
-      '<div class="strip laneInner">' +
-      lines +
-      source.tracks[r].clips.map((c) => graphic(c, r, selected, clips)).join('') +
-      selBox() +
-      '</div></div>',
-  );
+  const width = viewWidth();
+  for (const lane of $$('#trackList .laneInner')) {
+    const r = Number(lane.parentElement.dataset.r);
+    lane.innerHTML = source.tracks[r].clips.map((c) => graphic(c, r, selected, clips, width)).join('');
+  }
   arr.innerHTML =
-    html +
-    (!all(state.p).length
-      ? '<div class="empty" style="left:' +
-        rail() +
-        'px">' +
+    lines +
+    selBox() +
+    (!state.p.tracks.some((tr) => tr.clips.some((c) => c.ns.some((n) => vis(c, n)))) && !state.p.cues?.length
+      ? '<div class="empty" style="left:0">' +
         ic('keys', 30) +
         '<p>写下音符后，就能在这里移动和复制乐句</p>' +
         btn('write', '去写音', '', 'light') +
         '</div>'
       : '');
-  arr.scrollTop = old;
 }
-function scale(v, anchor) {
-  if (anchor != null) state.followPlayhead = false;
-  const ax = anchor ?? clamp(x(state.cursor), 0, viewWidth()),
-    t = (ax + state.scroll) / state.z;
-  state.z = clamp(Math.round(v * 10) / 10, state.writing ? 7 : 0.025, 64);
-  state.scroll = Math.max(0, t * state.z - ax);
-  render();
+function scale(v, anchor, navTick) {
+  if (changeZoom(v, anchor, navTick)) renderViewport();
 }
 function pan(dx) {
   state.followPlayhead = false;

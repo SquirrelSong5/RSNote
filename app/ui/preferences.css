@@ -1,8 +1,8 @@
 dialog:has(#preferences) {
   width: 570px;
-  --edge: light-dark(#d9dde4, #414144);
-  --dim: light-dark(#5a626c, #aaa);
-  --well: light-dark(#f3f5f8, #212123);
+  --edge: light-dark(var(--light-edge), #414144);
+  --dim: light-dark(var(--light-muted), #aaa);
+  --well: light-dark(var(--light-well), #212123);
 }
 #preferences {
   font-size: 14px;
@@ -99,11 +99,11 @@ dialog:has(#preferences) {
   color: var(--dim);
 }
 .themes button[aria-pressed='true'] {
-  background: light-dark(#fff, #454548);
+  background: light-dark(var(--light-surface), #454548);
   color: inherit;
   box-shadow: 0 1px 3px #0002;
 }
-#pref-auto {
+#preferences [role='switch'] {
   appearance: none;
   width: 35px;
   height: 21px;
@@ -113,10 +113,10 @@ dialog:has(#preferences) {
   cursor: pointer;
   background: #777;
 }
-#pref-auto:checked {
-  background: #ce3d52;
+#preferences [role='switch']:checked {
+  background: light-dark(#333, #ce3d52);
 }
-#pref-auto:before {
+#preferences [role='switch']:before {
   content: '';
   display: block;
   background: #fff;
@@ -124,7 +124,7 @@ dialog:has(#preferences) {
   width: 15px;
   height: 15px;
 }
-#pref-auto:checked:before {
+#preferences [role='switch']:checked:before {
   transform: translateX(14px);
 }
 .pref-line.version {

@@ -1,0 +1,66 @@
+.cue-stack {
+  max-height: 96px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.cue-row {
+  --cue: light-dark(#006858, #80dec7);
+}
+.cue-row.effect {
+  --cue: light-dark(#6043a1, #c5adff);
+}
+.cue-row .rail button {
+  color: var(--cue);
+}
+.cue-row .cue-clip {
+  position: absolute;
+  inset-block: 3px;
+  height: auto;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--cue) 55%, transparent);
+  border-radius: 5px;
+  color: var(--cue);
+  background: color-mix(in srgb, var(--cue) 12%, transparent);
+  cursor: grab;
+  padding: 0;
+  min-width: 0;
+  touch-action: none;
+}
+.cue-clip:active {
+  cursor: grabbing;
+  z-index: 3;
+}
+.cue-clip span,
+.cue-clip canvas {
+  position: absolute;
+  pointer-events: none;
+}
+.cue-clip span {
+  font-size: 12px;
+  font-weight: 600;
+  top: 1px;
+  white-space: nowrap;
+  max-width: calc(100% - 7px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cue-clip canvas {
+  bottom: 0;
+  height: 55%;
+  opacity: 0.85;
+}
+#cue-browse {
+  display: block;
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#cue-browse,
+#cue-editor select {
+  max-width: 340px;
+}
+#cue-editor p {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}

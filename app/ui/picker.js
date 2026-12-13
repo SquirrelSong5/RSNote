@@ -1,39 +1,29 @@
 import { preview } from './audio.js';
-import { adjust } from './trial.js';
-import { chooseTrack, defaultZoom, revealTrack } from './workspace.js';
+import { changeTrackVoice, outsideRange } from './track-voice.ts';
+import { chooseTrack, revealTrack } from './workspace.js';
 import { update } from './history.js';
 import { bankButton } from './instruments.js';
 import { modal, $, $$ } from './dom.js';
-import { trackNotes, voice, base, pad, track, midi, pitch } from '../domain/score.js';
-import { targets } from './selection.js';
+import { trackNotes, voice, pad, track, pitch } from '../domain/score.js';
 import { state } from './session.js';
-function soundPicker(kind, r = state.focus, chosen = null) {
-  let tr = state.p.tracks[r],
-    items = kind === 'instrument' ? tr.clips.flatMap((c) => c.ns) : targets().map((q) => q.n),
-    v =
-      chosen ??
-      (kind === 'trialvoice'
-        ? (state.trial.v ?? tr.i)
-        : kind === 'instrument'
-          ? tr.i
-          : (items[0]?.i ?? tr.i));
-  if (kind === 'notevoice' && !items.length) return;
+function soundPicker(kind, r = state.focus) {
+  const tr = state.p.tracks[r];
+  const items = kind === 'instrument' ? tr.clips.flatMap((c) => c.ns) : [];
+  let v = tr.i;
   const title =
     kind === 'add'
       ? '添加音轨'
-      : kind === 'instrument'
-        ? '整轨换音色 · ' + tr.name + ' · ' + trackNotes(tr).length + ' 个音'
-        : '所选音符 · ' + (kind === 'trialvoice' ? state.trial.ids.length : items.length) + ' 个音';
+      : '整轨换音色 · ' + tr.name + ' · ' + trackNotes(tr).length + ' 个音';
   modal(
     title,
-    (kind === 'add' ? '<input id="trackName" placeholder="音轨名称（选填）" maxlength="24">' : '') +
-      (chosen == null
-        ? '<div class="bank">' + voice.map((_, i) => bankButton(i)).join('') + '</div>'
-        : '<p>将整条音轨的默认音色和已有音符统一换为 <b>' +
-          voice[v] +
-          '</b>，底座为' +
-          base[v] +
-          '。</p>') +
+    (kind === 'add'
+      ? '<div class="track-source"><input id="trackName" aria-label="音轨名称" placeholder="音轨名称（选填）" maxlength="24">' +
+        '<button id="add-cue" type="button" class="light">添加人声或独立音效…</button></div>'
+      : '') +
+      '<div class="bank-heading"><b>音符盒音色</b><button type="button" id="manageSounds">音色管理与资源包…</button></div>' +
+      '<div class="bank">' +
+      voice.map((_, i) => bankButton(i)).join('') +
+      '</div>' +
       '<p id="det"></p>' +
       (kind === 'add'
         ? ''
@@ -46,52 +36,24 @@ function soundPicker(kind, r = state.focus, chosen = null) {
           chooseTrack(state.p.tracks.length - 1);
           state.writing = true;
           state.tool = 'pen';
-          if (state.z < 7) {
-            state.z = defaultZoom();
-            state.scroll = Math.max(0, state.cursor * state.z - 60);
-          }
         });
         revealTrack();
         return;
       }
-      const keep = $('#keep').checked;
-      if (
-        !keep &&
-        items.some((n) => midi(n.k, n.i) - midi(0, v) < 0 || midi(n.k, n.i) - midi(0, v) > 24)
-      ) {
-        alert('有音超出目标音域，请换音色或勾选保留调音次数');
-        return false;
-      }
-      if (kind === 'trialvoice') {
-        adjust(0, v);
-        return;
-      }
-      update('更换音色 · ' + voice[v], () => {
-        for (let n of items) {
-          if (!keep) n.k = midi(n.k, n.i) - midi(0, v);
-          n.i = v;
-        }
-        if (kind === 'instrument') {
-          if (tr.name === voice[tr.i]) tr.name = voice[v];
-          tr.i = v;
-        }
-      });
+      return changeTrackVoice(r, v, $('#keep').checked);
     },
-    kind === 'add' ? '添加并写音' : kind === 'instrument' ? '应用到整轨' : '应用',
+    kind === 'add' ? '添加并写音' : '应用到整轨',
   );
   function mark() {
-    const count = items.filter(
-      (n) => midi(n.k, n.i) - midi(0, v) < 0 || midi(n.k, n.i) - midi(0, v) > 24,
-    ).length;
+    const count = outsideRange(items, v);
     $$('[data-sound]').forEach((b) => b.classList.toggle('on', +b.dataset.sound === v));
     $('#det').textContent =
-      (chosen == null ? '单击试听　·　' : '') +
+      '单击试听　·　' +
       pitch(0, v) +
       ' 至 ' +
       pitch(24, v) +
       (count ? '　·　保留原音高会有 ' + count + ' 个音越界' : '');
   }
-  if (kind === 'trialvoice') $('#keep').disabled = true;
   $$('[data-sound]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -100,6 +62,16 @@ function soundPicker(kind, r = state.focus, chosen = null) {
         mark();
       }),
   );
+  if ($('#add-cue'))
+    $('#add-cue').onclick = async () => {
+      const { cuesDialog } = await import('./cues.ts');
+      cuesDialog();
+    };
+  if ($('#manageSounds'))
+    $('#manageSounds').onclick = async () => {
+      const { samplesDialog } = await import('./samples.ts');
+      samplesDialog(v);
+    };
   mark();
 }
 

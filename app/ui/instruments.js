@@ -1,9 +1,12 @@
 import { state } from './session.js';
 import { D } from './media.js';
-import { on } from './dom.js';
+import { on, esc } from './dom.js';
 import { voice, base } from '../domain/score.js';
 // Stable instrument slots follow the bundled sound bank, independent of track order.
 import { voices } from '../domain/catalog.js';
+export const voiceName = (i) =>
+  state.p?.samples?.find((s) => s.id === voices[i].id)?.name ?? voice[i];
+const title = (i) => esc(voiceName(i));
 const tint = (i) => voices[i].color;
 function instrumentMark(i, size = 20) {
   return (
@@ -25,39 +28,17 @@ function bankButton(i) {
     '" style="--tone:' +
     tint(i) +
     '" data-tip="' +
-    voice[i] +
+    title(i) +
     ' · 底座 ' +
     base[i] +
     '">' +
     instrumentMark(i, 24) +
     '<span>' +
-    voice[i] +
+    title(i) +
     '<small>' +
     base[i] +
     '</small></span>' +
     cube(i) +
-    '</button>'
-  );
-}
-function shelfButton(i) {
-  return (
-    '<button class="tone ' +
-    on(state.library === i) +
-    '" data-voice="' +
-    i +
-    '" style="--tone:' +
-    tint(i) +
-    '" data-tip="' +
-    voice[i] +
-    ' · 底座 ' +
-    base[i] +
-    ' · 点选试听，拖动放置">' +
-    instrumentMark(i, 19) +
-    voice[i] +
-    cube(i) +
-    '<small>' +
-    base[i] +
-    '</small>' +
     '</button>'
   );
 }
@@ -72,4 +53,4 @@ function cube(i) {
     '</span>'
   );
 }
-export { tint, instrumentMark, bankButton, cube, shelfButton };
+export { tint, instrumentMark, bankButton, cube };

@@ -1,5 +1,6 @@
 import { $, modal, esc } from './dom.js';
 import { choices } from './choices.js';
+import { supportError } from '../domain/support.ts';
 import releases from '../domain/releases.json' with { type: 'json' };
 
 export function versionDialog(project, confirm, creating = true) {
@@ -49,7 +50,10 @@ export function versionDialog(project, confirm, creating = true) {
           : download
             ? '将从 Mojang 下载音色和客户端 JAR（约 30–55 MB），只缓存采样和贴图。'
             : '将保留目标版本，可稍后在文件菜单的「游戏版本」下载音色。') +
-        (valid && version.startsWith('1.') ? ' 旧版本缺少的音色使用合成试听。' : '');
+        (valid && version.startsWith('1.') ? ' 旧版本缺少的音色使用合成试听。' : '') +
+        (supportError(project.buildSupport ?? 'stone', version)
+          ? ' 现有支撑方块与此版本不兼容，导出前需在结构编辑器重新选择。'
+          : '');
   }
   function display() {
     const ids = list.filter((v) => v.includes(query.value.trim()));

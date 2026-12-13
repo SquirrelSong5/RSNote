@@ -15,7 +15,6 @@ function startTrial() {
   const ts = list.map((o) => o.n.t),
     a = Math.min(...ts),
     b = Math.max(...list.map(({ n, c }) => n.t + (spans.get(c).get(n.id) ?? 1) - 1));
-  state.library = null;
   state.trial = {
     s: snap(),
     ids: list.map((o) => o.n.id),

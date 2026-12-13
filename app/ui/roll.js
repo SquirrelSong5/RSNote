@@ -1,3 +1,4 @@
+import { paintOverview } from './roll-overview.ts';
 import { noteBody } from './articulation.js';
 import { tint } from './instruments.js';
 import { x, selBox } from './timeline.js';
@@ -16,7 +17,7 @@ function keyboard() {
     src = (state.before && state.trial ? state.trial.s : state.p).tracks[state.focus],
     ns = trackNotes(src),
     drum = [7, 8, 9].includes(inst);
-  state.rowH = Math.floor((box.clientHeight * 64) / 25) / 64;
+  state.rowH = Math.max(26, Math.floor((box.clientHeight * 64) / 25) / 64);
   box.style.setProperty('--keyH', state.rowH + 'px');
   let keys = '',
     rows = '',
@@ -47,11 +48,12 @@ function keyboard() {
       state.guide >= 0 && state.p.tracks[state.guide]
         ? spansFor(state.p.tracks[state.guide])
         : null;
+  const width = viewWidth();
+  const layers = [];
   function tile(n, ghost = false) {
     const span = (ghost ? ghostSpans : spans).get(n.id) ?? 1;
-    if (x(n.t + span) < 0 || x(n.t) > viewWidth()) return '';
     const tag = voice[n.i],
-      w = Math.max(3, span * state.z - 1.5);
+      w = Math.max(1, span * state.z - Math.min(1.5, state.z * 0.25));
     return (
       '<i class="tile ' +
       (ghost
@@ -76,7 +78,7 @@ function keyboard() {
       ' style="--tone:' +
       tint(n.i) +
       ';left:' +
-      (x(n.t) + 0.6) +
+      (x(n.t) + Math.min(0.6, state.z / 10)) +
       'px;top:' +
       ((24 - n.k) * state.rowH + 1) +
       'px;width:' +
@@ -88,17 +90,22 @@ function keyboard() {
       ' ' +
       fmt(n.t) +
       '">' +
-      noteBody(n, span, ghost) +
+      (w >= 3 ? noteBody(n, span, ghost) : '') +
       '</i>'
     );
   }
-  if (state.guide >= 0 && state.guide !== state.focus && state.p.tracks[state.guide])
-    for (let n of trackNotes(state.p.tracks[state.guide])) tiles += tile(n, true);
-  for (let n of ns) tiles += tile(n);
+  function visible(notes, map, ghost) {
+    layers.push({notes:notes.filter(n => x(n.t) < width && x(n.t + (map.get(n.id) ?? 1)) > 0), spans:map, ghost});
+  }
+  if (ghostSpans) visible(trackNotes(state.p.tracks[state.guide]), ghostSpans, true);
+  visible(ns, spans, false);
+  const dense = layers.reduce((count,layer) => count + layer.notes.length, 0) > 1400;
+  if (!dense) for (const layer of layers)
+    for (const n of layer.notes) tiles += tile(n, layer.ghost);
   let hint = !ns.length
     ? '<div class="first">' + ic('pen', 19) + '点格子，写下' + voice[inst] + '的第一个音</div>'
     : '';
-  const lines = state.beat ? state.timeLines : '';
+  const lines = state.beat || state.z < 4 ? state.timeLines : '';
   box.innerHTML =
     '<div id="roll" class="' +
     (drum ? 'drums' : '') +
@@ -106,7 +113,7 @@ function keyboard() {
     keys +
     '</div><div id="grid" class="strip ' +
     state.tool +
-    '" style="--ink:' +
+    '" style="' + (state.z < 4 ? 'background-image:none;' : '') + '--ink:' +
     tint(inst) +
     ';--z:' +
     state.z +
@@ -119,6 +126,7 @@ function keyboard() {
     selBox() +
     hint +
     '</div></div>';
+  if (dense) paintOverview($('#grid'), layers, selection);
 }
 
 export { keyboard };

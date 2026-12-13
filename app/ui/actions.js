@@ -1,18 +1,22 @@
+import { aboutDialog, shortcutsDialog } from './help.ts';
+import { editKey } from './edit-keys.ts';
 import { alignRange } from '../domain/range-selection.js';
 import { groupDialog, muteGroup, toggleGroup } from './groups.js';
 import { settings, locateProject } from './preferences.js';
 import { D } from './media.js';
 import { versionDialog } from './versions.js';
-import { assistantDialog } from './assistant.js';
+import { assistantDialog } from './assistant.ts';
 import { startTrial, adjust, finishTrial } from './trial.js';
 import { durationDialog } from './articulation.js';
 import { soundPicker } from './picker.js';
-import { openLibrary, applyTone, clearDrop } from './palette.js';
+import { clearDrop } from './palette.js';
+import { brushMenu } from './brush-menu.ts';
 import { viewWidth, chooseTrack, render, changeView, ink } from './workspace.js';
+import { prepareZoom } from './time-zoom.ts';
 import { selectRange, pickClips, shiftClips, del, split, moveNotes } from './selection.js';
 import { loadBank, pause, toggle, refreshAudio, mix, preview, seek } from './audio.js';
 import { exportDlg, importFile } from './files.js';
-import { update, undo, length, curr } from './history.js';
+import { update, undo, timelineLength as length, curr } from './history.js';
 import { scale } from './timeline.js';
 import { blank, clamp, fmt, pad } from '../domain/score.js';
 import { createProject, enter, recover, home, save, autosave } from './projects.js';
@@ -31,21 +35,38 @@ $('#entries').innerHTML = [
     btn(a, ic(i, 20) + '<span>' + l + '</span><small>' + k + '</small>', '', 'entry'),
   )
   .join('');
+const referenceCommand = ['reference', '原曲与歌词…'];
+export function referenceMenu(trigger, x, y) {
+  pop(
+    x,
+    y,
+    [
+      referenceCommand,
+      null,
+      ['stems', '分离声部'],
+      ['adapt:1', '原曲练习'],
+      ['adapt:2', '辅助扒谱'],
+    ],
+    trigger,
+  );
+}
 function menus(j, el) {
   const items = [
     [
       ['new', '新建工程', 'Ctrl N'],
       ['open', '打开工程', 'Ctrl O'],
       ['import', '导入音频、歌词或乐谱'],
-      ['reference', state.p.ref ? '更换原曲…' : '添加原曲…'],
+      referenceCommand,
       ['proposal', '导入外部修改…'],
       null,
       ['rename', '重命名'],
       ['game', '游戏版本', state.p.gameVersion ?? '未设置'],
-      ['save', '保存工程文件', 'Ctrl S'],
-      ['saveas', '另存为…'],
+      ['save', '保存工程文件', window.desktop.platform === 'darwin' ? '⌘ S' : 'Ctrl S'],
+      ['saveas', '另存为…', window.desktop.platform === 'darwin' ? '⌘ Shift S' : 'Ctrl Shift S'],
       ['locate', '打开工程所在文件夹'],
-      ['export', '导出…'],
+      ['export', '导出音频或乐谱…'],
+      ['engineering', '在结构编辑器中打开…'],
+      ['community', '作品与分享…'],
       null,
       ['settings', '设置', 'Ctrl ,'],
       ['home', '返回开始页'],
@@ -61,7 +82,7 @@ function menus(j, el) {
       null,
       ['selectrange', '选择范围内的轨道与音符', '', !state.range],
       ['trial', '试改所选', '', !state.sel.length && !state.selected.length],
-      ['mark', '添加标记'],
+      ['mark', '添加标记', 'M'],
       ['origin', '将播放位置设为第一拍'],
     ],
     [
@@ -72,9 +93,7 @@ function menus(j, el) {
       ['pro', state.pro ? '隐藏调音次数' : '显示调音次数'],
       ['beat', '切换节拍 / 红石刻'],
       ['tempo', '速度和拍号'],
-      state.p.ref || state.p.lyrics.length
-        ? ['collapse', state.collapsed ? '显示参考区' : '折叠参考区']
-        : null,
+      ['collapse', state.collapsed ? '显示参考区与特效' : '折叠参考区与特效'],
     ],
     [
       ['help', '操作与快捷键'],
@@ -96,7 +115,6 @@ function act(action, el) {
       'mode',
       'early',
       'late',
-      'trialvoice',
       'pitchup',
       'pitchdown',
       'before',
@@ -116,6 +134,26 @@ function act(action, el) {
   )
     return tip('请先采用或放弃当前试改');
   switch (a) {
+    case 'engineering':
+      return import('./engineering.ts').then((m) => m.engineering());
+    case 'referenceOptions': {
+      const rect = el.getBoundingClientRect();
+      return referenceMenu(el, rect.x, rect.bottom);
+    }
+    case 'stems':
+      return import('./stems.ts').then((m) => m.stemsDialog());
+    case 'optimize':
+      return import('./optimize.ts').then((m) => m.optimizeDialog());
+    case 'adapt':
+      return import('./adapt.ts').then((m) => m.adaptDialog(undefined, r));
+    case 'samples':
+      return import('./samples.ts').then((m) => m.samplesDialog());
+    case 'cues':
+      return import('./cues.ts').then((m) => m.cuesDialog(r, b === 'effect' ? 'effect' : 'vocal'));
+    case 'stage':
+      return import('./stage.ts').then((m) => m.stageDialog());
+    case 'community':
+      return import('./community.ts').then((m) => m.communityDialog());
     case 'triggers':
       return showTriggers();
     case 'game':
@@ -123,7 +161,7 @@ function act(action, el) {
       return versionDialog(
         state.p,
         async (version) => {
-          await loadBank(version);
+          await loadBank(version, state.p.samples);
           update('游戏版本', () => (state.p.gameVersion = version));
           tip('Java ' + version + ' · ' + Object.keys(D.bank ?? {}).length + ' 个原版音色');
         },
@@ -133,7 +171,7 @@ function act(action, el) {
       return createProject(blank());
     case 'sample': {
       const z = clamp(Math.floor((innerWidth - 310) / 120), 7, 24);
-      return enter(sampleProject(), { z });
+      return enter({ ...sampleProject(), gameVersion: '26.1.2' }, { z });
     }
     case 'recent':
       return recover(b);
@@ -142,6 +180,8 @@ function act(action, el) {
     case 'open':
     case 'import':
       $('#file').value = '';
+      $('#file').multiple = a === 'import';
+      $('#file').oncancel = (e) => (e.target.multiple = false);
       $('#file').accept =
         a === 'open' ? '.rsn,.rsn.bak' : 'audio/*,.mp3,.wav,.flac,.ogg,.m4a,.mid,.midi,.nbs,.lrc';
       return $('#file').click();
@@ -270,16 +310,12 @@ function act(action, el) {
       return scale(state.z * (a === 'more' ? 1.35 : 0.74));
     case 'fit':
       state.writing = false;
-      state.library = null;
       state.selected = [];
       state.sel = [];
-      state.scroll = 0;
-      state.z = clamp(viewWidth() / (length() + 5), 0.025, 40);
+      prepareZoom(true);
       break;
     case 'reference':
-      $('#file').value = '';
-      $('#file').accept = 'audio/*,.mp3,.wav,.flac,.ogg,.m4a';
-      return $('#file').click();
+      return import('./reference.ts').then((m) => m.referenceDialog());
     case 'group':
       return groupDialog();
     case 'groupedit':
@@ -299,15 +335,9 @@ function act(action, el) {
       refreshAudio();
       break;
     case 'instrument':
-      return openLibrary(r);
+      return soundPicker('instrument', r);
     case 'brush':
-      if (state.library == null) return openLibrary(state.focus);
-    case 'libraryBack':
-      state.library = null;
-      render(true);
-      return;
-    case 'applyTone':
-      return applyTone();
+      return brushMenu();
     case 'options': {
       const rect = el.getBoundingClientRect();
       chooseTrack(r);
@@ -320,8 +350,6 @@ function act(action, el) {
       ]);
     }
     case 'add':
-    case 'notevoice':
-    case 'trialvoice':
       return soundPicker(a);
     case 'trackname':
       return promptText('音轨名称', curr().name, (v) =>
@@ -331,7 +359,6 @@ function act(action, el) {
       if (state.p.tracks.length > 1 && confirm('删除「' + curr().name + '」及其片段？'))
         update('删除音轨', () => {
           state.p.tracks.splice(state.focus, 1);
-          state.library = null;
           state.focus = 0;
           state.sel = [];
           state.edit = null;
@@ -340,17 +367,12 @@ function act(action, el) {
         });
       return;
     case 'write':
-      if (state.writing && state.library == null) return;
+      if (state.writing) return;
       return changeView(true);
     case 'arrange':
       if (!state.writing) return;
       return changeView(false);
     case 'cancel':
-      if (state.library != null) {
-        state.library = null;
-        render(true);
-        return;
-      }
       state.selected = [];
       state.sel = [];
       state.range = null;
@@ -411,16 +433,9 @@ function act(action, el) {
     case 'patch':
       return assistantDialog();
     case 'about':
-      return modal(
-        'RSNote 1.4',
-        (D.bank ? '本地原版采样' : '内置合成试听 · 示意方块') +
-          ' · Java 26.1.2 音符盒。草稿自动保存，关闭前会写盘。',
-      );
+      return aboutDialog(state.p.gameVersion);
     case 'help':
-      return modal(
-        '操作与快捷键',
-        '<p>左侧选轨，点琴键试听，点右侧格子写音。每格为一红石刻（0.1 秒）。拖动音符可移位，右键删除。拖音符右边缘延长，拖回一格恢复自然发声。选一个音后按 D 或点底部「时长」设置延音、渐弱或轮奏，展开「实际触发」查看补音。V 框选，P 画笔，Esc 取消选择。</p><p>点画笔旁的音色试听，选好后直接写音。返回音轨时画笔恢复轨道默认音色。要更换整轨，点音色列表底部的按钮。拖到琴格只写一个音，拖到已有音符上只替换该音。点「添加音轨」可叠加新声部。M 静音，S 独奏，可组合使用。</p><p>切到「编排」移动片段，拖边缘裁剪或恢复。按住 Alt 拖动复制，Ctrl D 向后复制，S 在播放头拆分。双击片段返回写音。</p><p>空格播放，滚轮横移，Ctrl 加滚轮缩放。拖时间尺选段，L 循环，右键手动标记。试改后可切换试听改前与改后，采用或放弃。</p><p>草稿自动保存在本机，Ctrl S 保存工程文件。macOS 可用 ⌘ 代替 Ctrl。</p>',
-      );
+      return shortcutsDialog();
   }
   render();
   autosave();
@@ -441,14 +456,23 @@ document.addEventListener('change', (e) => {
     autosave();
   }
   if (e.target.id === 'file') {
-    const file = e.target.files[0];
+    const files = Array.from(e.target.files);
     e.target.value = '';
-    importFile(file);
+    e.target.multiple = false;
+    importFile(files);
   }
-  if (e.target.id === 'zoom') scale(+e.target.value);
+});
+document.addEventListener('dblclick', (e) => {
+  if (e.target.id === 'zoom') scale(0);
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'zoom') return;
+  state.followPlayhead = false;
+  scale(e.target.valueAsNumber);
 });
 document.addEventListener('keydown', (e) => {
-  if ($('#studio').inert || dlg.open || e.target.matches('input,select,textarea')) return;
+  if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.target.isContentEditable) return;
+  if ($('#studio').inert || dlg.open || e.target.closest('input,select,textarea')) return;
   let k = e.key.toLowerCase(),
     mod = e.ctrlKey || e.metaKey;
   if (mod && k === ',') {
@@ -460,6 +484,7 @@ document.addEventListener('keydown', (e) => {
     return act(k === 'o' ? 'open' : 'new');
   }
   if ($('#studio').hidden) return;
+  if ((k === 'enter' || k === ' ') && e.target.closest('[data-a="brush"], .reference button')) return;
   if (state.drag?.kind === 'resizeNote') {
     e.preventDefault();
     if (k === 'escape') {
@@ -485,8 +510,37 @@ document.addEventListener('keydown', (e) => {
     else if (dt) seek(state.cursor + dt);
     return;
   }
+  if (mod && !e.altKey && k === 's') {
+    e.preventDefault();
+    if (!e.repeat && !state.drag) act(e.shiftKey ? 'saveas' : 'save');
+    return;
+  }
+  if (e.target.closest('.effects') && mod && ['a', 'c', 'x', 'v', 'd', 'k'].includes(k)) {
+    e.preventDefault();
+    return tip('请先回到音符或片段区域');
+  }
+  if (!mod && !e.altKey && !e.shiftKey && (k === 'home' || k === 'end')) {
+    e.preventDefault();
+    if (!state.drag && !state.trial) {
+      const tick = k === 'home' ? 0 : length();
+      state.scroll = Math.max(0, tick * state.z - viewWidth() + 60);
+      seek(tick);
+    }
+    return;
+  }
+  if (mod && e.shiftKey && !e.altKey && k === 'a') {
+    e.preventDefault();
+    if (!state.drag) act('cancel');
+    return;
+  }
+  if (!e.altKey && !e.shiftKey && (mod ? k === 'k' || k === 'l' : k === 'm')) {
+    e.preventDefault();
+    if (!e.repeat && !state.drag) act({ k: 'split', l: 'loop', m: 'mark' }[k]);
+    return;
+  }
+  if (editKey(e, k, mod)) return;
   let action = mod
-    ? { s: 'save', z: e.shiftKey ? 'redo' : 'undo', y: 'redo', d: 'dup' }[k]
+    ? { z: e.shiftKey ? 'redo' : 'undo', y: 'redo', d: 'dup' }[k]
     : {
         ' ': 'play',
         d: 'duration',
@@ -511,7 +565,7 @@ window.onresize = () => ($('#studio').hidden ? drawLandscape() : render());
 document.ondragover = (e) => e.preventDefault();
 document.ondrop = (e) => {
   e.preventDefault();
-  if (!dlg.open) importFile(e.dataTransfer.files[0]);
+  if (!dlg.open) importFile(Array.from(e.dataTransfer.files));
 };
 home();
 

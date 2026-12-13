@@ -11,12 +11,24 @@ const curr = () => state.p.tracks[state.focus],
 function length() {
   return Math.max(
     1,
+    ...(state.p.cues ?? []).map((c) => c.t + Math.ceil(c.duration * 10)),
     ...state.p.tracks.map((t) => Math.max(0, ...t.clips.map((c) => c.b))),
     state.p.ref ? Math.ceil(audioRef.duration * 10 + state.p.shift) : 0,
   );
 }
+// Stage hits extend navigation and playback, without padding audio exports.
+export function timelineLength() {
+  return (state.p.stage ?? []).reduce((end, event) => Math.max(end, event.t + 1), length());
+}
 function snap() {
   return {
+    buildRouting: state.p.buildRouting,
+    buildSupport: state.p.buildSupport,
+    buildLayout: state.p.buildLayout,
+    buildWidth: state.p.buildWidth,
+    cues: state.p.cues,
+    samples: state.p.samples,
+    stage: state.p.stage,
     tracks: structuredClone(state.p.tracks),
     marks: structuredClone(state.p.marks),
     bpm: state.p.bpm,
@@ -69,9 +81,9 @@ async function undo(re = false) {
   let { label, s } = a.pop();
   b.push({ label, s: snap() });
   if (s.ref !== state.p.ref) await decodeRef(s.ref);
-  if (s.gameVersion !== state.p.gameVersion) {
+  if (s.gameVersion !== state.p.gameVersion || s.samples !== state.p.samples) {
     pause();
-    await loadBank(s.gameVersion);
+    await loadBank(s.gameVersion, s.samples);
   }
   Object.assign(state.p, s);
   if (!state.p.ref) state.mode = 'rs';
@@ -80,7 +92,6 @@ async function undo(re = false) {
   state.selected = [];
   if (state.edit && !curr().clips.some((c) => c.id === state.edit)) state.edit = null;
   state.folded.delete(curr().group || (curr().aux ? '延音辅助' : ''));
-  state.library = null;
   changed();
   revealTrack();
   tip((re ? '重做　' : '撤销　') + label);

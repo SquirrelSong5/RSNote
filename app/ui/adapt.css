@@ -1,0 +1,342 @@
+dialog:has(#adapt) {
+  --dialog-width: 680px;
+  --dialog-body-height: none;
+  overflow: hidden;
+}
+dialog:has(#adapt) form {
+  max-height: calc(88vh - 2px);
+  display: flex;
+  flex-direction: column;
+}
+dialog:has(#adapt) .dhead {
+  padding-block: 14px 6px;
+}
+dialog:has(#adapt) .dbody {
+  padding-bottom: 20px;
+}
+dialog:has(#adapt) .dfoot {
+  border-top: 1px solid var(--edge);
+  padding-block: 10px;
+  max-height: 28vh;
+  overflow: auto;
+  flex-shrink: 0;
+}
+dialog:has(#adapt) .dfoot:has(output:empty + button[hidden]) {
+  display: none;
+}
+dialog:has(#adapt) output {
+  margin-right: auto;
+  flex: 1 1 120px;
+  overflow-wrap: anywhere;
+}
+#adapt {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  --rule: 1px solid var(--edge);
+}
+#adapt nav {
+  display: flex;
+  gap: 16px;
+  border-bottom: var(--rule);
+}
+#adapt nav button {
+  border-radius: 0;
+  padding: 0 4px;
+  height: 39px;
+  border-bottom: 2px solid transparent;
+}
+#adapt nav button[aria-pressed='true'] {
+  border-color: var(--tool-accent);
+  background: none;
+}
+#adapt .ad-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+#adapt .ad-source {
+  padding: 16px 0;
+  gap: 6px 20px;
+}
+#ad-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 160px;
+  min-width: 0;
+  color: var(--subtle);
+  justify-content: flex-end;
+}
+#ad-file span,
+#ad-issues button span:nth-child(2) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#adapt label {
+  margin: 0;
+  gap: 6px;
+  min-width: 0;
+}
+#adapt label:has(input[type='checkbox']) {
+  cursor: pointer;
+}
+#adapt input[type='checkbox'] {
+  margin: 0;
+  accent-color: var(--tool-accent);
+}
+#adapt .ad-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr));
+  gap: 12px 20px;
+}
+#adapt .ad-field {
+  flex-direction: column;
+  align-items: stretch;
+  font-weight: 600;
+}
+#adapt .ad-input {
+  display: flex;
+  align-items: center;
+  padding-right: 12px;
+  color: var(--subtle);
+  font-size: 12px;
+  font-weight: 400;
+  gap: 6px;
+  white-space: nowrap;
+  background: var(--well);
+  border: var(--rule);
+  border-radius: 5px;
+}
+#adapt .ad-input:focus-within {
+  border-color: var(--tool-accent);
+}
+#adapt input[type='number'] {
+  min-width: 0;
+  width: 100%;
+  font-size: 15px;
+  padding: 7px 10px;
+  background: transparent;
+  color: light-dark(#1d1d1d, #eee);
+  outline: none;
+  border: none;
+}
+#adapt .ad-input:has(:invalid) {
+  border-color: light-dark(#ab3939, #ff9e96);
+}
+#adapt .ad-row .ad-field {
+  flex-direction: row;
+  align-items: center;
+  white-space: nowrap;
+  font-weight: 400;
+}
+#adapt .ad-row .ad-input {
+  width: 108px;
+}
+#adapt .ad-hint,
+#adapt p,
+#ad-duration {
+  margin: 0;
+  font-size: 12px;
+  color: var(--subtle);
+  line-height: 1.6;
+}
+#adapt .ad-hint {
+  margin: 4px 0 10px;
+  gap: 4px;
+  min-height: 26px;
+}
+#ad-suggest {
+  color: var(--tool-accent);
+  height: 26px;
+  padding: 0 6px;
+}
+#adapt label:has(#ad-sync) {
+  margin-bottom: 16px;
+}
+#ad-error:not(:empty) {
+  margin-bottom: 12px;
+  color: light-dark(#ab3939, #ff9e96);
+}
+#adapt .disclosure-toggle {
+  padding-inline: 2px;
+}
+#ad-options .ad-row {
+  gap: 10px 20px;
+}
+#ad-options p,
+#ad-options label:has(#ad-original) {
+  margin-top: 10px;
+}
+#ad-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 6px 28px;
+}
+#ad-metrics div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--subtle);
+}
+#adapt .ad-actions,
+#ad-guide {
+  border-top: var(--rule);
+  padding-top: 16px;
+}
+#adapt .ad-actions > p {
+  margin-bottom: 8px;
+}
+#ad-apply,
+#ad-replace,
+#ad-write,
+#ad-loop {
+  margin-left: auto;
+}
+#ad-bounds {
+  margin-bottom: 16px;
+  border-bottom: var(--rule);
+}
+#ad-range {
+  margin-top: 12px;
+}
+#ad-practice,
+#ad-replacement,
+#ad-guide,
+#ad-request {
+  margin-top: 16px;
+}
+#ad-result,
+#ad-caption {
+  flex: 1 1 190px;
+  white-space: pre-line;
+}
+#adapt .ad-row + .ad-row:has(#ad-result) {
+  margin-top: 12px;
+}
+#ad-guide select {
+  min-width: 0;
+  height: 38px;
+  font-weight: 400;
+}
+#adapt .ad-health {
+  gap: 8px 20px;
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+#adapt .ad-health b,
+#ad-issues button span:last-child {
+  color: var(--tool-accent);
+}
+#ad-issues {
+  margin-top: 14px;
+}
+#adapt #ad-issues button {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr) auto;
+  width: 100%;
+  text-align: left;
+  height: auto;
+  min-height: 42px;
+  border-top: var(--rule);
+  border-radius: 0;
+  padding: 7px 2px;
+  white-space: normal;
+}
+#ad-request {
+  border-bottom: var(--rule);
+  margin-bottom: 16px;
+}
+#adapt textarea {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+  font: 12px/1.6 var(--mono);
+  border-radius: 5px;
+  padding: 8px;
+  border: var(--rule);
+  background: var(--well);
+  color: inherit;
+  margin: 6px 0 10px;
+}
+#ad-roll {
+  margin: 14px 0;
+}
+#ad-roll:empty {
+  display: none;
+}
+@media (max-width: 560px) {
+  dialog:has(#adapt) :is(.dbody, .dhead, .dfoot) {
+    padding-inline: 12px;
+  }
+  #adapt nav {
+    gap: 0;
+    justify-content: space-between;
+  }
+  #adapt nav button {
+    font-size: 12px;
+    padding-inline: 1px;
+  }
+  #ad-file {
+    justify-content: flex-start;
+    flex-basis: 100%;
+  }
+  #adapt .ad-fields,
+  #adapt .ad-row {
+    gap: 8px;
+  }
+  #adapt .ad-row button {
+    padding-inline: 7px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  #adapt #ad-issues button {
+    grid-template-columns: 70px minmax(0, 1fr) auto;
+    gap: 2px 6px;
+  }
+  #adapt #ad-issues button b {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  #adapt #ad-issues button span:last-child {
+    grid-area: 1 / 3 / 3 / 4;
+  }
+}
+@media (max-width: 340px) {
+  #adapt nav {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    justify-content: flex-start;
+  }
+}
+#adapt #ad-roll {
+  overflow: auto;
+  border-radius: 4px;
+  background: light-dark(var(--light-well), #181818);
+}
+#adapt #ad-roll > div {
+  position: relative;
+  height: 200px;
+  background-image:
+    linear-gradient(to right, var(--edge) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--edge) 1px, transparent 1px);
+  background-size: 60px 8px;
+}
+#adapt #ad-roll button {
+  position: absolute;
+  height: 8px;
+  width: 12px;
+  padding: 0;
+  border: 1px solid var(--tool-accent);
+  border-radius: 2px;
+  background: var(--tool-accent);
+  opacity: 0.64;
+}
+#adapt #ad-roll button[aria-pressed='false'] {
+  background: transparent;
+  border-color: currentColor;
+  opacity: 0.36;
+}
+#adapt #ad-roll button:hover {
+  opacity: 1;
+}

@@ -1,3 +1,4 @@
+import { bindDisclosures, disclosure } from './disclosure.ts';
 import { clearDrop } from './palette.js';
 import { tint, instrumentMark } from './instruments.js';
 import { playing, pause, hush, listening, listenNote } from './audio.js';
@@ -36,7 +37,8 @@ function noteBody(n, span, ghost = false) {
   let ticks = '';
   if (span > 1) {
     const step = pulseStep(n, n.tail);
-    ticks = '<span class="pulseMarks" style="--step:' + step * state.z + 'px"></span>';
+    if (step * state.z >= 3)
+      ticks = '<span class="pulseMarks" style="--step:' + step * state.z + 'px"></span>';
     if (span * state.z >= 100) ticks += '<span class="spanTag">' + tailText(n, span) + '</span>';
   } else if (state.z >= 30) ticks = drumKey(n.k, n.i);
   return ticks + '<span class="durationEdge" data-tip="拖动右边缘调整时长 · 点击设置"></span>';
@@ -77,9 +79,11 @@ function durationDialog() {
       '<label id="repeatField">每隔<input id="interval" type="number" min="1" required value="' +
       Math.min(n.tail?.step ?? 2, ticks - 1) +
       '">刻</label><div class="fill"></div><button type="button" id="audition">' +
-      ic('play', 14) +
+      ic('speaker', 14) +
       '试听</button></div>' +
-      '<div id="planBars"></div><details id="triggerDetails"><summary></summary><div class="planList"></div></details><div id="boundary"></div></div>',
+      '<div id="planBars"></div>' +
+      disclosure('triggerDetails', '实际触发', '<div class="planList"></div>') +
+      '<div id="boundary"></div></div>',
     () => {
       const tail = setting();
       if (!check()) return false;
@@ -88,6 +92,7 @@ function durationDialog() {
     },
     '应用',
   );
+  bindDisclosures(dlg);
   $('#duration').style.setProperty('--tone', tint(n.i));
   dlg.querySelector('.dhead b').insertAdjacentHTML('afterbegin', instrumentMark(n.i, 21));
   const len = $('#ticks'),
@@ -153,8 +158,7 @@ function durationDialog() {
           '%"></i>',
       )
       .join('');
-    $('#triggerDetails summary').textContent =
-      '实际触发　' +
+    $('#triggerDetails-summary').textContent =
       plan.length +
       ' 次' +
       (plan.length > 1 ? '　·　间隔 ' + plan[1].offset + ' 刻' : '');

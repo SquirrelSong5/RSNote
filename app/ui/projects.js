@@ -17,12 +17,13 @@ export function createProject(q) {
 }
 async function enter(q, view = {}, dirty = false) {
   stopShowcase();
+  if (state.trial) return tip('请先结束试改');
+  pause();
   clearTimeout(timerSave);
   if (state.p && !$('#studio').hidden && !(await persist())) return;
-  pause();
   tip('正在准备工程…');
   await decodeRef(q.ref);
-  await loadBank(q.gameVersion);
+  await loadBank(q.gameVersion, q.samples);
   resetTools();
   clearSync();
   state.p = q;
@@ -35,10 +36,6 @@ async function enter(q, view = {}, dirty = false) {
   state.cursor = view.cursor || 0;
   state.z = view.z || defaultZoom();
   state.scroll = view.scroll || 0;
-  if (state.writing && state.z < 7) {
-    state.z = defaultZoom();
-    state.scroll = Math.max(0, state.cursor * state.z - 80);
-  }
   state.range = view.range || null;
   state.loop = view.loop || null;
   state.beat = !!view.beat;
@@ -50,6 +47,9 @@ async function enter(q, view = {}, dirty = false) {
   state.historyList = [];
   state.future = [];
   state.dirty = dirty;
+  state.draftAt = 0;
+  state.draftRevision = null;
+  state.savedAt = 0;
   state.collapsed = false;
   state.folded = new Set(!curr().aux ? ['延音辅助'] : []);
   state.tool = 'pen';
@@ -60,7 +60,8 @@ async function enter(q, view = {}, dirty = false) {
   if (q.gameVersion && !D.bank)
     tip('Java ' + q.gameVersion + ' · 合成试听，可在文件菜单下载原版音色');
   else if (D.missing.length) tip('该版本缺少 ' + D.missing.length + ' 个音色，已用合成音色补齐');
-  $('#arrange').scrollTop = 0;
+  const rows = $('.trackRows');
+  if (rows) rows.scrollTop = 0;
   render(true);
   autosave();
 }
@@ -84,10 +85,40 @@ function envelope() {
     },
   };
 }
-async function persist() {
-  if (!state.p || state.trial) return true;
+export const draftEnabled = () => localStorage.getItem('autoDraft') !== 'off';
+export function showSaveStatus() {
+  const label = $('#session');
+  if (!state.p || !label) return;
+  const time = (ms) => new Date(ms).toLocaleTimeString('zh-CN', { hour12: false });
+  if (state.savedAt && !state.dirty) label.textContent = '文件已保存 ' + time(state.savedAt);
+  else if (state.draftAt && state.draftRevision === state.p.revision)
+    label.textContent = '草稿已保存 ' + time(state.draftAt);
+  else label.textContent = state.dirty ? '有未保存的更改' : '';
+}
+export function setAutoDraft(enabled) {
+  localStorage.setItem('autoDraft', enabled ? 'on' : 'off');
+  autosave();
+}
+// 退出或切换前，等上一次自动草稿写完，避免旧版本覆盖恢复副本。
+let draftWrite = Promise.resolve();
+function persist(automatic = false) {
+  draftWrite = draftWrite.then(() => writeDraft(automatic));
+  return draftWrite;
+}
+async function writeDraft(automatic) {
   try {
+    if (!state.p || (automatic && !draftEnabled())) return true;
+    if (state.trial) return false;
+    const p = state.p,
+      revision = p.revision;
     await window.desktop.draft(envelope());
+    if (state.p !== p || state.trial) return false;
+    if (p.revision !== revision) return automatic ? false : writeDraft(false);
+    if (state.draftRevision !== revision) {
+      state.draftAt = Date.now();
+      state.draftRevision = revision;
+      showSaveStatus();
+    }
     return true;
   } catch (err) {
     alert('草稿写入失败，请另存工程。' + err.message);
@@ -96,7 +127,7 @@ async function persist() {
 }
 function autosave() {
   clearTimeout(timerSave);
-  timerSave = setTimeout(persist, 500);
+  if (state.p && draftEnabled()) timerSave = setTimeout(() => persist(true), 500);
 }
 async function home() {
   if (state.trial) return tip('请先结束试改');
@@ -127,23 +158,29 @@ async function recover(id) {
 async function output(name, data) {
   return window.desktop.output(name, new Uint8Array(data));
 }
+let saving = false;
 async function save(as = false) {
+  if (!state.p || saving) return false;
   if (state.trial) return tip('请先结束试改');
-  const rev = state.p.revision,
-    id = state.p.id;
-  if (
-    (await window.desktop.save(envelope(), as)) &&
-    state.p?.revision === rev &&
-    state.p.id === id
-  ) {
-    state.dirty = false;
-    render();
-    clearSync();
-    savedProject();
-    tip('工程已保存');
-    autosave();
-    return true;
+  const p = state.p,
+    revision = p.revision;
+  saving = true;
+  try {
+    if (!(await window.desktop.save(envelope(), as))) return false;
+  } catch (err) {
+    alert('工程文件保存失败。' + err.message);
+    return false;
+  } finally {
+    saving = false;
   }
+  if (state.p !== p || p.revision !== revision) return false;
+  state.dirty = false;
+  state.savedAt = Date.now();
+  render();
+  clearSync();
+  savedProject();
+  autosave();
+  return true;
 }
 window.desktop.onClose(async () => {
   if (state.trial && !confirm('放弃未采用的试改并关闭？')) return window.desktop.finish(false);

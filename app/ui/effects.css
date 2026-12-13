@@ -1,0 +1,147 @@
+﻿.tr.effects {
+  height: 38px;
+  background: light-dark(var(--light-surface), #1c1c1c);
+  border-bottom: 1px solid light-dark(var(--light-edge), #111);
+}
+.effects .rail b {
+  margin-left: 5px;
+  font-weight: 500;
+}
+.fx-count {
+  flex: 1;
+  color: var(--subtle);
+  font-size: 12px;
+  margin-left: 4px;
+}
+.effects .rail .icon-btn {
+  color: var(--subtle);
+  width: 24px;
+  height: 24px;
+}
+.fx-strip {
+  cursor: crosshair;
+}
+.fx-empty {
+  position: absolute;
+  top: 9px;
+  left: 12px;
+  color: var(--subtle);
+  font-size: 12px;
+  pointer-events: none;
+}
+.fx-hit,
+.fx-ghost {
+  position: absolute;
+  top: 5px;
+  height: 25px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fx-hit {
+  --ink: light-dark(#6544a1, #c2adff);
+  padding: 0;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  box-shadow: inset 2px 0 var(--ink);
+  cursor: grab;
+  touch-action: none;
+}
+.fx-hit[data-kind='light'] {
+  --ink: light-dark(#805200, #f6cd69);
+}
+.fx-hit[data-kind='spark'] {
+  --ink: light-dark(#983721, #f59872);
+}
+.fx-hit[data-kind='note'] {
+  --ink: light-dark(#225b9e, #86baff);
+}
+.fx-hit[data-kind='pulse'] {
+  --ink: light-dark(#a6274c, #f384ab);
+}
+.fx-hit[data-kind='group'] {
+  cursor: pointer;
+}
+.fx-hit:hover,
+.fx-hit:focus,
+.fx-hit:active,
+.fx-hit.fx-active {
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
+}
+.fx-editor [data-move] {
+  cursor: ew-resize;
+  touch-action: none;
+}
+.fx-pin {
+  position: absolute;
+  bottom: 1px;
+  height: 5px;
+  width: 2px;
+  background: var(--subtle);
+  pointer-events: none;
+}
+.fx-ghost {
+  z-index: 5;
+  color: var(--tool-accent);
+  background: var(--well);
+  padding: 3px 7px;
+  border-left: 2px solid;
+  pointer-events: none;
+}
+.fx-editor {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 326px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  background: light-dark(var(--light-popover), #292929);
+  color: inherit;
+  box-shadow: 0 6px 24px #0003;
+  outline: none;
+}
+.fx-top,
+.fx-fields,
+.fx-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fx-top {
+  height: 28px;
+}
+.fx-top strong {
+  flex: 1;
+  font-weight: 600;
+}
+.fx-top select {
+  max-width: 196px;
+}
+.fx-fields {
+  margin: 10px 0 14px;
+}
+.fx-fields label {
+  display: grid;
+  gap: 4px;
+  color: var(--subtle);
+  font-size: 12px;
+}
+.fx-fields select {
+  width: 122px;
+}
+.fx-fields input {
+  width: 94px;
+}
+.fx-fields input[name='level'] {
+  width: 66px;
+}
+.fx-editor [role='status']:not(:empty) {
+  margin-bottom: 8px;
+  color: light-dark(#a6274c, #f59872);
+}
+.fx-editor [data-remove] {
+  color: light-dark(#a6274c, #f59872);
+}

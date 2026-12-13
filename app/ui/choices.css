@@ -1,9 +1,9 @@
 /* Secondary home actions and shared single-choice controls. */
 .bottomline button {
   margin: 0;
-  background: light-dark(#f3f5f8, #2b2b2b);
-  color: light-dark(#303845, #ededed);
-  border: 1px solid light-dark(#dce1e8, #424242);
+  background: light-dark(var(--light-well), #2b2b2b);
+  color: light-dark(#373737, #ededed);
+  border: 1px solid light-dark(var(--light-edge), #424242);
   height: 39px;
   border-radius: 7px;
   padding: 0 14px;
@@ -21,11 +21,8 @@
   opacity: 0.86;
 }
 dialog:has(.choices) {
-  width: 620px;
-  --edge: light-dark(#d8dee5, #494949);
-  --well: light-dark(#f5f7fa, #222);
-  --strong: light-dark(#292e36, #f0efed);
-  --subtle: light-dark(#596372, #aaa);
+  --dialog-width: 620px;
+  --strong: light-dark(#2d2d2d, #f0efed);
 }
 dialog:has(.choices) .dhead {
   padding: 19px 22px 9px;
@@ -72,7 +69,7 @@ dialog:has(.choices) .intro {
 }
 .choices button[aria-pressed='true'] {
   border-color: var(--strong);
-  background: light-dark(#e9edf3, #3d3d3d);
+  background: light-dark(var(--light-hover), #3d3d3d);
   box-shadow: inset 0 0 0 0.5px var(--strong);
 }
 .choices button[aria-pressed='true']::after {
@@ -86,19 +83,135 @@ dialog:has(.choices) .intro {
   border-radius: 50%;
 }
 .choices button:focus-visible {
-  outline: 2px solid light-dark(#436dcd, #a8c5ff);
+  outline: 2px solid light-dark(#404040, #a8c5ff);
   outline-offset: -4px;
 }
+dialog:has(#skill-target) {
+  --dialog-width: 840px;
+  --dialog-body-height: calc(88vh - 140px);
+}
+dialog:has(#skill-target) .intro {
+  margin-bottom: 12px;
+}
+#skill-target {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 6px;
+  max-height: min(42vh, 322px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#skill-target button {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  grid-template-rows: 18px 16px;
+  height: 48px;
+  gap: 0 8px;
+  text-align: left;
+  font-size: 13px;
+  padding: 6px 9px;
+}
+#skill-target button > span:first-child {
+  grid-row: 1 / 3;
+  justify-content: center;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--mark-bg, transparent);
+  font-size: 20px;
+}
+/* Keep the blue details legible against dark cards. */
+#skill-target [data-choice='qwen'] { --mark-bg: light-dark(transparent, #e1e6ff); }
+#skill-target :is([data-choice='kimi'], [data-choice='kimi-code']) > span:first-child {
+  background: light-dark(#d1e6ff, #234673);
+}
+/* RSNote backplates for monochrome marks, not official brand palettes. */
+#skill-target [data-choice='agents'] { --mark-bg: #2476cd; }
+#skill-target [data-choice='cursor'] { --mark-bg: #4462c6; }
+#skill-target [data-choice='opencode'] { --mark-bg: #087e79; }
+#skill-target [data-choice='copilot'] { --mark-bg: #7350c5; }
+#skill-target [data-choice='cline'] { --mark-bg: #14779b; }
+#skill-target [data-choice='grok'] { --mark-bg: #475a94; }
+#skill-target [data-choice='hermes'] { --mark-bg: #b4571c; }
+#skill-target [data-choice='goose'] { --mark-bg: #25805d; }
+#skill-target [data-choice='pi'] { --mark-bg: #b33868; }
+/* Avatar colors from @lobehub/icons 6.21.0, es/KiloCode/style.mjs (MIT). */
+#skill-target [data-choice='kilo'] {
+  --mark-bg: #f8f676;
+  --mark-fg: #1a1a18;
+}
+#skill-target :is([data-choice='agents'], [data-choice='cursor'], [data-choice='opencode'],
+  [data-choice='copilot'], [data-choice='cline'], [data-choice='grok'], [data-choice='hermes'],
+  [data-choice='goose'], [data-choice='kilo'], [data-choice='pi']) > span:first-child {
+  color: var(--mark-fg, white);
+  font-size: 16px;
+}
+#skill-target [data-choice='agents'] svg {
+  width: 16px;
+  height: 16px;
+}
 #skill-target small {
-  font-family: var(--mono);
+  font: 11px var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#skill-target .skill-installed small::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 2px;
+  vertical-align: -2px;
+  background: var(--tool-accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 8l4 4 8-9' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.skill-path {
+  margin: 10px 0;
+}
+.skill-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+.skill-path + .choice-caption {
+  margin-top: 12px;
 }
 .choice-caption {
   font-weight: 600;
   margin: 21px 0 9px;
 }
-.dbody .cli-example {
+.code-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: light-dark(var(--light-surface, #f5f5f5), #181818);
+  border-radius: 7px;
+}
+.code-block textarea {
+  resize: none;
+  border: none;
+  font: 13px/1.8 var(--mono);
+  color: inherit;
+  padding: 12px 16px;
+  border-radius: 6px;
+  user-select: text;
+}
+.code-block :is(pre, textarea) {
   margin: 0;
-  font-size: 13px;
+  background: none;
+  white-space: pre;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.code-block button {
+  margin: 7px;
+}
+.code-block button:focus-visible,
+.code-block :is(pre, textarea):focus-visible {
+  outline: 2px solid var(--tool-accent);
+  outline-offset: -2px;
+}
+.code-block [role='status']:not(:empty) {
+  grid-column: 1 / -1;
+  padding: 0 14px 9px;
+  color: var(--tool-accent);
 }
 .version-tools {
   display: flex;
@@ -137,18 +250,69 @@ dialog:has(.choices) .intro {
   margin: 15px 0 0;
   color: var(--subtle);
 }
-select:not([multiple]) {
-  appearance: none;
-  padding-right: 32px;
-  background-image:
-    linear-gradient(45deg, transparent 48%, currentColor 49% 68%, transparent 69%),
-    linear-gradient(135deg, transparent 32%, currentColor 33% 52%, transparent 53%);
-  background-position:
-    right 15px center,
-    right 10px center;
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
+/* Use the same menu surface and rows as #popup, including inside modal dialogs. */
+select:not([multiple]),
+select::picker(select) {
+  appearance: base-select;
 }
+select:not([multiple]) {
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+select:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+select::picker-icon {
+  content: '';
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-left: auto;
+  background: currentColor;
+  mask: var(--icon-down) center / contain no-repeat;
+}
+select:open::picker-icon {
+  transform: rotate(180deg);
+}
+select::picker(select) {
+  margin-block: 4px;
+  min-width: anchor-size(width);
+  max-width: min(92vw, 520px);
+  max-height: min(52vh, 360px);
+  scrollbar-width: thin;
+  font: inherit;
+}
+select:not([multiple]) option {
+  align-items: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+select option::checkmark {
+  order: 1;
+  content: '';
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: currentColor;
+  mask: var(--icon-check) center / contain no-repeat;
+}
+select option:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+select option:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+}
+
 @media (max-width: 1130px) {
   .bottomline button {
     padding: 0 9px;

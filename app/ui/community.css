@@ -1,0 +1,94 @@
+dialog:has(.community) {
+  --dialog-width: 740px;
+  --dialog-body-height: calc(88vh - 132px);
+}
+.community {
+  overflow-wrap: anywhere;
+}
+.community[aria-busy] {
+  cursor: progress;
+}
+.community[aria-busy] button {
+  pointer-events: none;
+  opacity: 0.6;
+}
+.community h3 {
+  font-size: 19px;
+  margin: 16px 0 4px;
+}
+.community h4 {
+  margin: 18px 0 10px;
+}
+.community p {
+  margin: 6px 0 12px;
+  user-select: text;
+}
+.community small {
+  color: var(--subtle);
+  font-size: 12px;
+  display: block;
+  user-select: text;
+}
+.community [role='status']:empty {
+  display: none;
+}
+.community [role='status'] {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 12px;
+  background: light-dark(#e8e8e8, #353b42);
+  border-radius: 5px;
+}
+.community-bar {
+  margin: 8px 0 12px;
+}
+.community-bar > span,
+.community-bar input {
+  flex: 1;
+  min-width: 0;
+}
+.community-bar input[name='author'] {
+  flex: 0 1 140px;
+}
+.community label input:not([type='checkbox']),
+.community label select {
+  width: 80%;
+}
+.community-list {
+  border-block: 1px solid var(--edge);
+  margin-bottom: 12px;
+}
+.community-list button {
+  display: grid;
+  width: 100%;
+  height: auto;
+  grid-template-columns: 66px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 12px 8px;
+  text-align: left;
+  white-space: normal;
+  border-radius: 0;
+}
+.community-list button + button {
+  border-top: 1px solid var(--edge);
+}
+.community-list button span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.community-list small {
+  margin-top: 3px;
+  user-select: none;
+}
+.community-kind {
+  text-align: center;
+  padding: 4px;
+  border-radius: 4px;
+  color: light-dark(#404040, #bcdecc);
+  background: light-dark(#e1e1e1, #273c34);
+  font-size: 12px;
+}
+.community-empty {
+  padding: 44px 12px;
+  text-align: center;
+}

@@ -1,9 +1,32 @@
 import { trackRows } from './groups.js';
-import { currentNotes } from './workspace.js';
-import { esc, btn, on, ic, $ } from './dom.js';
-import { tint, instrumentMark, cube, shelfButton } from './instruments.js';
-import { vis, voice, base, heard } from '../domain/score.js';
+import { esc, btn, tool, on, ic, $ } from './dom.js';
+import { tint, instrumentMark, cube, voiceName } from './instruments.js';
+import { vis, base, heard } from '../domain/score.js';
 import { state } from './session.js';
+function trackLabel(name) {
+  const text = esc(name);
+  return '<div class="name"><b data-tip="' + text + '">' + text + '</b>';
+}
+export function referenceHead() {
+  const offset = (state.p.shift > 0 ? '+' : '') + state.p.shift + ' 刻';
+  const disabled = !!state.trial;
+  return (
+    '<div class="rail"><span class="instrument">' +
+    ic('wave', 18) +
+    '</span>' +
+    trackLabel(state.p.ref.name || '原曲') +
+    btn('shift', offset, '参考音频偏移', 'voice', disabled) +
+    '</div>' +
+    btn(
+      { 'data-a': 'referenceOptions', 'aria-controls': 'popup' },
+      ic('more', 16),
+      '原曲操作',
+      'options',
+      disabled,
+    ) +
+    '</div>'
+  );
+}
 function trackHead(r) {
   const tr = state.p.tracks[r],
     v = tr.i,
@@ -12,20 +35,22 @@ function trackHead(r) {
     '<div class="rail" style="--tone:' +
     tint(v) +
     '"><span class="instrument" data-tip="' +
-    voice[v] +
+    esc(voiceName(v)) +
     ' · 底座 ' +
     base[v] +
     '">' +
     instrumentMark(v, 18) +
     cube(v) +
-    '</span><div class="name"><b data-tip="' +
-    esc(tr.name) +
-    '">' +
-    esc(tr.name) +
-    '</b>' +
+    '</span>' +
+    trackLabel(tr.name) +
     btn(
       'instrument:' + r,
-      voice[v] + '<small>' + base[v] + '</small>' + (mixed ? ' · 混合' : ''),
+      '<span>' +
+        esc(voiceName(v)) +
+        '</span><small>' +
+        base[v] +
+        '</small>' +
+        (mixed ? ' · 混合' : ''),
       '更换「' + tr.name + '」的音色',
       'voice',
     ) +
@@ -37,50 +62,18 @@ function trackHead(r) {
   );
 }
 function listHeader() {
+  const disabled = !!state.trial;
   return (
-    '<div class="listHead tools">' +
-    btn(
-      'reference',
-      ic('wave', 15) + (state.p.ref ? '更换原曲' : '添加原曲'),
-      state.p.ref ? '更换原曲' : '添加原曲',
-      'add',
-      !!state.trial,
-    ) +
-    btn('group', ic('plus', 14) + '新建分组', '新建分组', 'add', !!state.trial) +
-    btn('add', ic('plus', 14) + '添加音轨', '添加音轨', 'add', !!state.trial) +
+    '<div class="btn-row" role="group" aria-label="音轨与时间轴">' +
+    tool('group', '新建分组', { icon: 'plus', size: 14, hint: '新建分组', disabled }) +
+    tool('add', '添加音轨', { icon: 'plus', size: 14, hint: '添加音轨', disabled }) +
     '</div>'
   );
 }
+let trackScroll = 0;
 function sidebar() {
   const box = $('#trackList');
-  if (!state.writing) {
-    box.hidden = true;
-    box.innerHTML = '';
-    return;
-  }
-  box.hidden = false;
-  const prev = $('.trackRows')?.scrollTop ?? 0;
-  if (state.library != null) {
-    const y = $('.tones')?.scrollTop;
-    box.innerHTML =
-      '<div class="listHead">' +
-      btn('libraryBack', ic('arrange') + '返回音轨') +
-      '<div class="fill"></div><small>选择音色</small></div>' +
-      '<div class="tones">' +
-      voice.map((_, i) => shelfButton(i)).join('') +
-      '</div>' +
-      '<div class="apply"><span>点选后写音，或拖到琴格</span>' +
-      btn(
-        'applyTone',
-        (currentNotes().length ? '整轨换为' : '设为默认音色 · ') + voice[state.library],
-        '应用到整条音轨',
-        'white',
-      ) +
-      '</div>';
-    if (y != null) $('.tones').scrollTop = y;
-    else $('.tone.on').scrollIntoView({ block: 'nearest' });
-    return;
-  }
+  trackScroll = $('.trackRows')?.scrollTop ?? trackScroll;
   const list = trackRows(
     (head) => '<div class="tr aux">' + head + '</div>',
     (tr, r) =>
@@ -91,10 +84,13 @@ function sidebar() {
       r +
       '">' +
       trackHead(r) +
+      '<span class="index" aria-hidden="true">' +
+      String(r + 1).padStart(2, '0') +
+      '</span><div class="strip laneInner"></div>' +
       '</div>',
   );
-  box.innerHTML = listHeader() + '<div class="trackRows">' + list + '</div>';
-  $('.trackRows').scrollTop = prev;
+  box.innerHTML = '<div class="trackRows">' + list + '</div>';
+  $('.trackRows').scrollTop = trackScroll;
 }
 
-export { listHeader, trackHead, sidebar };
+export { listHeader, sidebar };

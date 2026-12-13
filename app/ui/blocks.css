@@ -43,25 +43,12 @@ dialog:has(.bank) {
 .bank small,
 .tone small,
 .name .voice small {
-  color: light-dark(#596271, #aaa);
+  color: light-dark(var(--light-muted), #aaa);
   font-size: 11px;
 }
 .bank .cube,
 .tone .cube {
   margin-left: auto;
-}
-.tone.on small,
-.tone.moving small {
-  color: light-dark(#373e49, #ccc);
-}
-.tones .tone {
-  height: 40px;
-  gap: 9px;
-  padding: 0 12px;
-}
-.tones .tone small {
-  min-width: 56px;
-  text-align: right;
 }
 .name .voice {
   gap: 5px;

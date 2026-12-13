@@ -1,0 +1,29 @@
+dialog:has(#stems) {
+  --dialog-width: 720px;
+}
+#stems {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+#stems .btn-row {
+  margin: 14px 0;
+}
+#stems output {
+  display: block;
+  color: var(--subtle);
+  line-height: 1.6;
+}
+#stems[inert] output,
+#stems:has(#stem-stop:enabled, #stem-notes:not(:empty)) output {
+  color: var(--tool-accent);
+}
+#stem-notes:not(:empty) {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  background: var(--well);
+  line-height: 1.8;
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin-top: 10px;
+}

@@ -1,10 +1,10 @@
-import { act } from './actions.js';
+import { act, referenceMenu } from './actions.js';
 import { shiftClips, moveNotes, del, targets } from './selection.js';
 import { findClip, update } from './history.js';
 import { autosave } from './projects.js';
 import { playing, listenNote, seek } from './audio.js';
 import { startResize, resizeNote, endResize } from './articulation.js';
-import { clamp, free } from '../domain/score.js';
+import { clamp, free,fmt } from '../domain/score.js';
 import {
   viewWidth,
   render,
@@ -16,19 +16,21 @@ import {
   gridX,
 } from './workspace.js';
 import { state } from './session.js';
-import { startTone, clearDrop, locate, writeAt, hoverTone, moveTone, endTone } from './palette.js';
-import { tickAt, x, scale, pan } from './timeline.js';
+import { clearDrop, locate, writeAt, hoverTone } from './palette.js';
+import { tickAt, x, scale } from './timeline.js';
+import { noteTarget } from './roll-overview.ts';
+import { editorWheel } from './editor-wheel.ts';
 import { dlg, $, $$, tip, pop } from './dom.js';
+import { beginBox, moveBox, finishBox } from './box-selection.ts';
 let lastDown = {};
-function pointer(e) {
+function pointer(e, clickOnly = false) {
   if (e.button !== 0 || dlg.open || $('#studio').hidden) return;
   const el = e.target,
     t = tickAt(e),
     r = el.closest('[data-r]'),
     clipEl = el.closest('[data-id]'),
-    nEl = el.closest('[data-n]');
+    nEl = noteTarget(el, e);
   if (el.closest('#popup')) return;
-  if (el.closest('[data-voice]')) return startTone(e);
   clearDrop();
   $('#popup').hidden = true;
   if (el.closest('#navigator')) {
@@ -54,7 +56,12 @@ function pointer(e) {
     return;
   }
   if (el.closest('button,input,select')) return;
-  if (el.closest('#ruler') && !state.trial) {
+  if (e.ctrlKey && !state.trial && !clickOnly && beginBox(e, (down) => pointer(down, true))) {
+    lastDown = {};
+    return;
+  }
+  if (clickOnly && el.classList.contains('trackRows')) return seek(t);
+  if ((el.closest('#ruler') || (!state.writing && el.classList.contains('trackRows') && e.clientX>=gridX())) && !state.trial) {
     state.drag = { kind: 'range', t };
     return;
   }
@@ -64,10 +71,9 @@ function pointer(e) {
     return;
   }
   if (el.closest('#grid')) {
-    const k = 24 - Math.floor((e.clientY - $('#grid').getBoundingClientRect().top) / state.rowH);
     if (nEl) {
       let id = nEl.dataset.n;
-      if (el.closest('.durationEdge') && !e.shiftKey) return startResize(e, id);
+      if (!clickOnly && el.closest('.durationEdge') && !e.shiftKey) return startResize(e, id);
       if (e.shiftKey) {
         state.selected = state.selected.includes(id)
           ? state.selected.filter((v) => v !== id)
@@ -79,7 +85,7 @@ function pointer(e) {
       let n = currentNotes().find((n) => n.id === id);
       if (!playing) listenNote(n, +nEl.dataset.span);
       render();
-      state.drag = { kind: 'notes', t, y: e.clientY };
+      if (!clickOnly) state.drag = { kind: 'notes', t, y: e.clientY };
       return;
     }
     if (state.tool === 'pen' && !e.shiftKey) {
@@ -87,7 +93,7 @@ function pointer(e) {
       if (h) writeAt(h.t, h.k, h.i);
       return;
     }
-    state.drag = { kind: 'box', t, k, x: e.clientX, y: e.clientY };
+    if (!clickOnly) beginBox(e);
     return;
   }
   if (!r) return;
@@ -142,17 +148,38 @@ function pointer(e) {
   } else render();
 }
 document.addEventListener('pointerdown', pointer);
+function describeAt(e){
+  const el=e.target, track=el.closest('[data-r]'), cue=el.closest('[data-cue]'), clip=el.closest('[data-id]');
+  const t=tickAt(e),position=fmt(t)+' · '+t+' 刻';
+  if(cue){
+    const c=state.p.cues[+cue.dataset.cue];
+    return [c.name,fmt(c.t)+' – '+fmt(c.t+Math.round(c.duration*10)),Math.round(c.volume*100)+'%'].join('　');
+  }
+  if(clip)return [state.p.tracks[+track.dataset.r].name,clip.dataset.tip,position].join('　');
+  if(track){
+    const tr=state.p.tracks[+track.dataset.r];
+    return tr.name+'　'+(el.closest('.laneInner')?position:tr.clips.length+' 个片段');
+  }
+  if(el.closest('.strip')||(el.closest('.trackRows')&&!state.writing&&e.clientX>=gridX()))return position;
+  return el.closest('[data-tip]')?.dataset.tip||'';
+}
 document.addEventListener('pointermove', (e) => {
   if (!state.drag) {
     if (!dlg.open && state.writing && e.target.closest('#grid') && !state.trial)
       hoverTone(e, ink());
-    else if ($('#dropHint') || $('#ghostCell') || $('.overKey')) clearDrop();
+    else {
+      if ($('#dropHint') || $('#ghostCell') || $('.overKey')) clearDrop();
+      const hover=$('#hover');
+      if(hover&&!dlg.open&&state.p){
+        const text=e.target.closest('#workspace')?describeAt(e):'';
+        if(hover.textContent!==text)hover.textContent=text;
+      }
+    }
     return;
   }
   let d = state.drag,
     dt = tickAt(e) - d.t;
   if (d.kind === 'resizeNote') return resizeNote(e, d);
-  if (d.kind === 'tone') return moveTone(e, d);
   if (d.kind === 'nav') {
     if (!(e.buttons & 1)) return;
     state.scroll = clamp(
@@ -199,29 +226,14 @@ document.addEventListener('pointermove', (e) => {
           Math.round((e.clientY - d.y) / state.rowH) * state.rowH +
           'px)'),
     );
-  if (d.kind === 'box') {
-    let b = $('#box');
-    if (!b) {
-      b = document.createElement('div');
-      b.id = 'box';
-      document.body.append(b);
-    }
-    b.style.cssText =
-      'left:' +
-      Math.min(e.clientX, d.x) +
-      'px;top:' +
-      Math.min(e.clientY, d.y) +
-      'px;width:' +
-      Math.abs(e.clientX - d.x) +
-      'px;height:' +
-      Math.abs(e.clientY - d.y) +
-      'px';
-  }
+  if (d.kind === 'box') moveBox(e, d);
 });
 document.addEventListener('pointerup', (e) => {
   if (!state.drag) return;
   let d = state.drag;
+  if (d.kind === 'box' && (e.pointerId !== d.down.pointerId || e.button !== 0)) return;
   state.drag = null;
+  if (d.kind === 'box') return finishBox(e, d);
   let t = tickAt(e),
     dt = t - d.t;
   if (dt) lastDown = {};
@@ -232,8 +244,6 @@ document.addEventListener('pointerup', (e) => {
   switch (d.kind) {
     case 'resizeNote':
       return endResize(e, d);
-    case 'tone':
-      return endTone(e, d);
     case 'mark':
       if (dt) update('移动标记', () => (state.p.marks[d.m].t = t));
       else seek(state.p.marks[d.m].t);
@@ -275,23 +285,6 @@ document.addEventListener('pointerup', (e) => {
       render();
       break;
     }
-    case 'box': {
-      $('#box')?.remove();
-      const k = 24 - Math.floor((e.clientY - $('#grid').getBoundingClientRect().top) / state.rowH);
-      state.selected =
-        currentNotes()
-          .filter(
-            (n) =>
-              n.t >= Math.min(t, d.t) &&
-              n.t <= Math.max(t, d.t) &&
-              n.k >= Math.min(k, d.k) &&
-              n.k <= Math.max(k, d.k),
-          )
-          .map((n) => n.id) || [];
-      if (!state.selected.length) state.sel = [];
-      render();
-      break;
-    }
   }
 });
 document.addEventListener('pointercancel', () => {
@@ -308,8 +301,10 @@ document.addEventListener('contextmenu', (e) => {
     t = tickAt(e),
     r = el.closest('[data-r]'),
     c = el.closest('[data-id]'),
-    n = el.closest('[data-n]'),
+    n = noteTarget(el, e),
     m = el.closest('[data-mark]');
+  const reference = el.closest('.reference');
+  if (reference) return referenceMenu(reference.querySelector('.options'), e.clientX, e.clientY);
   if (n) {
     state.selected = [n.dataset.n];
     return del();
@@ -325,7 +320,7 @@ document.addEventListener('contextmenu', (e) => {
       ['origin:' + t, '设为第一拍'],
       ['loop', '循环选区', 'L', !state.range],
     ]);
-  if (r && state.writing) return act('options:' + r.dataset.r, r);
+  if (r && (state.writing || el.closest('.rail'))) return act('options:' + r.dataset.r, r);
   if (r) {
     if (+r.dataset.r !== state.focus) chooseTrack(+r.dataset.r);
     if (c && !state.range && !state.sel.includes(c.dataset.id)) {
@@ -339,7 +334,6 @@ document.addEventListener('contextmenu', (e) => {
       [
         ['selectrange', '选择范围内的轨道与音符', '', !state.range],
         ['trial', '试改所选', '', !targets().length],
-        ['notevoice', '更换所选音色', '', !targets().length],
         null,
         c && ['split:' + t, '在这里拆分'],
         ['dup', '复制片段', 'Ctrl D', !state.sel.length],
@@ -352,17 +346,20 @@ document.addEventListener('contextmenu', (e) => {
     );
   }
 });
-document.addEventListener(
-  'wheel',
-  (e) => {
-    if (!e.target.closest('#workspace') || dlg.open || e.target.closest('#trackList')) return;
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      scale(state.z * (e.deltaY > 0 ? 0.82 : 1.22), Math.max(0, e.clientX - gridX()));
-    } else if (state.writing || e.shiftKey || e.deltaX || e.target.closest('#axis')) {
-      e.preventDefault();
-      pan(e.deltaX || e.deltaY);
-    }
-  },
-  { passive: false },
-);
+function zoomAt(e, nav) {
+  const next = e.deltaY > 0 ? state.z / 1.22 : state.z * 1.22;
+  if (nav) {
+    const { left, width } = nav.getBoundingClientRect();
+    if (!width) return;
+    const t = clamp((e.clientX - left) / width, 0, 1) * state.total,
+      offset = x(t),
+      w = viewWidth();
+    // Keep the point within the window fixed, or bring an offscreen point to the center.
+    scale(next, offset >= 0 && offset <= w ? offset : w / 2, t);
+  } else {
+    const offset = e.clientX - gridX();
+    if (offset < 0 || offset > viewWidth()) return;
+    scale(next, offset);
+  }
+}
+document.addEventListener('wheel', (e) => editorWheel(e, zoomAt), { passive: false });

@@ -2,7 +2,7 @@ import { transport } from '../domain/transport.js';
 import { enc, chunk } from '../domain/codecs.js';
 import { $, dlg } from './dom.js';
 import { viewWidth, render } from './workspace.js';
-import { length } from './history.js';
+import { timelineLength as length } from './history.js';
 import { autosave } from './projects.js';
 import { head } from './timeline.js';
 import { state } from './session.js';
@@ -11,9 +11,11 @@ import { D, prepareMedia } from './media.js';
 import { synth } from '../domain/synth.js';
 import { voices as catalog } from '../domain/catalog.js';
 const ctx = new AudioContext();
-function decodeBank() {
+function decodeBank(samples) {
   return Promise.all(
     catalog.map(({ id }, i) => {
+      const custom = samples?.find((s) => s.id === id);
+      if (custom) return ctx.decodeAudioData(bytes(custom.ogg).buffer);
       if (D.bank?.[id]) return ctx.decodeAudioData(bytes(D.bank[id]).buffer);
       const data = synth(i),
         buffer = ctx.createBuffer(1, data.length, 32000);
@@ -23,10 +25,15 @@ function decodeBank() {
   );
 }
 let bank = decodeBank();
-export async function loadBank(game) {
+export async function loadBank(game, samples) {
   await prepareMedia(game);
-  bank = decodeBank();
-  sounds = await bank;
+  await replaceBank(samples);
+}
+export async function replaceBank(samples) {
+  const next = decodeBank(samples);
+  const decoded = await next;
+  bank = next;
+  sounds = decoded;
 }
 let sounds,
   playing = false,
@@ -76,10 +83,10 @@ async function decodeRef(ref) {
   }
   audioRef = buf;
 }
-function fire(c, n, at, dst, skip = 0) {
+function fire(c, n, at, dst, skip = 0, buffers = sounds) {
   const s = c.createBufferSource(),
     g = c.createGain();
-  s.buffer = n ? sounds[n.i] : audioRef;
+  s.buffer = n ? buffers[n.i] : audioRef;
   s.playbackRate.value = n ? 2 ** ((n.k - 12) / 12) : 1;
   g.gain.value = n ? n.a : 1;
   s.connect(g).connect(dst);
@@ -95,18 +102,36 @@ function fire(c, n, at, dst, skip = 0) {
   }
   return s;
 }
+const cueCache = new WeakMap();
+export function cueBuffer(c) {
+  if (!cueCache.has(c)) cueCache.set(c, ctx.decodeAudioData(bytes(c.ogg).buffer));
+  return cueCache.get(c);
+}
+function cuePass(c, cues, buffers, dst, first, at, until, now) {
+  cues.forEach((cue, i) => {
+    const origin = at + (cue.t - first) / 10;
+    const begin = Math.max(at, origin, now);
+    if (begin >= until || begin - origin >= buffers[i].duration) return;
+    const source = fire(c, { i, k: 12, a: cue.volume }, begin, dst, begin - origin, buffers);
+    if (Number.isFinite(until)) source.stop(until);
+  });
+}
+let cueBuffers = [];
 // Preview a project without opening a draft or changing the editor transport.
 export async function audition(project, cursor) {
   await ctx.resume();
-  await bank;
+  const buffers = await decodeBank(project.samples);
+  const cues = project.cues ?? [],
+    audio = await Promise.all(cues.map(cueBuffer));
   const bus = ctx.createGain();
   bus.gain.value = 0.65;
   bus.connect(ctx.destination);
   const stream = transport(project, null, cursor, null, ctx.currentTime + 0.025);
   function schedulePreview() {
     const now = ctx.currentTime;
-    stream.drain(now, ({ n, at }) => {
-      if (n && at >= now - 0.08) fire(ctx, n, Math.max(at, now), bus);
+    stream.drain(now, ({ n, at, first, until }) => {
+      if (!n) cuePass(ctx, cues, audio, bus, first, at, until, now);
+      if (n && at >= now - 0.08) fire(ctx, n, Math.max(at, now), bus, 0, buffers);
     });
   }
   schedulePreview();
@@ -147,7 +172,10 @@ function queue() {
     if (n) {
       if (at < now - 0.08) return;
       source = fire(ctx, n, Math.max(now, at), buses[n.bus]);
-    } else if (audioRef) {
+    } else {
+      for (let i = 0; i <= (state.trial ? 1 : 0); i++)
+        cuePass(ctx, state.p.cues ?? [], cueBuffers, buses[i], first, at, until, now);
+      if (!audioRef) return;
       const origin = at + (state.p.shift - first) / 10;
       const begin = Math.max(now, at, origin);
       if (begin >= until || begin - origin >= audioRef.duration) return;
@@ -194,7 +222,9 @@ async function toggle() {
   let gen = ++generation;
   await ctx.resume();
   await bank;
+  const decoded = await Promise.all((state.p.cues ?? []).map(cueBuffer));
   if (gen !== generation) return;
+  cueBuffers = decoded;
   if (state.loop && (state.cursor < state.loop[0] || state.cursor >= state.loop[1]))
     state.cursor = state.loop[0];
   if (!state.loop && state.cursor >= length() + 8) state.cursor = 0;
@@ -241,11 +271,22 @@ async function listenNote(n, span) {
   };
 }
 dlg.addEventListener('close', hush);
-async function wav(ns, dur) {
+async function wav(ns, dur, start = 0) {
   const rate = 32000;
   if (dur > 18000) throw Error('单次渲染不超过 30 分钟，请缩小选区');
   await bank;
   const offline = new OfflineAudioContext(1, Math.ceil((dur / 10 + 2) * rate), rate);
+  const cues = state.p.cues ?? [];
+  cuePass(
+    offline,
+    cues,
+    await Promise.all(cues.map(cueBuffer)),
+    offline.destination,
+    start,
+    0,
+    dur / 10,
+    0,
+  );
   for (let n of ns) fire(offline, { ...n, a: n.a * 0.68 }, n.t / 10, offline.destination);
   const buf = await offline.startRendering(),
     d = buf.getChannelData(0),
@@ -312,6 +353,8 @@ async function compactAudio(f) {
 }
 
 export {
+  ctx,
+  bank,
   audioRef,
   hush,
   refreshAudio,

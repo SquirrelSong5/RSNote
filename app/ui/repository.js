@@ -1,7 +1,7 @@
 import { $, ic, tip } from './dom.js';
 let saved = false;
 const key = 'repository.invite';
-const star =
+export const star =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"><path d="M12 2.5l3 6.2 6.9 1-5 4.9 1.2 6.9-6.1-3.3-6.1 3.3 1.2-6.9-5-4.9 6.9-1z"/></svg>';
 export const repositoryButton =
   '<button type="button" data-repository data-tip="用默认浏览器打开 GitHub 仓库，在页面上点击 Star">' +

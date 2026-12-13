@@ -4,8 +4,8 @@
   margin: 0;
   z-index: 100;
   pointer-events: none;
-  background: light-dark(#fff, #343436);
-  color: light-dark(#272b34, #f6f6f6);
+  background: light-dark(var(--light-popover), #343436);
+  color: light-dark(#2a2a2a, #f6f6f6);
   border: 1px solid light-dark(#0002, #ffffff22);
   padding: 7px 10px;
   border-radius: 6px;
@@ -20,7 +20,7 @@
 }
 #hint kbd {
   font: 11px var(--mono);
-  color: light-dark(#636674, #ccc);
+  color: light-dark(var(--light-muted), #ccc);
   white-space: nowrap;
 }
 #transport .monitor {
@@ -32,19 +32,6 @@
   padding-inline: 11px;
   height: 26px;
   font-size: 12px;
-}
-.source-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex: 1;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.source-name span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 #transport .group {
   flex: none;
@@ -123,8 +110,8 @@
   width: 306px;
   padding: 18px 20px;
   border-radius: 12px;
-  border: 1px solid light-dark(#d0d4dc, #424244);
-  background: light-dark(#fff, #242426);
+  border: 1px solid light-dark(#d4d4d4, #424244);
+  background: light-dark(var(--light-popover), #242426);
   box-shadow: 0 10px 38px #0003;
 }
 #invite .later {
@@ -136,7 +123,7 @@
   font-size: 14px;
 }
 #invite p {
-  color: light-dark(#575e66, #bdbdbd);
+  color: light-dark(var(--light-muted), #bdbdbd);
   line-height: 1.65;
   margin: 8px 0 14px;
 }
@@ -150,5 +137,5 @@
   padding-inline: 15px;
 }
 #invite .never {
-  color: light-dark(#575e66, #bdbdbd);
+  color: light-dark(var(--light-muted), #bdbdbd);
 }

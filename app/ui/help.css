@@ -1,0 +1,100 @@
+dialog:has(.operation-help) {
+  --dialog-width: 1080px;
+}
+dialog:has(.about-note) {
+  --dialog-width: 500px;
+}
+dialog:has(.operation-help, .about-note) .dbody {
+  max-height: calc(88vh - 128px);
+}
+.operation-help {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(305px, 100%), 1fr));
+  gap: 20px 32px;
+}
+.operation-help h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  margin: 0;
+  color: var(--tool-accent);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--edge);
+}
+.operation-help dl {
+  margin: 6px 0 0;
+}
+.operation-help dl > div,
+.about-game,
+.about-project {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-height: 31px;
+}
+.operation-help dd {
+  margin: 0 0 0 auto;
+  color: var(--subtle);
+  white-space: nowrap;
+}
+.operation-help dd svg {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 3px;
+}
+.operation-help kbd {
+  display: inline-block;
+  min-width: 24px;
+  padding: 0 6px;
+  font:
+    600 12px/20px 'Segoe UI',
+    sans-serif;
+  text-align: center;
+  color: light-dark(#303030, #eee);
+  background: light-dark(var(--light-surface), #373737);
+  border: 1px solid var(--edge);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+}
+.about-brand {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 6px 0;
+}
+.about-brand h2 {
+  margin: 0;
+  font-size: 26px;
+}
+.about-brand span,
+.about-project span {
+  color: var(--subtle);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.about-note p {
+  font-size: 14px;
+}
+.about-game {
+  justify-content: start;
+}
+.about-game b {
+  margin-left: auto;
+}
+.about-project {
+  margin-top: 18px;
+  border-top: 1px solid var(--edge);
+  padding: 18px 0 4px;
+  gap: 12px;
+}
+.about-project svg {
+  fill: #ffce54;
+  stroke: #865800;
+}
+.about-project button:focus-visible {
+  outline: 2px solid var(--tool-accent);
+  outline-offset: 2px;
+}

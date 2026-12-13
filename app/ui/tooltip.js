@@ -12,23 +12,23 @@ const hints = {
   export: ['导出 WAV 音频、MIDI 或 NBS 乐谱'],
   undo: ['撤销上一步编辑', 'Ctrl Z'],
   redo: ['恢复上一步撤销的编辑', 'Ctrl Shift Z'],
-  write: ['在琴格中写音，拖动音符右边缘调整时长'],
-  arrange: ['移动、拆分或复制各轨片段'],
-  pencil: ['点击琴格写音，右键删除', 'P'],
+  write: ['滚轮浏览音高，Shift + 滚轮横移，Ctrl + 拖动框选音符', 'Enter'],
+  arrange: ['滚轮浏览音轨，Shift + 滚轮横移，Ctrl + 拖动框选片段'],
+  pencil: ['点击琴格写音，右键删除，Ctrl + 拖动临时框选', 'P'],
   pointer: ['拖出矩形选中多个音符', 'V'],
-  brush: ['打开或收起音色库，选择画笔写入的音色'],
+  brush: ['更换当前整轨音色，包含已有音符和后续写音，可单独试听'],
   loop: ['循环播放选区，没有选区时循环全曲', 'L'],
   back: ['跳回循环起点或乐曲开头'],
-  play: ['播放或暂停当前试听', '空格'],
+  play: ['播放', '空格'],
   split: ['在播放头位置拆分选中的片段', 'S'],
   dup: ['把选中的片段复制到后面', 'Ctrl D'],
   tempo: ['调整网格的速度和拍号，已写入的音符不会移动'],
   beat: ['切换红石刻与节拍网格，每刻 0.1 秒'],
-  less: ['缩小时间刻度，查看更多内容', '-'],
-  more: ['放大时间刻度，精细编辑', '＝'],
-  reference: ['导入或更换参考音频，可在顶部切换试听来源'],
-  group: ['勾选音轨组成分组，便于一起折叠或静音'],
-  add: ['选择音色并添加一条空白音轨'],
+  less: ['缩小时间刻度 · 时间轴上 Alt + 滚轮向下', '-'],
+  more: ['放大时间刻度 · 时间轴上 Alt + 滚轮向上', '='],
+  reference: ['导入或更换原曲与歌词，音频和 LRC 文件可单独或一起导入'],
+  group: ['新建分组，便于一起折叠或静音多条音轨'],
+  add: ['选择音色添加音轨，也可添加人声或独立音效'],
   options: ['重命名、换音色、分组或删除音轨'],
   mute: ['静音或恢复这一轨'],
   solo: ['只听独奏轨，可同时独奏多轨'],
@@ -37,23 +37,19 @@ const hints = {
   fold: ['折叠或展开组内音轨，不改变声音'],
   mark: ['在播放头位置添加标记'],
   shift: ['设置原曲相对工程起点的偏移，也可以直接拖动波形'],
-  collapse: ['展开或收起原曲波形和歌词，保留当前试听方式'],
-  fit: ['缩放时间轴以显示全曲'],
+  fit: ['切换到编排视图并缩放至全曲'],
   trial: ['试听所选内容的改动，再决定是否采用'],
   before: ['试听试改前的版本'],
   after: ['试听试改后的版本'],
   discard: ['放弃本次试改，恢复原稿'],
   accept: ['采用整组改动，可一次撤销'],
-  trialvoice: ['尝试为所选音符换音色'],
   alignrange: ['向外扩展到完整小节，保留现有音符'],
   selectrange: ['选择要编辑的轨道，按起音或完整片段选取'],
   pitchup: ['每个音符盒的调音次数加 1，最多 24 次'],
   pitchdown: ['每个音符盒的调音次数减 1，最少 0 次'],
   early: ['把试改音符提前 0.1 秒'],
   late: ['把试改音符推迟 0.1 秒'],
-  notevoice: ['只更换所选音符的音色'],
   del: ['删除选中的音符或片段', 'Delete'],
-  libraryBack: ['回到音轨列表，画笔恢复默认音色'],
 };
 const platform = window.desktop.platform;
 const bubble = document.createElement('div');
@@ -74,9 +70,14 @@ function show(el) {
   if (!el.isConnected || !el.getClientRects().length || owner !== el) return hide();
   const action = el.dataset.a?.split(':')[0];
   let [text, key] = hints[action] || [el.dataset.tip];
-  if (el.id === 'listen') text = el.textContent + '《山谷来信》，不创建工程';
+  if (el.id === 'zoom') text = el.getAttribute('aria-valuetext') + ' · 双击适配当前视图 · Alt + 滚轮缩放';
+  if (action === 'collapse')
+    text =
+      (el.ariaExpanded === 'true' ? '收起' : '展开') + '原曲、歌词和声音片段，保留当前试听方式';
+  if (action === 'play') text = el.getAttribute('aria-label');
+  if (el.id === 'listen') text = el.getAttribute('aria-label') + '《山谷来信》，不创建工程';
   if (!text) return hide();
-  bubble.textContent = text.replaceAll('Ctrl', platform === 'darwin' ? '⌘' : 'Ctrl');
+  bubble.textContent = text.replace(/Ctrl(?! \+ 拖动)/g, platform === 'darwin' ? '⌘' : 'Ctrl');
   if (key) {
     const k = document.createElement('kbd');
     k.textContent = key.replace('Ctrl', platform === 'darwin' ? '⌘' : 'Ctrl');
@@ -97,7 +98,7 @@ function queue(e) {
   const el = e.target.closest('button,[data-tip]');
   if (el === owner) return;
   hide();
-  if (!el || e.buttons || el.closest('#popup')) return;
+  if (!el || e.buttons || (el.closest('#popup') && el.dataset.a !== 'reference')) return;
   owner = el;
   timer = setTimeout(() => show(el), e.type === 'focusin' ? 140 : 380);
 }

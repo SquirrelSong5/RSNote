@@ -33,7 +33,7 @@ dialog:has(#project-list) {
 .project-line time,
 .project-line small {
   font-size: 12px;
-  color: light-dark(#60656c, #aaa);
+  color: light-dark(var(--light-muted), #aaa);
 }
 #project-list {
   max-height: 55vh;
@@ -79,7 +79,7 @@ dialog:has(#project-list) {
   border-radius: 9px;
   box-shadow: 0 5px 25px #0003;
   border: 1px solid light-dark(#0002, #fff3);
-  background: light-dark(white, #2a2a2a);
+  background: light-dark(var(--light-surface), #2a2a2a);
   padding: 10px 12px 10px 18px;
 }
 #sync-notice button {
