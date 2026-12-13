@@ -8,10 +8,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-class Wizard {
+partial class Wizard {
     Window window;
     string target, installer, status, update = "";
     bool busy, complete;
@@ -30,8 +32,8 @@ class Wizard {
             var w = new Wizard();
             w.installer = args[0]; w.target = args[1];
             w.window = (Window)XamlReader.Load(Assembly.GetExecutingAssembly().GetManifestResourceStream("Setup.xaml"));
-            var bitmap = new BitmapImage(); bitmap.BeginInit(); bitmap.StreamSource = Assembly.GetExecutingAssembly().GetManifestResourceStream("welcome.bmp"); bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.EndInit();
-            w.Find<System.Windows.Media.ImageBrush>("Cover").ImageSource = bitmap;
+            w.FitWindow(SystemParameters.WorkArea);
+            w.InitMotion();
             w.Find<TextBlock>("Version").Text = "WINDOWS  /  " + args[2];
             w.Find<TextBlock>("Headline").Text = "把灵感写成音乐";
             w.Find<TextBlock>("Message").Text = "安装 RSNote 编辑器与命令行工具。\n你的工程与草稿会保留。";
@@ -42,6 +44,9 @@ class Wizard {
                 int pid;
                 if(arg.StartsWith("/UPDATE=") && Int32.TryParse(arg.Substring(8), out pid) && pid > 0) w.update = " /UPDATE=" + pid;
             }
+#if MOTION_TEST
+            return w.CaptureSequence(args[3]);
+#else
             w.Find<Button>("Primary").Click += async (s,e) => { if(w.complete) w.window.Close(); else await w.Install(); };
             w.Find<Button>("Secondary").Click += (s,e) => w.window.Close();
             w.Find<Button>("Exit").Click += (s,e) => w.window.Close();
@@ -61,6 +66,7 @@ class Wizard {
                 w.window.Close(); return 0;
             }
             new Application().Run(w.window); return 0;
+#endif
         } catch(Exception ex) { if(args.Length > 0 && args[0] == "--check") return 33; MessageBox.Show(ex.Message, "RSNote 安装"); return 1; }
     }
     async Task Install() {
@@ -78,7 +84,12 @@ class Wizard {
             status = Path.Combine(Path.GetTempPath(), "rsnote-setup-" + Process.GetCurrentProcess().Id + ".status");
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
             Find<TextBlock>("Step").Text = "正在准备安装…";
-            timer.Tick += (s,e) => { try { var phase = File.ReadAllText(status).Trim(); Find<TextBlock>("Step").Text = phase == "1" ? "1 / 3  展开应用与运行环境…" : phase == "2" ? "2 / 3  写入音色库与命令行…" : "3 / 3  配置快捷方式与命令…"; Find<Border>("Bar").Width = phase == "1" ? 75 : phase == "2" ? 180 : 300; } catch(IOException) {} };
+            if(File.Exists(status)) File.Delete(status);
+            timer.Tick += (s,e) => {
+                try { ReadPhase(File.ReadAllText(status).Trim()); }
+                catch(IOException) {} // NSIS may still be writing the status file.
+                catch(UnauthorizedAccessException) {}
+            };
             timer.Start();
             int result;
             try {
@@ -86,20 +97,101 @@ class Wizard {
                 using(var child = Process.Start(info)) { await Task.Run(() => child.WaitForExit()); result = child.ExitCode; }
             } finally { timer.Stop(); if(File.Exists(status)) File.Delete(status); }
             if(result != 0) throw new IOException("安装未完成（代码 " + result + "）。请检查安装目录权限，并确认 RSNote 已退出后重试。");
-            SetBusy(false); complete = true;
-            Find<StackPanel>("Options").Visibility = Visibility.Collapsed;
-            Find<TextBlock>("Headline").Text = "准备好创作了";
-            Find<TextBlock>("Message").Text = "RSNote 已安装完成。";
-            Find<TextBlock>("Details").Text = "从开始菜单打开 RSNote。\n在新终端输入 rsnote doctor 检查命令行。";
-            Find<Button>("Primary").Content = "完成";
+            Finish();
         } catch(Exception ex) {
-            SetBusy(false); Find<TextBlock>("Headline").Text = "暂时无法完成安装"; Find<TextBlock>("Message").Text = ex.Message; Find<Button>("Primary").Content = "重试安装";
+            Fail(ex.Message);
         }
     }
+    readonly ScaleTransform progress = new ScaleTransform(0, 1);
+    void FitWindow(Rect area) {
+        double scale = Math.Min(1, Math.Min(area.Width / window.Width, area.Height / window.Height));
+        window.Width *= scale;
+        window.Height *= scale;
+    }
+    ScaleTransform[] notes;
+    int phase;
+    bool moving;
+    void InitMotion() {
+        Find<Border>("Bar").RenderTransform = progress;
+        notes = Find<StackPanel>("Notes").Children.Cast<Border>().Select(note => {
+            var scale = new ScaleTransform();
+            note.RenderTransform = scale;
+            return scale;
+        }).ToArray();
+        SystemParameters.StaticPropertyChanged += (s,e) => {
+            if(e.PropertyName == "ClientAreaAnimation" || e.PropertyName == "HighContrast")
+                window.Dispatcher.InvokeAsync(() => SyncMotion());
+        };
+    }
+    static void Ease(ScaleTransform scale, DependencyProperty axis, double target, bool animate) {
+        double from = (double)scale.GetValue(axis);
+        scale.SetValue(axis, target);
+        scale.BeginAnimation(axis, animate && from != target ? new DoubleAnimation(from, target, TimeSpan.FromMilliseconds(280)) {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop
+        } : null);
+    }
+    void SyncMotion() {
+        bool enabled = SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
+        SetMotion(enabled);
+    }
+    void SetMotion(bool enabled) {
+        moving = busy && enabled;
+        for(int i = 0; i < notes.Length; i++) {
+            if(!moving) {
+                Ease(notes[i], ScaleTransform.ScaleYProperty, 1, enabled && complete);
+                continue;
+            }
+            var beat = new DoubleAnimation(1, i % 2 == 0 ? 1.32 : .72, TimeSpan.FromMilliseconds(560 + i % 3 * 85)) {
+                BeginTime = TimeSpan.FromMilliseconds(i * 70), AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase()
+            };
+            notes[i].BeginAnimation(ScaleTransform.ScaleYProperty, beat);
+        }
+        if(!enabled) progress.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+    }
+    // NSIS reports phase starts only. The fourth milestone is a successful exit.
+    void ReadPhase(string value) {
+        if(value != "1" && value != "2" && value != "3") return;
+        int next = value[0] - '0';
+        if(next <= phase) return;
+        phase = next;
+        Find<TextBlock>("Step").Text = phase == 1 ? "展开应用与运行环境" :
+            phase == 2 ? "写入音色库与命令行工具" : "配置快捷方式与命令";
+        Find<TextBlock>("Count").Text = "0" + phase + " / 03";
+        Ease(progress, ScaleTransform.ScaleXProperty, phase / 4.0, moving);
+    }
+    void Finish() {
+        complete = true;
+        Ease(progress, ScaleTransform.ScaleXProperty, 1, moving);
+        SetBusy(false);
+        Find<TextBlock>("Headline").Text = "准备好创作了";
+        Find<TextBlock>("Message").Text = "从开始菜单打开 RSNote。\n在新终端输入 rsnote doctor 检查命令行。";
+        Find<TextBlock>("Step").Text = "安装完成";
+        Find<TextBlock>("Count").Text = "";
+        Find<Button>("Primary").Content = "完成";
+    }
+    void Fail(string message) {
+        SetBusy(false);
+        Find<TextBlock>("Headline").Text = "暂时无法完成安装";
+        Find<TextBlock>("Message").Text = message;
+        Find<Button>("Primary").Content = "重试安装";
+    }
     void SetBusy(bool value) {
+        if(busy == value) return;
         busy = value;
-        Find<StackPanel>("Options").Visibility = value ? Visibility.Collapsed : Visibility.Visible;
-        Find<StackPanel>("Progress").Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        if(value) {
+            phase = 0;
+            Ease(progress, ScaleTransform.ScaleXProperty, 0, false);
+            Find<TextBlock>("Headline").Text = "正在安装 RSNote";
+            Find<TextBlock>("Message").Text = "安装期间请保持此窗口打开。\n你的工程与草稿会保留。";
+            Find<TextBlock>("Count").Text = "";
+        }
+        SyncMotion();
+        Find<StackPanel>("Options").Visibility = value || complete ? Visibility.Collapsed : Visibility.Visible;
+        Find<StackPanel>("Progress").Visibility = value || complete ? Visibility.Visible : Visibility.Collapsed;
+        Find<Button>("Secondary").Visibility = value || complete ? Visibility.Collapsed : Visibility.Visible;
+        Find<Button>("Primary").Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+        Find<Grid>("Destination").Visibility = value ? Visibility.Visible : Visibility.Collapsed;
         foreach(var name in new[]{"Primary","Secondary","Exit"}) Find<Button>(name).IsEnabled = !value;
     }
 }

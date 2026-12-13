@@ -4,6 +4,18 @@
  WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
  FontFamily="Microsoft YaHei UI" FontSize="13" Foreground="#f4f4f4" UseLayoutRounding="True">
  <Window.Resources>
+  <LinearGradientBrush x:Key="Ivory" StartPoint="0,0" EndPoint="0,1">
+   <GradientStop Color="#fff9ef" Offset="0"/><GradientStop Color="#646465" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="Signal" StartPoint="0,0" EndPoint="0,1">
+   <GradientStop Color="#ff6972" Offset="0"/><GradientStop Color="#bc2332" Offset="1"/>
+  </LinearGradientBrush>
+  <Style x:Key="Note" TargetType="Border">
+   <Setter Property="Width" Value="16"/><Setter Property="CornerRadius" Value="3"/>
+   <Setter Property="Margin" Value="5,0"/><Setter Property="VerticalAlignment" Value="Bottom"/>
+   <Setter Property="Background" Value="{StaticResource Ivory}"/>
+   <Setter Property="RenderTransformOrigin" Value="0.5,1"/>
+  </Style>
   <Style TargetType="Button">
    <Setter Property="Foreground" Value="#ededed"/><Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Background" Value="#373737"/><Setter Property="Padding" Value="16,9"/>
@@ -19,14 +31,48 @@
    </ControlTemplate></Setter.Value></Setter>
   </Style>
  </Window.Resources>
- <Border Background="#212121" BorderBrush="#515151" CornerRadius="14" BorderThickness="1" Padding="7">
+ <Viewbox StretchDirection="DownOnly">
+ <Border Width="744" Height="438" Background="#212121" BorderBrush="#515151" CornerRadius="14" BorderThickness="1" Padding="7">
  <Grid>
   <Grid.ColumnDefinitions><ColumnDefinition Width="272"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-  <Border CornerRadius="9"><Border.Background><ImageBrush x:Name="Cover" Stretch="UniformToFill"/></Border.Background>
-   <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="24,26,0,0">
-    <TextBlock Text="▥" FontSize="30" Foreground="#eeeeee"/>
-    <TextBlock Text="RSNote" Margin="8,0,0,0" FontFamily="Segoe UI" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
-   </StackPanel>
+  <Border CornerRadius="9">
+   <Border.Background>
+    <RadialGradientBrush Center=".5,.56" GradientOrigin=".5,.56" RadiusX=".65" RadiusY=".48">
+     <GradientStop Offset="0" Color="#303033"/><GradientStop Offset="1" Color="#141415"/>
+    </RadialGradientBrush>
+   </Border.Background>
+   <Grid>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="24,26,0,0">
+     <Canvas Width="32" Height="32">
+      <Path Fill="#fff9ef" Data="M14 4h4v2h4v2h2v2h2v6h-4v-4h-4v8h-4z"/>
+      <Path Fill="#ff4654" Data="M6 16h4v2h2v-2h4v2h2v4h-2v2h-2v2h-2v2h-2v-2H8v-2H6v-2H4v-4h2z"/>
+     </Canvas>
+     <TextBlock Text="RSNote" Margin="5,0,0,0" FontFamily="Segoe UI" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+    </StackPanel>
+    <Rectangle Width="247" Height="247" Margin="0,36,0,0">
+     <Rectangle.Fill>
+      <DrawingBrush TileMode="Tile" Viewport="0,0,13,13" ViewportUnits="Absolute" Stretch="None">
+       <DrawingBrush.Drawing>
+        <GeometryDrawing Brush="#48ffffff" Geometry="M0 0h2v2h-2z"/>
+       </DrawingBrush.Drawing>
+      </DrawingBrush>
+     </Rectangle.Fill>
+     <Rectangle.OpacityMask>
+      <RadialGradientBrush><GradientStop Offset=".3" Color="White"/><GradientStop Offset="1" Color="Transparent"/></RadialGradientBrush>
+     </Rectangle.OpacityMask>
+    </Rectangle>
+    <StackPanel x:Name="Notes" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Height="170" Margin="0,104,0,0">
+     <Border Style="{StaticResource Note}" Height="36"/>
+     <Border Style="{StaticResource Note}" Height="72"/>
+     <Border Style="{StaticResource Note}" Height="52"/>
+     <Border Style="{StaticResource Note}" Height="119" Background="{StaticResource Signal}"/>
+     <Border Style="{StaticResource Note}" Height="88"/>
+     <Border Style="{StaticResource Note}" Height="46"/>
+     <Border Style="{StaticResource Note}" Height="65"/>
+    </StackPanel>
+    <Path Stroke="#747477" StrokeThickness="2" Data="M0 0h16 M26 0h16 M52 0h16 M104 0h16 M130 0h16 M156 0h16" Margin="50,283,0,0"/>
+    <Path Stroke="#ff4654" StrokeThickness="2" Data="M0 0h16" Margin="128,283,0,0"/>
+   </Grid>
   </Border>
   <Grid Grid.Column="1" Margin="36,47,36,36">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -58,17 +104,29 @@
      </CheckBox>
     </StackPanel>
     <StackPanel x:Name="Progress" Visibility="Collapsed" VerticalAlignment="Center">
-     <TextBlock x:Name="Step" Foreground="#d1d1d1" Margin="0,0,0,14"/>
-     <Border Height="5" Background="#424242" CornerRadius="3"><Border x:Name="Bar" Width="0" Background="#c0c0c0" HorizontalAlignment="Left" CornerRadius="3"/></Border>
+     <Grid Margin="0,0,0,14">
+      <TextBlock x:Name="Step" Foreground="#e8e8e8" FontSize="14"/>
+      <TextBlock x:Name="Count" Foreground="#bdbdbd" FontFamily="Consolas" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+     </Grid>
+     <Border Height="4" Background="#424242" CornerRadius="2">
+      <Border x:Name="Bar" Background="#eeeae7" CornerRadius="2"/>
+     </Border>
     </StackPanel>
-    <TextBlock x:Name="Details" VerticalAlignment="Center" TextWrapping="Wrap" LineHeight="23" Foreground="#cbcbcb"/>
    </Grid>
    <Grid Grid.Row="2">
+    <Grid x:Name="Destination" Visibility="Collapsed" Height="43">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <Path Stroke="#acacac" StrokeThickness="1.3" StrokeLineJoin="Round" VerticalAlignment="Center" Data="M1 1h6l2 2h8v11H1z M1 5h16"/>
+     <TextBlock Grid.Column="1" Text="{Binding Text,ElementName=Location}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="#acacac"/>
+    </Grid>
     <Button x:Name="Secondary" HorizontalAlignment="Left" Padding="0,9,15,9" Background="Transparent" Foreground="#bcbcbc" Content="取消"/>
     <Button x:Name="Primary" HorizontalAlignment="Right" MinWidth="135" Height="43" FontSize="14" FontWeight="SemiBold" Background="#f2f2f2" Foreground="#1a1a1a" IsDefault="True"/>
    </Grid>
   </Grid>
-  <Button x:Name="Exit" Grid.Column="1" FontSize="21" FontFamily="Segoe UI" Foreground="#c7c7c7" Background="Transparent" VerticalAlignment="Top" HorizontalAlignment="Right" Padding="12,3" Content="×" AutomationProperties.Name="关闭"/>
+  <Button x:Name="Exit" Grid.Column="1" Background="Transparent" VerticalAlignment="Top" HorizontalAlignment="Right" Padding="13" AutomationProperties.Name="关闭">
+   <Path Stroke="#cacaca" StrokeThickness="1.4" Data="M0 0L10 10M10 0L0 10"/>
+  </Button>
  </Grid>
  </Border>
+ </Viewbox>
 </Window>
