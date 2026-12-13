@@ -25,8 +25,7 @@ dialog:has(#preferences) {
   margin: 0 0 11px;
   font-size: 12px;
 }
-.pref-line,
-.themes {
+.pref-line {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -38,14 +37,14 @@ dialog:has(#preferences) {
 .pref-line strong {
   font-weight: 500;
 }
-.pref-line button {
+.pref-line button:not(.segmented button) {
   border: 1px solid var(--edge);
   padding: 0 13px;
   flex: none;
   height: 33px;
   font-size: 13px;
 }
-.pref-line button:not(.white) {
+.pref-line button:not(.white, .segmented button) {
   background: var(--well);
 }
 .pref-line button:hover {
@@ -84,48 +83,6 @@ dialog:has(#preferences) {
   color: var(--dim);
   line-height: 1.6;
   margin-top: 5px;
-}
-.themes {
-  gap: 2px;
-  background: var(--well);
-  border: 1px solid var(--edge);
-  border-radius: 7px;
-  padding: 3px;
-}
-.themes button {
-  height: 27px;
-  border: none;
-  padding-inline: 20px;
-  color: var(--dim);
-}
-.themes button[aria-pressed='true'] {
-  background: light-dark(var(--light-surface), #454548);
-  color: inherit;
-  box-shadow: 0 1px 3px #0002;
-}
-#preferences [role='switch'] {
-  appearance: none;
-  width: 35px;
-  height: 21px;
-  padding: 3px;
-  border: none;
-  border-radius: 15px;
-  cursor: pointer;
-  background: #777;
-}
-#preferences [role='switch']:checked {
-  background: light-dark(#333, #ce3d52);
-}
-#preferences [role='switch']:before {
-  content: '';
-  display: block;
-  background: #fff;
-  border-radius: 50%;
-  width: 15px;
-  height: 15px;
-}
-#preferences [role='switch']:checked:before {
-  transform: translateX(14px);
 }
 .pref-line.version {
   margin-top: 18px;

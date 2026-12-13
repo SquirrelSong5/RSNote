@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { selectIcons } from './select-icons.ts';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
@@ -60,6 +61,7 @@ test(
       await page.goto('https://localhost/');
       for (const file of ['ui', 'controls', 'choices', 'optimize'])
         await page.addStyleTag({ content: readFileSync('ui/' + file + '.css', 'utf8') });
+      await page.addStyleTag({ content: selectIcons });
       await page.addScriptTag({ content: bundle.outputFiles[0].text });
       const p = { ...blank(), revision: uid(), buildWidth: 38 };
       p.tracks[0].clips = [clip(0, 10, [note(0, 1, 5)])];

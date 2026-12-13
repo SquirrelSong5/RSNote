@@ -174,11 +174,9 @@ try {
   assert.ok(unzipSync(pack['resources.zip'])['assets/rsnote/sounds.json']);
   await page.keyboard.press('Escape');
   await page.click('[data-a="menu:0"]');
-  await page.click('#popup [data-a=reference]');
   const file = page.waitForEvent('filechooser');
-  await page.click('#reference-editor [data-pick=audio]');
+  await page.click('#popup [data-a=import]');
   await (await file).setFiles({ name: '原曲.wav', mimeType: 'audio/wav', buffer: melody });
-  await page.click('dialog button[type=submit]');
   await page.waitForSelector('#refwave');
   await page.click('[data-a=back]');
   await page.click('#ruler', {

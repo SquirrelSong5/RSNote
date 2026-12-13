@@ -126,12 +126,12 @@ dialog:has(#optimize) .dfoot label {
   color: var(--tool-accent);
   background: color-mix(in srgb, var(--tool-accent) 11%, transparent);
 }
-#optimize input[type='radio'],
-#op-build {
-  margin: 0;
-  width: 15px;
-  height: 15px;
-  accent-color: var(--tool-accent);
+#optimize tbody tr:has(:checked) {
+  background: color-mix(in srgb, var(--tool-accent) 11%, transparent);
+}
+#optimize tbody tr:has(:focus-visible) {
+  outline: 2px solid var(--tool-accent);
+  outline-offset: -2px;
 }
 #optimize tr:has(:checked) th {
   box-shadow: inset 3px 0 var(--tool-accent);
@@ -270,7 +270,7 @@ dialog:has(#optimize) .dfoot label {
     padding-block: 6px;
   }
   #optimize .op-budget,
-  #op-structure-panel {
+  #op-structure-panel .disclosure-body {
     padding-bottom: 7px;
   }
   #op-estimate:not(:empty) {

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { selectIcons } from './select-icons.ts';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { blank, clip, note, track, uid } from '../domain/score.js';
@@ -285,6 +286,7 @@ test(
       await page.goto('https://localhost/');
       for (const file of ['ui', 'controls', 'choices', 'studio', 'engineering'])
         await page.addStyleTag({ content: readFileSync('ui/' + file + '.css', 'utf8') });
+      await page.addStyleTag({ content: selectIcons });
       await page.addScriptTag({ content: bundle.outputFiles[0].text });
       const p = { ...example(), revision: uid() };
       const bass = track('低音', 7);
@@ -321,6 +323,16 @@ test(
       assert.equal(await page.locator('details#eng-issues, #eng-issues summary').count(), 0);
       await page.waitForSelector('#eng-list [data-block=stone] img');
       await shot('empty');
+      await page.setViewportSize({ width: 360, height: 620 });
+      await page.press('#eng-space', 'Space');
+      assert.ok(await page.isChecked('#eng-space'));
+      await page.press('#eng-space', 'Space');
+      await page.locator('.eng-play').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      assert.ok(
+        await page.locator('#engineering').evaluate((el) => el.scrollWidth <= el.clientWidth),
+      );
+      await shot('phone');
+      await page.setViewportSize({ width: 1020, height: 714 });
       assert.equal(await page.textContent('#eng-list [data-block=glowstone]'), '缺图');
       await page.click('#eng-list [data-block=stone]');
       await page.click('#eng-support');
@@ -330,9 +342,10 @@ test(
       const limits = page.locator('#support-limits .disclosure-toggle');
       assert.equal(await limits.getAttribute('aria-expanded'), 'false');
       await limits.press('Enter');
-      assert.ok(await page.isVisible('#support-limits-panel'));
+      await page.waitForSelector('#support-limits-panel');
       await limits.press('Space');
-      assert.ok(await page.isHidden('#support-limits-panel'));
+      assert.equal(await limits.getAttribute('aria-expanded'), 'false');
+      await page.waitForSelector('#support-limits-panel', { state: 'hidden' });
       assert.equal(await page.locator('[data-support=poplar_log]').count(), 0);
       await page.setViewportSize({ width: 390, height: 670 });
       await page.selectOption('#support-menu select', '混凝土');
@@ -341,8 +354,14 @@ test(
       await limits.click();
       assert.equal(await limits.getAttribute('aria-expanded'), 'true');
       assert.equal(await page.textContent('#support-limits strong'), '替换限制');
+      await page.waitForFunction(
+        () => !document.querySelector('#support-limits').getAnimations({ subtree: true }).length,
+      );
+      await shot('support');
       assert.match(await page.textContent('.support-foot strong'), /橙色混凝土/);
-      assert.ok(await page.locator('#support-menu').evaluate((e) => e.scrollWidth <= e.clientWidth));
+      assert.ok(
+        await page.locator('#support-menu').evaluate((e) => e.scrollWidth <= e.clientWidth),
+      );
       await page.keyboard.press('Escape');
       assert.equal(await page.getAttribute('#eng-support', 'value'), 'stone');
       await page.setViewportSize({ width: 1020, height: 714 });

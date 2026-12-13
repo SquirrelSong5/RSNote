@@ -81,7 +81,7 @@ function planTable({ candidates, recommended }: Comparison['report'], commonReas
             : reasons.filter((reason) => !commonReasons.includes(reason)).join(' / ') || '未达标',
         ];
         return `<tr class="${feasible ? '' : 'op-over'}">
-        <th scope="row"><label><input type="radio" name="op-plan" value="${id}" ${id === (recommended ?? 'full') ? 'checked' : ''}>
+        <th scope="row"><label class="choice-row"><input type="radio" name="op-plan" value="${id}" ${id === (recommended ?? 'full') ? 'checked' : ''}>
         ${label}${id === recommended ? '<span>推荐</span>' : ''}</label></th>
         ${values.map((value, i) => `<td data-heading="${headers[i]}" class="${i === 1 ? 'op-cost' : ''}">${esc(value)}</td>`).join('')}
       </tr>`;
@@ -143,7 +143,7 @@ export function optimizeDialog() {
   const form = root.closest('form');
   const foot = form.querySelector('.dfoot');
   foot.innerHTML = `
-    <label><input type="checkbox" id="op-build">应用后进入结构编辑器</label>
+    <label><input type="checkbox" role="switch" id="op-build">应用后进入结构编辑器</label>
     <span id="op-cost" aria-live="polite"></span>
     <button type="button" class="white" id="op-apply" aria-describedby="op-cost">应用所选</button>`;
   const get = (id: string) => form.querySelector('#op-' + id) as HTMLInputElement;

@@ -36,8 +36,8 @@ function groupHead(name, members) {
   return (
     '<div class="rail group-rail">' +
     btn(
-      'fold:' + r,
-      ic(state.folded.has(name) ? 'plus' : 'minus', 14) +
+      { 'data-a': 'fold:' + r, 'aria-expanded': !state.folded.has(name) },
+      ic(state.folded.has(name) ? 'down' : 'up', 14) +
         '<span>' +
         esc(name) +
         '</span><small>' +
@@ -46,7 +46,7 @@ function groupHead(name, members) {
       name + ' · 折叠或展开',
       state.folded.has(name) ? 'fold' : '',
     ) +
-    btn('groupmute:' + r, 'M', '整组静音', on(muted)) +
+    btn('groupmute:' + r, 'M', '整组静音', on(muted), false, muted, '整组静音') +
     btn('groupedit:' + r, ic('more'), '编辑分组') +
     '</div>'
   );
@@ -76,7 +76,7 @@ export function groupDialog(r) {
       const name = groupName(t),
         checked = old ? name === old : i === state.focus;
       return (
-        '<label><input type="checkbox" value="' +
+        '<label class="choice-row"><input type="checkbox" value="' +
         i +
         '" ' +
         (checked ? 'checked' : '') +

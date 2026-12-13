@@ -23,7 +23,7 @@ function selectRange() {
       state.p.tracks
         .map(
           (r, j) =>
-            '<label><input type="checkbox" data-range-track="' +
+            '<label class="choice-row"><input type="checkbox" data-range-track="' +
             j +
             '"><span>' +
             esc(r.name) +
@@ -38,7 +38,7 @@ function selectRange() {
       const rows = collect();
       const ids = rows.flatMap((r) => r.ids);
       if (!ids.length) {
-        tip('请勾选至少一个有可选音符的轨道');
+        tip('请选择至少一个有可选音符的轨道');
         return false;
       }
       state.selected = $('#range-kind').value === 'clips' ? [] : ids;

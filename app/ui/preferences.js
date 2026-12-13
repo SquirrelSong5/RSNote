@@ -57,9 +57,9 @@ export function settings() {
  <small>用于首次保存、另存为和导出。</small>
  <label class="pref-line"><strong>自动保存本机草稿</strong><input type="checkbox" role="switch" id="pref-draft"></label>
  <small>关闭后仅在退出或切换工程时保留恢复副本。按 Ctrl+S 保存工程文件。</small></section>
- <section><div class="pref-line"><strong>外观</strong><div class="themes"><button type="button" data-look="dark">深色</button><button type="button" data-look="light">浅色</button></div></div></section>
+ <section><div class="pref-line"><strong>外观</strong><div class="themes segmented" role="group" aria-label="外观"><button type="button" data-look="dark">深色</button><button type="button" data-look="light">浅色</button></div></div></section>
  <section><h4>软件更新</h4>
- <div class="pref-line"><strong>自动检查并下载</strong><input type="checkbox" role="switch" id="pref-auto" aria-label="自动检查并下载更新"></div>
+ <label class="pref-line"><strong>自动检查并下载</strong><input type="checkbox" role="switch" id="pref-auto" aria-label="自动检查并下载更新"></label>
  <small>仅下载稳定版，安装前会征得你的确认。</small>
  <div class="pref-line version"><div><strong id="pref-version"></strong><small id="pref-status" role="status"></small></div>
  <button id="pref-check" type="button">检查更新</button></div></section>

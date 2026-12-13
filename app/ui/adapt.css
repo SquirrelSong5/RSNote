@@ -17,16 +17,65 @@ dialog:has(#adapt) .dbody {
 dialog:has(#adapt) .dfoot {
   border-top: 1px solid var(--edge);
   padding-block: 10px;
-  max-height: 28vh;
-  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px;
+  grid-auto-rows: auto 31px;
   flex-shrink: 0;
+}
+dialog:has(#adapt) .dfoot > button {
+  padding: 0 8px;
+  grid-row: 2;
+}
+#ad-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#ad-actions button {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 7px;
+}
+#ad-actions button[aria-pressed='true'] {
+  position: relative;
+  color: light-dark(#106450, var(--tool-accent));
+  background: light-dark(#c6e8dc, #284741);
+  overflow: hidden;
+}
+#ad-actions button[aria-pressed='true'] path {
+  d: path('M5 5H19V19H5Z');
+  fill: currentColor;
+}
+#ad-actions button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: currentColor;
+  transform-origin: left;
+  animation: ad-preview 15s linear;
+}
+@keyframes ad-preview {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ad-actions button[aria-pressed='true']::after {
+    animation: none;
+  }
 }
 dialog:has(#adapt) .dfoot:has(output:empty + button[hidden]) {
   display: none;
 }
 dialog:has(#adapt) output {
-  margin-right: auto;
-  flex: 1 1 120px;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--subtle);
+  max-height: 31px;
+  overflow: auto;
+  grid-row: 2;
   overflow-wrap: anywhere;
 }
 #adapt {
@@ -79,12 +128,45 @@ dialog:has(#adapt) output {
   gap: 6px;
   min-width: 0;
 }
-#adapt label:has(input[type='checkbox']) {
-  cursor: pointer;
+#adapt .ad-setting {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
 }
-#adapt input[type='checkbox'] {
-  margin: 0;
-  accent-color: var(--tool-accent);
+#adapt .ad-setting small {
+  display: block;
+  margin-top: 4px;
+  color: var(--subtle);
+  font-size: 12px;
+}
+#adapt .ad-setting:has(#ad-sync) {
+  padding: 2px 17px 18px 0;
+}
+#adapt .ad-setting .segmented {
+  flex: none;
+}
+#adapt .segmented label {
+  justify-content: center;
+  font-weight: 400;
+}
+#adapt #ad-options .disclosure-body {
+  padding-block: 0 14px;
+  border: 0;
+}
+#ad-options .ad-setting,
+#ad-options p {
+  border-top: var(--rule);
+}
+#ad-options p {
+  padding-top: 12px;
+}
+#ad-pause .ad-field {
+  flex: 0 0 126px;
+}
+#ad-pause .ad-field label {
+  display: none;
 }
 #adapt .ad-fields {
   display: grid;
@@ -92,6 +174,9 @@ dialog:has(#adapt) output {
   gap: 12px 20px;
 }
 #adapt .ad-field {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
   flex-direction: column;
   align-items: stretch;
   font-weight: 600;
@@ -99,24 +184,36 @@ dialog:has(#adapt) output {
 #adapt .ad-input {
   display: flex;
   align-items: center;
-  padding-right: 12px;
+  justify-content: space-between;
+  padding: 3px;
   color: var(--subtle);
   font-size: 12px;
   font-weight: 400;
-  gap: 6px;
   white-space: nowrap;
   background: var(--well);
   border: var(--rule);
-  border-radius: 5px;
+  border-radius: 8px;
+}
+#adapt .ad-input button {
+  width: 30px;
+  padding: 0;
+}
+#adapt .ad-input span {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
 }
 #adapt .ad-input:focus-within {
   border-color: var(--tool-accent);
 }
 #adapt input[type='number'] {
-  min-width: 0;
-  width: 100%;
+  min-width: 2ch;
+  field-sizing: content;
+  text-align: center;
   font-size: 15px;
-  padding: 7px 10px;
+  font-weight: 600;
+  padding: 3px 0;
   background: transparent;
   color: light-dark(#1d1d1d, #eee);
   outline: none;
@@ -125,14 +222,8 @@ dialog:has(#adapt) output {
 #adapt .ad-input:has(:invalid) {
   border-color: light-dark(#ab3939, #ff9e96);
 }
-#adapt .ad-row .ad-field {
-  flex-direction: row;
-  align-items: center;
-  white-space: nowrap;
-  font-weight: 400;
-}
-#adapt .ad-row .ad-input {
-  width: 108px;
+#adapt input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
 }
 #adapt .ad-hint,
 #adapt p,
@@ -152,22 +243,9 @@ dialog:has(#adapt) output {
   height: 26px;
   padding: 0 6px;
 }
-#adapt label:has(#ad-sync) {
-  margin-bottom: 16px;
-}
 #ad-error:not(:empty) {
   margin-bottom: 12px;
   color: light-dark(#ab3939, #ff9e96);
-}
-#adapt .disclosure-toggle {
-  padding-inline: 2px;
-}
-#ad-options .ad-row {
-  gap: 10px 20px;
-}
-#ad-options p,
-#ad-options label:has(#ad-original) {
-  margin-top: 10px;
 }
 #ad-metrics {
   display: grid;
@@ -185,9 +263,6 @@ dialog:has(#adapt) output {
   border-top: var(--rule);
   padding-top: 16px;
 }
-#adapt .ad-actions > p {
-  margin-bottom: 8px;
-}
 #ad-apply,
 #ad-replace,
 #ad-write,
@@ -196,7 +271,6 @@ dialog:has(#adapt) output {
 }
 #ad-bounds {
   margin-bottom: 16px;
-  border-bottom: var(--rule);
 }
 #ad-range {
   margin-top: 12px;
@@ -245,7 +319,6 @@ dialog:has(#adapt) output {
   white-space: normal;
 }
 #ad-request {
-  border-bottom: var(--rule);
   margin-bottom: 16px;
 }
 #adapt textarea {
@@ -269,6 +342,18 @@ dialog:has(#adapt) output {
 @media (max-width: 560px) {
   dialog:has(#adapt) :is(.dbody, .dhead, .dfoot) {
     padding-inline: 12px;
+  }
+  #adapt .ad-setting:has(.segmented) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #adapt .ad-input button {
+    width: 22px;
+  }
+  #ad-actions button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 12px;
   }
   #adapt nav {
     gap: 0;
@@ -300,6 +385,17 @@ dialog:has(#adapt) output {
   }
   #adapt #ad-issues button span:last-child {
     grid-area: 1 / 3 / 3 / 4;
+  }
+}
+@media (max-width: 370px) {
+  #ad-actions button {
+    flex: 1;
+  }
+  #ad-actions #ad-apply {
+    flex-basis: 100%;
+  }
+  #ad-pause .ad-field {
+    flex-basis: 100px;
   }
 }
 @media (max-width: 340px) {

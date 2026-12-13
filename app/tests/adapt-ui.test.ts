@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { selectIcons } from './select-icons.ts';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
@@ -56,6 +57,7 @@ test(
       await page.goto('https://localhost/');
       for (const file of ['ui', 'controls', 'choices', 'adapt'])
         await page.addStyleTag({ content: readFileSync('ui/' + file + '.css', 'utf8') });
+      await page.addStyleTag({ content: selectIcons });
       await page.addScriptTag({ content: bundle.outputFiles[0].text });
       const p = { ...blank(), revision: uid() };
       p.tracks[0].clips = [clip(0, 30, [note(0, 0, 6, 0), note(20, 0, 4)])];
@@ -165,14 +167,53 @@ test(
       assert.doesNotMatch(await page.textContent('#ad-metrics'), /→/);
       await shot('adapt');
       const options = page.locator('#ad-options .disclosure-toggle');
+      const settle = async () =>
+        page.waitForFunction(
+          () =>
+            !document
+              .querySelector('#adapt')
+              .getAnimations({ subtree: true })
+              .some((a) => a.playState === 'running'),
+        );
       await options.press('Enter');
+      await page.waitForFunction(() => {
+        const panel = document.querySelector('#ad-options-panel');
+        return panel.clientHeight > 0 && panel.clientHeight < panel.firstElementChild.scrollHeight;
+      });
+      await options.press('Space');
+      await options.press('Enter');
+      await settle();
+      assert.ok(
+        await page
+          .locator('#ad-options-panel')
+          .evaluate((panel) => panel.clientHeight >= panel.firstElementChild.scrollHeight - 1),
+      );
+      await page.press('#ad-exact', 'ArrowRight');
+      assert.ok(await page.isChecked('#ad-grid'));
+      await page.press('#ad-grid', 'ArrowLeft');
+      assert.ok(await page.isChecked('#ad-exact'));
+      await page.press('#ad-phrases', 'Space');
+      assert.ok(await page.isDisabled('#ad-gap'));
+      await page.press('#ad-phrases', 'Space');
+      await settle();
       await page.fill('#ad-gap', '13');
+      await page.click('#ad-pause [data-step="1"]');
+      assert.equal(await page.inputValue('#ad-gap'), '14');
+      await page.click('#ad-pause [data-step="-1"]');
+      await page.setViewportSize({ width: 1020, height: 1020 });
+      await page.locator('.dbody').evaluate((el) => (el.scrollTop = 0));
       await shot('expanded');
+      await page.setViewportSize({ width: 1020, height: 714 });
       await options.press('Space');
       assert.equal(await options.getAttribute('aria-expanded'), 'false');
+      assert.ok(
+        await page.locator('#ad-options-panel').evaluate((panel) => panel.hasAttribute('inert')),
+      );
+      await settle();
       assert.ok(await page.isHidden('#ad-gap'));
       await options.click();
       assert.equal(await page.inputValue('#ad-gap'), '13');
+      await settle();
       await close();
       for (const [i, name] of ['adapt', 'practice', 'analysis', 'health', 'ai'].entries()) {
         if (!i) continue;
@@ -206,7 +247,65 @@ test(
             assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
             assert.ok(await toggle.evaluate((b) => document.activeElement === b));
           }
+          await settle();
           await fits();
+          if (i === 0) {
+            await page.setViewportSize({ width: 1020, height: 1020 });
+            await page.evaluate(() =>
+              document.querySelector<HTMLButtonElement>('#ad-diagnostics button').click(),
+            );
+            await settle();
+            await page.locator('.dbody').evaluate((el) => (el.scrollTop = 0));
+            await shot(theme + '-wide');
+            await page.evaluate(() =>
+              document.querySelector<HTMLButtonElement>('#ad-diagnostics button').click(),
+            );
+            for (const width of [1020, 360]) {
+              await page.setViewportSize({ width, height: width === 360 ? 600 : 714 });
+              await settle();
+              await page.locator('.dbody').evaluate((el) => (el.scrollTop = 310));
+              const geometry = () =>
+                page.evaluate(() => ({
+                  scroll: document.querySelector('.dbody').scrollTop,
+                  buttons: ['before', 'hear', 'apply'].map((id) => {
+                    const { x, y, width, height } = document
+                      .querySelector('#ad-' + id)
+                      .getBoundingClientRect();
+                    return [x, y, width, height];
+                  }),
+                }));
+              const initial = await geometry();
+              assert.ok(initial.scroll > 0);
+              const rows = { initial };
+              for (const id of ['before', 'hear']) {
+                await page.click('#ad-' + id);
+                await page.waitForSelector('#ad-' + id + '[aria-pressed=true]');
+                rows[id] = await geometry();
+                assert.deepEqual(rows[id], initial);
+              }
+              await shot(theme + '-' + width + '-playing');
+              await page.click('#ad-hear');
+              assert.ok(await page.isHidden('.dfoot > button'));
+              assert.deepEqual(await geometry(), initial);
+              await page.click('#ad-before');
+              await page.click('.dfoot > button');
+              rows['stopped'] = await geometry();
+              assert.deepEqual(rows['stopped'], initial);
+              await page.evaluate(() => {
+                const resume = AudioContext.prototype.resume;
+                AudioContext.prototype.resume = async function () {
+                  AudioContext.prototype.resume = resume;
+                  throw Error('设备不可用');
+                };
+              });
+              await page.click('#ad-before');
+              assert.match(await page.innerText('.dfoot output'), /试听失败.*设备不可用/);
+              rows['failed'] = await geometry();
+              assert.deepEqual(rows['failed'], initial);
+              await shot(theme + '-' + width + '-failed');
+              if (process.env.RSNOTE_ADAPT_SHOTS) console.log(theme, width, JSON.stringify(rows));
+            }
+          }
           await close();
         }
       }

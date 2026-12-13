@@ -281,9 +281,8 @@ try {
   }
   await cycle('reference', async () => {
     await click('menu:0');
-    await p.click('#popup [data-a=reference]');
     const file = p.waitForEvent('filechooser');
-    await p.click('#reference-editor [data-pick=audio]');
+    await p.click('#popup [data-a=import]');
     await (
       await file
     ).setFiles({
@@ -294,7 +293,6 @@ try {
         32000,
       ),
     });
-    await p.click('dialog button[type=submit]');
     await p.waitForSelector('#refwave');
   });
   await cycle('align', () => drag('#refwave', z * 2, 0.15));

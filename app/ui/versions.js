@@ -14,7 +14,7 @@ export function versionDialog(project, confirm, creating = true) {
       <button type="button" id="online" class="light">刷新列表</button>
     </div>
     <div class="choices" id="game" role="group" aria-label="游戏版本"></div>
-    <label id="offline-row" hidden><input type="checkbox" id="offline">暂不下载，使用合成音色试听</label>
+    <label id="offline-row" hidden><input type="checkbox" role="switch" id="offline">暂不下载，使用合成音色试听</label>
     <p id="asset-status" role="status">请选择目标游戏版本。以后打开此工程时，将自动使用对应的音色和方块。</p>`,
     apply,
     creating ? '创建工程' : '应用版本',

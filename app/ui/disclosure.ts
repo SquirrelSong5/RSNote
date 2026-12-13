@@ -1,3 +1,5 @@
+import { ic } from './icons.ts';
+
 // Static markup only. Populate changing titles and summaries with textContent.
 export function disclosure(
   id: string,
@@ -8,9 +10,9 @@ export function disclosure(
   return `<div class="disclosure" id="${id}">
     <button type="button" class="disclosure-toggle" aria-expanded="false" aria-controls="${id}-panel">
       <span class="disclosure-label"><strong>${title}</strong><span id="${summaryId}"></span></span>
-      <span class="disclosure-action">展开</span>
+      ${ic('down', 18)}
     </button>
-    <div id="${id}-panel" hidden>${content}</div>
+    <div id="${id}-panel" class="control-fold" inert><div><div class="disclosure-body">${content}</div></div></div>
   </div>`;
 }
 
@@ -19,8 +21,7 @@ export function setExpanded(group: Element, expanded: boolean) {
   const panel = toggle.nextElementSibling as HTMLElement;
   if (!expanded && panel.contains(document.activeElement)) toggle.focus();
   toggle.setAttribute('aria-expanded', String(expanded));
-  toggle.querySelector('.disclosure-action').textContent = expanded ? '收起' : '展开';
-  panel.hidden = !expanded;
+  panel.inert = !expanded;
 }
 
 export function bindDisclosures(root: Element) {

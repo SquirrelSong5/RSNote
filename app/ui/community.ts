@@ -165,8 +165,8 @@ export function communityDialog() {
       <label>署名<input name="author" maxlength="48" placeholder="作者或团队"></label>
       <label>简介<input name="description" maxlength="500" placeholder="可选 · 创作说明或改动"></label>
       <label>授权<select name="license">${optionTags([['', '选择授权'], ...licenses.map((l) => [l, l])])}</select></label>
-      <label><input type="checkbox" name="template"> 作为模板</label>
-      ${q.lyrics.length ? '<label><input type="checkbox" name="lyrics"> 包含歌词（默认移除）</label>' : ''}
+      <label><input type="checkbox" role="switch" name="template"> 作为模板</label>
+      ${q.lyrics.length ? '<label><input type="checkbox" role="switch" name="lyrics"> 包含歌词（默认移除）</label>' : ''}
       <p>副本移除原曲、人声、独立音效和自定义音色（${q.samples?.length ?? 0} 个），试听可能不同。保留全部音轨、裁剪隐藏的音符、舞台事件、标记及署名。请确认有权分享。</p>
       ${sources(chain)}${button('create', '保存本机副本', 'white')}`);
   }

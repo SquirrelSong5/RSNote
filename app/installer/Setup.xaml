@@ -93,13 +93,21 @@
      </Grid>
      <CheckBox x:Name="Shortcut" Content="创建桌面快捷方式" IsChecked="True" Margin="0,18,0,0" Foreground="#dedede" Cursor="Hand">
       <CheckBox.Template><ControlTemplate TargetType="CheckBox">
-       <StackPanel Orientation="Horizontal">
-        <Border Background="#323232" BorderBrush="#767676" CornerRadius="4" BorderThickness="1" Width="17" Height="17">
-         <Path x:Name="Tick" Stroke="#f0f0f0" StrokeThickness="2" Data="M3 7 L6 10 L12 4" Visibility="Hidden"/>
+       <StackPanel x:Name="Row" Orientation="Horizontal" Background="Transparent">
+        <Border x:Name="Track" Background="#68696d" CornerRadius="12" BorderBrush="Transparent" BorderThickness="1" Padding="2" Width="38" Height="22">
+         <Ellipse x:Name="Knob" Width="16" Height="16" HorizontalAlignment="Left" Fill="White"/>
         </Border>
-        <ContentPresenter Margin="9,0,0,0"/>
+        <ContentPresenter Margin="9,0,0,0" VerticalAlignment="Center"/>
        </StackPanel>
-       <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsChecked" Value="True">
+         <Setter TargetName="Track" Property="Background" Value="#84dfc8"/>
+         <Setter TargetName="Knob" Property="Fill" Value="#192320"/>
+         <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+        </Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="White"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Row" Property="Opacity" Value=".45"/></Trigger>
+       </ControlTemplate.Triggers>
       </ControlTemplate></CheckBox.Template>
      </CheckBox>
     </StackPanel>

@@ -1,4 +1,5 @@
 import { disclosure, bindDisclosures } from './disclosure.ts';
+import { voiceName } from './instruments.js';
 import { state } from './session.js';
 import { dlg, modal, tip, esc, ic } from './dom.js';
 import { update, length } from './history.js';
@@ -25,12 +26,14 @@ function number(
   unit = '',
   step: number | 'any' = 1,
 ) {
-  return `<label class="ad-field"><span>${label}</span><span class="ad-input"><input id="ad-${id}" type="number" min="${min}" max="${max}" step="${step}" required value="${value}">${unit}</span></label>`;
+  const button = (dir: number) =>
+    `<button type="button" data-step="${dir}" aria-label="${dir < 0 ? '减少' : '增加'}${label}">${ic(dir < 0 ? 'minus' : 'plus', 14)}</button>`;
+  return `<div class="ad-field"><label for="ad-${id}">${label}</label><div class="ad-input">${button(-1)}<span><input id="ad-${id}" type="number" min="${min}" max="${max}" step="${step}" required value="${value}" aria-label="${label}（${unit || '0 到 1'}）">${unit}</span>${button(1)}</div></div>`;
 }
-const check = (id, text, on = false) =>
-  `<label><input id="ad-${id}" type="checkbox" ${on ? 'checked' : ''}>${text}</label>`;
+const check = (id: string, text: string, hint: string, on = false) =>
+  `<label class="ad-setting"><span><strong>${text}</strong><small id="ad-${id}-hint">${hint}</small></span><input id="ad-${id}" type="checkbox" role="switch" aria-label="${text}" aria-describedby="ad-${id}-hint" ${on ? 'checked' : ''}></label>`;
 function controls(prefix, max) {
-  return `<div class="ad-fields">${number(prefix + 'speed', '速度', 1, 0.5, 2, '倍', 'any')}${number(prefix + 'pitch', '移调', 0, -max, max, '半音')}</div>`;
+  return `<div class="ad-fields">${number(prefix + 'speed', '播放速度', 1, 0.5, 2, '倍', 'any')}${number(prefix + 'pitch', '整体移调', 0, -max, max, '半音')}</div>`;
 }
 function layout(p: Score, report: ReturnType<typeof health>, start: number, end: number) {
   const tabs = ['整曲适配', '原曲练习', '辅助扒谱', '音乐体检', 'AI 辅助'];
@@ -47,57 +50,63 @@ function layout(p: Score, report: ReturnType<typeof health>, start: number, end:
     <section>
       ${controls('', 24)}
       <div class="ad-row ad-hint"><span id="ad-advice"></span>${action('suggest', '采用推荐', '')}</div>
-      ${p.ref ? check('sync', '同步调整原曲（移调限 ±12 半音）', true) : ''}
+      ${p.ref ? check('sync', '同步调整原曲', '', true) : ''}
       <div id="ad-error" role="alert"></div>
       ${disclosure(
         'ad-options',
-        '起音与音域',
-        `
-        <div class="ad-row">${check('exact', '使用精确起音', true)}${check('phrases', '按乐句移八度', true)}${number('gap', '分句间隔', 8, 1, 100, '刻')}</div>
-        ${report.imported ? check('original', '从导入音高重新适配（忽略手动改调）') : ''}
-        <p>变速同步调整长音、片段、歌词、标记和节拍。移调跳过鼓组，保留重合音。</p>`,
+        '节奏与音域',
+        `<div class="ad-setting">
+          <div><strong>音符起点</strong><small id="ad-time-hint"></small></div>
+          <div class="segmented" role="radiogroup" aria-label="音符起点" aria-describedby="ad-time-hint">
+            <label><input id="ad-exact" type="radio" name="onset" checked>按原节奏</label>
+            <label><input id="ad-grid" type="radio" name="onset">按当前刻位</label>
+          </div>
+        </div>
+        ${check('phrases', '按乐句调整音高', '', true)}
+        <div class="control-fold" id="ad-pause"><div><div class="ad-setting">
+          <div><strong>分句间隔</strong><small id="ad-gap-hint"></small></div>${number('gap', '分句间隔', 8, 1, 100, '刻')}
+        </div></div></div>
+        ${report.imported ? check('original', '使用导入时的音高', '有原始音高的音符会忽略之后的手动调音。') : ''}
+        <p>移调跳过鼓组，重合的音符都会保留。变速时，长音、片段、歌词、标记和节拍一起调整。</p>`,
       )}
-      ${disclosure('ad-diagnostics', '适配详情', '<div id="ad-metrics"></div>')}
-      <div class="ad-actions">
-       <p>从 ${fmt(state.cursor)} 试听乐谱 · 最多 15 秒 · 应用后可撤销</p>
-       <div class="ad-row">${action('before', ic('speaker', 14) + '适配前')}${action('hear', ic('speaker', 14) + '适配后')}${action('apply', '应用整曲适配', 'white')}</div>
-      </div>
+      ${disclosure('ad-diagnostics', '查看改动', '<div id="ad-metrics"></div>')}
+      <div id="ad-actions">${action('before', ic('speaker', 14) + '适配前')}${action('hear', ic('speaker', 14) + '适配后')}${action('apply', '应用整曲适配', 'white')}</div>
     </section>
     <div id="ad-bounds" hidden>
       <div class="ad-row">${action('previous', '上一段')}${action('next', '下一段')}${action('loop', ic('loop') + '设为循环')}</div>
-      ${disclosure('ad-range', '调整选段', `<div class="ad-fields">${number('start', '起点', start, 0, 359999, '刻')}${number('end', '终点', end, 1, 360000, '刻')}</div>`)}
+      ${disclosure('ad-range', '设置起止时间', `<div class="ad-fields">${number('start', '起点', start, 0, 359999, '刻')}${number('end', '终点', end, 1, 360000, '刻')}</div>`)}
     </div>
     <section hidden>
-      ${p.ref ? controls('ref', 12) : '<p>在「原曲与歌词」导入音频后即可变速练习。当前可设置乐谱循环。</p>'}
-      <div class="ad-row" id="ad-practice">${action('originalListen', ic('speaker', 14) + '听原速')}${action('listen', ic('loop') + '循环试听', 'white')}<span id="ad-duration"></span></div>
+      ${p.ref ? controls('ref', 12) : '<p>通过「导入素材」添加音频后即可变速练习。当前可设置乐谱循环。</p>'}
+      <div class="ad-row" id="ad-practice">${action('originalListen', ic('speaker', 14) + '原速原调')}${action('listen', ic('loop') + '循环听调整后', 'white')}<span id="ad-duration"></span></div>
       <div class="ad-row ad-actions" id="ad-replacement">
-        <div><strong>替换整首原曲</strong><p>保留起点、乐谱和歌词 · 24 kHz 单声道 · 可撤销</p></div>
-        ${action('replace', '仅更新原曲')}
+        <div><strong>替换整首原曲</strong><p>只改音频，起点、乐谱和歌词不变 · 24 kHz 单声道 · 可撤销</p></div>
+        ${action('replace', '应用到整首原曲')}
       </div>
     </section>
     <section hidden>
-      <div class="ad-row" ${p.ref ? '' : 'hidden'}>${action('analyze', '本地分析', 'white')}${action('raw', ic('loop') + '循环听原曲')}</div>
-      <div class="ad-row"><p id="ad-result">${p.ref ? '分析选段的节拍、旋律与和弦，最长 5 分钟。' : '在「原曲与歌词」导入音频后即可分析，或前往「AI 辅助」粘贴参考音。'}</p>
-      ${action('bpm', '采用 BPM')}</div>
+      <div class="ad-row" ${p.ref ? '' : 'hidden'}>${action('analyze', '分析选段', 'white')}${action('raw', ic('loop') + '循环听原曲')}</div>
+      <div class="ad-row"><p id="ad-result">${p.ref ? '在本机估算速度、旋律与和弦，选段最长 5 分钟。' : '通过「导入素材」添加音频后即可分析，或前往「AI 辅助」粘贴参考音。'}</p>
+      ${action('bpm', '用这个速度更新节拍')}</div>
     </section>
     <section hidden>
       <div class="ad-row ad-health">${changes || `<strong>${report.notes ? '未发现明显问题' : '暂无音符，添加音符后即可检查'}</strong>`}</div>
-      ${report.notes ? `<p>触发 ${report.hits} 次 · 峰值 ${report.peak} 次 / 刻（${fmt(report.peakAt)}）</p>` : ''}
+      ${report.notes ? `<p>共触发 ${report.hits} 次 · 最密的一刻触发 ${report.peak} 次（${fmt(report.peakAt)}）</p>` : ''}
       ${report.issues.length ? `<p>按距光标 ${fmt(state.cursor)} 由近到远 · 含静音轨 · 最多 100 处</p>` : ''}
       <div id="ad-issues">${report.issues.map(({ type, t, track }, i) => action('issue' + i, `<span>${fmt(t)}</span><span>${track ? '轨 ' + track + ' · ' + esc(p.tracks[track - 1].name) : '全曲'}</span><b>${type}</b><span>定位</span>`, '')).join('')}</div>
     </section>
     <section hidden>
-      <div class="ad-row">${action('copy', ic('copy') + '复制片段提示')}<p>粘贴到外部助手，本页不会自动联网。</p></div>
-      ${disclosure('ad-request', '片段提示', '<textarea id="ad-prompt" readonly aria-label="给助手的片段提示"></textarea>')}
+      <div class="ad-row">${action('copy', ic('copy') + '复制给助手的提示')}<p>把提示发给外部助手，再把回复粘贴到下方。本页不会自动发送。</p></div>
+      ${disclosure('ad-request', '查看复制内容', '<textarea id="ad-prompt" readonly aria-label="给助手的片段提示"></textarea>')}
       <label for="ad-answer">粘贴助手返回的 JSON</label>
       <textarea id="ad-answer" placeholder='{"notes":[{"t":0,"midi":60,"a":0.6}]}' aria-label="助手返回的参考音"></textarea>
       ${action('parse', '预览助手建议', 'white')}
     </section>
     <div id="ad-guide" hidden>
-      <div class="ad-fields"><label id="ad-mode-field" class="ad-field">声部<select id="ad-mode"><option value="melody">主旋律</option><option value="chords">和弦</option></select></label>
-      <label class="ad-field">参考音色<select id="ad-voice">${voice.map((name, i) => `<option value="${i}">${name}</option>`).join('')}</select></label>
-      ${number('threshold', '最低置信度', 0.6, 0, 1, '', 0.01)}</div>
-      <div id="ad-roll"></div>
+      <div class="ad-fields"><div id="ad-mode-field" class="ad-field">声部<div class="segmented" role="radiogroup" aria-label="声部"><label><input type="radio" name="part" id="ad-mode" checked>主旋律</label><label><input type="radio" name="part" id="ad-chords">和弦</label></div></div>
+      <label class="ad-field">参考音色<select id="ad-voice">${voice.map((_, i) => `<option value="${i}">${esc(voiceName(i))}</option>`).join('')}</select></label>
+      ${number('threshold', '最低可信度', 0.6, 0, 1, '', 0.01)}</div>
+      <p>可信度从 0 到 1。只保留达到下限的音，未标注时按 1 计算。</p><div id="ad-roll"></div>
       <div class="ad-row"><p id="ad-caption"></p>${action('write', '确认写入新轨', 'white')}</div>
     </div>
     <output role="status"></output>
@@ -127,7 +136,11 @@ export function adaptDialog(
   report.issues.sort((x, y) => Math.abs(x.t - state.cursor) - Math.abs(y.t - state.cursor));
   modal('音乐适配与辅助扒谱', layout(p, report, a, b));
   const root = dlg.querySelector('#adapt'),
-    get = (id) => root.querySelector('#ad-' + id);
+    form = root.closest('form'),
+    get = (id) => form.querySelector('#ad-' + id);
+  const actions = get('actions');
+  const previews = [get('before'), get('hear')];
+  const idle = () => (tab === 0 ? '从 ' + fmt(state.cursor) + ' 试听乐谱 · 最多 15 秒' : '');
   const status = root.querySelector('output');
   const active = () => root.isConnected && dlg.open && p === state.p && p.revision === revision;
   let tab = 0,
@@ -138,7 +151,12 @@ export function adaptDialog(
     timer: ReturnType<typeof setTimeout>;
   const stop = () => {
     clearTimeout(timer);
-    if (player) status.textContent = '';
+    if (player) status.textContent = idle();
+    for (const button of previews) {
+      if (button.ariaPressed === 'true' && stopButton === document.activeElement)
+        button.focus({ preventScroll: true });
+      button.ariaPressed = 'false';
+    }
     player?.stop();
     player = null;
     stopButton.hidden = true;
@@ -149,24 +167,42 @@ export function adaptDialog(
   stopButton.hidden = true;
   stopButton.onclick = stop;
   bindDisclosures(root);
-  dlg.querySelector('.dfoot').replaceChildren(status, stopButton);
+  form.querySelector('.dfoot').replaceChildren(actions, status, stopButton);
+  for (const button of root.querySelectorAll('[data-step]')) {
+    const input = button.parentElement.querySelector('input');
+    button.onclick = () => {
+      const dir = Number(button.dataset.step);
+      if (input.step === 'any') {
+        const next = (Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : 1) + dir * 0.05;
+        input.value = clamp(+next.toFixed(6), +input.min, +input.max);
+      } else input.stepUp(dir);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+  }
   get('diagnostics-summary').setAttribute('aria-live', 'polite');
   get('request-summary').textContent = '节拍、音符与分析候选';
   dlg.addEventListener('close', stop, { once: true });
   function bind(id: string, fn: () => void | Promise<void>) {
     get(id).onclick = async () => {
+      const target = get(id);
+      const wasPlaying = target.ariaPressed === 'true' && actions.contains(target);
       stop();
-      status.textContent = '';
+      if (wasPlaying) return;
+      status.textContent = idle();
+      const focused = target === document.activeElement;
       try {
         const pending = fn();
         if (pending) {
-          root.inert = true;
+          root.inert = actions.inert = true;
           await pending;
         }
       } catch (e) {
-        status.textContent = e.message;
+        status.textContent =
+          (previews.includes(target) ? '试听失败 · ' : '') + (e.message || String(e));
       } finally {
-        root.inert = false;
+        root.inert = actions.inert = false;
+        if (focused && active() && document.activeElement === document.body)
+          target.focus({ preventScroll: true });
       }
     };
   }
@@ -174,7 +210,7 @@ export function adaptDialog(
     const el = get(id);
     if (!el.checkValidity())
       throw Error(
-        el.closest('label').firstElementChild.textContent +
+        el.labels[0].textContent +
           '须在 ' +
           el.min +
           ' 至 ' +
@@ -254,7 +290,7 @@ export function adaptDialog(
         : '添加音符后可推荐速度';
 
       get('suggest').title =
-        '按推荐速度自由量化，平均偏差 ' +
+        '按原节奏变速后对齐红石刻，平均偏差 ' +
         compare(current.meanMs.toFixed(1), best.meanMs.toFixed(1)) +
         ' ms · 合并起音 ' +
         best.merged +
@@ -269,39 +305,63 @@ export function adaptDialog(
       (get('speed').valueAsNumber === recommendation.best.speed && get('exact').checked);
     get('error').textContent = '';
     get('options-summary').textContent = [
-      get('exact').checked ? '精确起音' : '整刻起音',
-      get('phrases').checked ? '按乐句移八度 · ' + (get('gap').value || '—') + ' 刻' : '逐音折回',
+      get('exact').checked ? '按原节奏' : '按当前刻位',
+      get('phrases').checked ? '按乐句调整' : '逐个音调整',
       get('original')?.checked ? '导入音高' : '',
     ]
       .filter(Boolean)
       .join(' · ');
-    get('gap').disabled = !get('phrases').checked;
+    if (p.ref)
+      get('sync-hint').textContent = get('sync').checked
+        ? '原曲跟着乐谱变速、移调，最多升降 12 个半音。'
+        : '原曲音频的速度和音高保持不变。';
+    get('time-hint').textContent = get('exact').checked
+      ? '计入保存的起音偏差，变速后再对齐红石刻。'
+      : '从当前红石刻开始计算，变速后再对齐红石刻。';
+    const phrases = get('phrases').checked;
+    get('phrases-hint').textContent = phrases
+      ? '尽量少在同一句里换八度。仍超出音域时，再单独调整。'
+      : '只把超出音域的音符逐个升降八度。';
+    get('gap').disabled = get('pause').inert = !phrases;
+    get('gap').setAttribute('aria-describedby', 'ad-gap-hint');
+    get('gap-hint').textContent = get('gap').validity.valid
+      ? '相邻起音相隔至少 ' + (get('gap').valueAsNumber / 10).toFixed(1) + ' 秒时分句。'
+      : '请输入 1 至 100 刻。';
     try {
       const opt = options();
       const { project, stats: s } = adaptScore(p, opt);
       const incompatible = get('sync')?.checked && Math.abs(opt.shift) > 12;
       get('apply').disabled = !!incompatible;
       get('hear').disabled = false;
+      const shift =
+        opt.shift === 0
+          ? '不移调'
+          : (opt.shift > 0 ? '升' : '降') + Math.abs(opt.shift) + ' 个半音';
       const bpm = compare(p.bpm.toFixed(2), project.bpm.toFixed(2));
-      get('diagnostics-summary').textContent = [
-        bpm + ' BPM',
-        s.retimed && '起音改变 ' + s.retimed,
-        s.moved && '改音 ' + s.moved,
-      ]
-        .filter(Boolean)
-        .join(' · ');
+      get('diagnostics-summary').textContent = [bpm + ' BPM', shift].filter(Boolean).join(' · ');
       const rows = [
-        ['起音改变', s.retimed + ' / ' + s.count],
-        ['改音', s.moved],
+        ['整体移调', shift],
         [
-          opt.exact ? '平均起音偏差' : '整刻平均偏差',
+          '原曲音频',
+          !p.ref
+            ? '未导入'
+            : incompatible
+              ? '超出移调范围'
+              : get('sync').checked
+                ? '跟随乐谱'
+                : '保持原样',
+        ],
+        ['起点改变的音符', s.retimed + ' / ' + s.count],
+        ['音高改变的音符', s.moved],
+        [
+          '平均起音偏差',
           compare((opt.exact ? baseline : 0).toFixed(1), s.meanMs.toFixed(1)) + ' ms',
         ],
         ['同轨同键重合', compare(report.counts['同轨同键重合'] ?? 0, s.collisions)],
         ['最大偏差', s.maxMs.toFixed(1) + ' ms'],
         ['乐句', s.phrases],
         ['句内换八度', s.changes],
-        ['逐音折回', s.folded],
+        ['单独调整八度的音符', s.folded],
       ];
       box.innerHTML = rows.map(([key, n]) => `<div>${key}<b>${n}</b></div>`).join('');
       if (incompatible) get('error').textContent = '原曲移调限 ±12 半音，请减小移调或取消同步。';
@@ -316,7 +376,7 @@ export function adaptDialog(
     get('speed').value = recommendation.best.speed;
     get('exact').checked = true;
     metrics();
-    status.textContent = '已填入推荐速度并启用精确起音，尚未应用';
+    status.textContent = '已填入推荐速度，按原节奏计算。尚未应用。';
   });
   bind('apply', async () => {
     const opt = options(),
@@ -326,17 +386,20 @@ export function adaptDialog(
       await withRef(project, opt.speed, opt.shift, apply);
     else apply(project);
   });
-  async function hear(project: Score, speed: number, label: string) {
+  async function hear(project: Score, speed: number, id: 'before' | 'hear') {
+    const label = get(id).textContent;
+    status.textContent = '正在准备' + label + '的乐谱…';
     player = await audition(project, state.cursor / speed);
     if (!active()) return stop();
     stopButton.hidden = false;
+    get(id).ariaPressed = 'true';
     timer = setTimeout(stop, 15000);
     status.textContent = '正在试听' + label + '的乐谱，最多 15 秒';
   }
-  bind('before', () => hear(p, 1, '适配前'));
+  bind('before', () => hear(p, 1, 'before'));
   bind('hear', () => {
     const opt = options();
-    return hear(adaptScore(p, opt).project, opt.speed, '适配后');
+    return hear(adaptScore(p, opt).project, opt.speed, 'hear');
   });
   bind('replace', async () => {
     const speed = value('refspeed'),
@@ -391,7 +454,7 @@ export function adaptDialog(
   const currentInput = () => (tab === 2 ? analysis : answer);
   function caption() {
     const n = guide ? trackNotes(guide).length - muted.size : 0;
-    get('caption').textContent = `待写入 ${n} 音 · 半透明为候选，点击试听并切换取舍，灰色为跳过`;
+    get('caption').textContent = `将写入 ${n} 个音。点击音符试听并切换是否保留，灰色的音会跳过。`;
     get('write').disabled = !n;
   }
   function drawGuide() {
@@ -403,7 +466,12 @@ export function adaptDialog(
     const roll = get('roll');
     roll.replaceChildren();
     try {
-      guide = guideTrack(input, Number(get('voice').value), get('mode').value, value('threshold'));
+      guide = guideTrack(
+        input,
+        Number(get('voice').value),
+        get('mode').checked ? 'melody' : 'chords',
+        value('threshold'),
+      );
       const ns = trackNotes(guide),
         start = ns[0].t,
         end = ns.at(-1).t + 1;
@@ -454,7 +522,7 @@ export function adaptDialog(
         .map((c) => fmt(c.t) + ' ' + c.name)
         .join('　');
     get('bpm').hidden = get('bpm').disabled = !analysis.bpm;
-    get('mode').value = analysis.notes.length ? 'melody' : 'chords';
+    get(analysis.notes.length ? 'mode' : 'chords').checked = true;
     drawGuide();
   }
   bind('bpm', () => commit('更新节拍', { ...p, bpm: analysis.bpm }, { beat: true }));
@@ -498,7 +566,7 @@ export function adaptDialog(
     const [start, end] = bounds();
     if (parsed.notes.some((n) => !(n?.t >= start && n.t < end))) throw Error('建议超出当前片段');
     answer = { notes: parsed.notes };
-    get('mode').value = 'melody';
+    get('mode').checked = true;
     drawGuide();
   });
   function updateRange() {
@@ -571,13 +639,13 @@ export function adaptDialog(
     });
   root.oninput = (e) => {
     const id = e.target.id.slice(3);
-    status.textContent = '';
+    status.textContent = idle();
     try {
       if (id === 'start' || id === 'end') resetRange();
       else if (id === 'answer') {
         answer = undefined;
         drawGuide();
-      } else if (['voice', 'mode', 'threshold'].includes(id)) drawGuide();
+      } else if (['voice', 'mode', 'chords', 'threshold'].includes(id)) drawGuide();
       else {
         stop();
         if (tab === 0) metrics();
@@ -589,6 +657,8 @@ export function adaptDialog(
   };
   function show(i) {
     tab = i;
+    actions.hidden = i !== 0;
+    status.textContent = idle();
     root.querySelectorAll('section').forEach((s, j) => {
       s.hidden = i !== j;
       get('tab' + j).setAttribute('aria-pressed', String(i === j));
@@ -613,6 +683,7 @@ export function adaptDialog(
     get('end').value = source.end;
     analysis = source.analysis;
   }
+  stop();
   try {
     show(source ? 2 : [0, 1, 2, 3, 4].includes(initialTab) ? initialTab : 0);
   } catch (e) {
