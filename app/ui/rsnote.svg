@@ -1,46 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
-  <defs>
-    <pattern id="grille" width="8" height="8" patternUnits="userSpaceOnUse">
-      <rect width="8" height="8" fill="#59302a"/>
-      <path fill="#341e23" d="M0 0h4v4H0zm4 4h4v4H4z"/>
-    </pattern>
-    <path id="note" d="M22 8h6v3h4v3h3v10h-4v-5h-3v13h-3v3H13v-3h-3v-8h3v-3h9z"/>
-  </defs>
-  <path fill="#301719" stroke="#301719" stroke-width="2" stroke-linejoin="round" d="M2 12 18 2l44 6v42L46 61 2 55Z"/>
-  <!-- Maple top and inset redstone channel -->
-  <g transform="matrix(1 .13636 -.36364 .22727 18 2)">
-    <rect width="44" height="44" fill="#f8b567"/>
-    <path fill="#d88442" d="M3 3h38v38H3z"/>
-    <path fill="#ad512c" d="M6 6h32v32H6z"/>
-    <path fill="#c16a33" d="M6 9h32v10H6zm0 13h32v8H6zm0 11h32v5H6z"/>
-    <path fill="#702620" d="M13 12h18v6h13v10H31v4H13z"/>
-    <path fill="#ff3827" d="M15 13h14v7h15v5H29v4H15z"/>
-    <path fill="#ffb478" d="M17 14h9v5h-9z"/>
-    <path fill="#ffdb89" d="M0 41h44v3H0z"/>
-  </g>
-  <!-- Shaded side and powered lamp -->
-  <g transform="matrix(1 -.625 0 1 46 18)">
-    <path fill="#763422" d="M0 0h16v42L0 43z"/>
-    <path fill="#aa4d29" d="M1 0h5v3H1zm9 0h4v3h-4zm-9 4h13v4H1zm0 31h13v5H1z"/>
-    <path fill="#ff3927" d="M6 0h2v8H6z"/>
-    <path fill="#401b1c" d="M2 8h12v26H2z"/>
-    <path fill="#9c3922" d="M3 10h10v22H3z"/>
-    <path fill="#420f1e" d="M3 15h10v14H3z"/>
-    <path fill="#f82824" d="M4 15h8v12H4z"/>
-    <path fill="#ff8b47" d="M4 15h7v6H4z"/>
-    <path fill="#ffe297" d="M4 15h4v4H4z"/>
-  </g>
-  <!-- Walnut speaker cabinet -->
-  <g transform="matrix(1 .13636 0 1 2 12)">
-    <path fill="#8f4024" d="M0 0h44v43H0z"/>
-    <path fill="#d87a3c" d="M0 0h44v40H0z"/>
-    <path fill="#ffb35c" d="M0 0h44v1.5H1.5v39H0z"/>
-    <path fill="#ae522e" d="M3 3h38v37H3z"/>
-    <path fill="#ffad55" d="M4 4h36v35H4z"/>
-    <path fill="#30191a" d="M4 4h36v33H4z"/>
-    <path fill="url(#grille)" d="M6 6h32v31H6z"/>
-    <use href="#note" y="1.5" fill="#270f15" stroke="#270f15" stroke-width="2"/>
-    <use href="#note" fill="#fff1b8"/>
-    <path fill="#ffffff" d="M22 8h6v3h-6zm-9 13h9v3h-9z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#1d1e24"/>
+  <path fill="#fff9ef" d="M14 4h4v2h4v2h2v2h2v6h-4v-4h-4v8h-4z"/>
+  <path fill="#ff4654" d="M6 16h4v2h2v-2h4v2h2v4h-2v2h-2v2h-2v2h-2v-2H8v-2H6v-2H4v-4h2z"/>
 </svg>
