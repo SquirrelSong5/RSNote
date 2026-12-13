@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('desktop', {
   remember: (id, file) => ipcRenderer.invoke('remember', id, webUtils.getPathForFile(file)),
   locate: (id) => ipcRenderer.invoke('locate', id),
   assets: (action, id) => ipcRenderer.invoke('assets', action, id),
-  skill: (target, action) => ipcRenderer.invoke('skill', target, action),
+  skill: (target, action, name) => ipcRenderer.invoke('skill', target, action, name),
   theme: (mode) => ipcRenderer.send('theme', mode),
   media: (game) => ipcRenderer.invoke('media', game),
   draft: (data) => ipcRenderer.invoke('draft', data),

@@ -1,3 +1,4 @@
+import { skillPaths } from '../native/skill-files.ts';
 import { compile } from './compile.ts';
 import { notices } from './notices.js';
 import { buildIcons } from './icons.js';
@@ -38,7 +39,7 @@ writeFileSync(
   join(folder, 'package.json'),
   JSON.stringify({ ...JSON.parse(readFileSync('package.json', 'utf8')), main: 'native/main.js' }),
 );
-for (const item of ['skills/rsnote', 'rsnote.py'])
+for (const item of [...skillPaths, 'rsnote.py'])
   cpSync(item, join(folder, item), { recursive: true });
 buildSync({
   entryPoints: ['native/minecraft.js'],

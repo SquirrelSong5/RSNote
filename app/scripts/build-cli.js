@@ -1,3 +1,4 @@
+import { bundledSkills } from '../native/skill-files.ts';
 import { notices } from './notices.js';
 import { buildIcons } from './icons.js';
 import { buildSync } from 'esbuild';
@@ -22,7 +23,7 @@ export function buildCli(dir) {
       platform: 'node',
       format: 'cjs',
       target: 'node26',
-      loader: { '.md': 'text' },
+      define: { RSNOTE_SKILLS: JSON.stringify(bundledSkills('.')) },
       outfile: main,
     });
     writeFileSync(config, JSON.stringify({ main, output, disableExperimentalSEAWarning: true }));

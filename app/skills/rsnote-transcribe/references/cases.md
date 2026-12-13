@@ -1,25 +1,59 @@
-# 看到问题后先听哪里
+# 试听、修改、继续
 
-## 真实改编对照
+## 在同一句上比较
 
-《宿敌》的初版 9,383 次可听触发中，6,126 次来自标为 aux 的轨。关掉这些轨后，主旋律容易辨认，但首句唱完伴奏也断开。解决方式是按吉他分解和弦重新编伴奏，让竖琴只在句尾回答。主奏保留有辨识度的经过音，不逐段填充原唱的气息或颤音。最终示例使用 7 种原版音色，1,552 次触发，最多同时 4 音。数字用于解释这个案例，不能代替听感验收。
+先重开当前接受版。下面沿用 [选轨示例](scoring.md) 的 lead.rsn，假设第 1 轨在第 0 刻有起音，确认后把 REV 换成其 revision。先听原句，再只改一个因素。需要听采样衰减时把范围向前后扩展，输出文件名保持不同。
 
-先听主歌第一句收尾，再听最密副歌，最后检查间奏进入下一段。旧版 97 BPM、新版 100 BPM，所以比较相同乐句，不截取同一秒数。新版主歌约 21.4 秒、副歌约 59.8 秒。比较同一种输出，避免把后期混响的效果误判成谱面变化。
+```sh
+rsnote inspect "lead.rsn" --track 1 --start 0 --end 24 --json
+rsnote export "lead.rsn" --track 1 --start 0 --end 24 --mix score --audible --out "before.wav"
+rsnote propose "lead.rsn" --track 1 --start 0 --end 1 --voice guitar --revision REV --out "color.rsnp"
+rsnote export "lead.rsn" --proposal "color.rsnp" --track 1 --start 0 --end 24 --mix score --audible --out "color.wav"
+```
 
-## 读脚本结果
+换音色后核对实际音区，不假定绝对音高不变。`--track` 与 `--audible` 合用时，该轨必须可听。去掉 --track 可听合奏，先用 `rsnote cues list "lead.rsn" --json` 检查独立人声和音效，它们也可能进入 score 混音。参考原曲另用 --mix ref。同一乐句按听感响度匹配，速度不同时重定边界。
 
-脚本只统计可听轨中力度大于零的音符盒触发，包含自动补音。独立人声、音效和参考原曲不计入这些数字。
+- **跳八度或抢拍**　核对原始起音和当前音区，先听相邻音的走向，尝试换整句音区。只需移拍时将 propose 的 --voice guitar 改成 --shift 1 并换输出名，检查片段边界和同刻冲突。
+- **像断了**　比较独奏和合奏。独奏断查折回、过短衰减、换气与弱起；合奏断先听低音或装饰是否遮住旋律。句尾可让伴奏接拍，确认需要持续才试补音。以下是刻意测试轮奏的独立 B 版，不能把所有 MIDI 时长照搬成重触发。
+- **继续写**　从已接受的版本读最后一个动机和下一片段边界，复用一次节奏并改变回答句尾音。确认目标范围为空，再在现有片段内写音或新增不重叠片段。不要重复导入前一段。若只想调整已有音，用具体 ids，范围编辑会同时改动该轨范围内的和弦。
 
-- `peak_ticks_sample` 是并发最多的时刻。检查是否有几个高音同时盖住唱词。不同音量的触发计数相同。
-- `largest_internal_gaps_start_end_ticks` 的每项依次为前后两次起音和间隔刻数。只统计选区内实际起音之间的空档，不含首尾。看是否有意换气或渐慢。长音自然衰减无法靠此项判断。
-- `same_voice_key_groups` 只识别同刻、同音色、同调音值。异色同音和八度重叠仍须单独听。主奏相隔一刻的触发也可能是装饰或自动补音，检查原音符的 tail。
-- `aux_percent` 只统计明确标记 aux 的轨。普通分组、名称带“延音”的轨以及主奏内部的自动重复不会据此被划为辅助。没有可听触发时先查所选时间及静音、独奏。
-- 将回听刻数除以十转换为秒。截取时向前留一拍，避免漏听上一个音的衰减。
+把下列操作存成新建的 ops.json。这里假定第 0 刻只有一个需修改的音。
 
-## 社区做法及适用范围
+```json
+[{"op":"note.set","track":1,"start":0,"end":1,"tail":{"kind":"repeat","ticks":4,"step":2}}]
+```
 
-- [红石循环机创作者](https://www.reddit.com/r/redstone/comments/1igsyj0/) 按四小节分辨各乐器并组合乐句。四小节来自机器循环长度，可按曲子调整。
-- [Minecraft 官方对 Kristina Alfredsson 的访谈](https://www.minecraft.net/en-us/article/block-week-note-block) 记录了先定拍、录低音、从 Ableton 分轨输出 MIDI 再进音符盒编辑器的做法。
-- [《嗵嗵》创作者说明](https://www.bilibili.com/video/BV161woexEL5/) 提到借用钢琴谱来写吉他，并调整游戏速度。默认游戏刻速项目要重新选择拍速。
-- [Note Block Studio 入门](https://noteblock.world/help/creating-song) 有音域与移调说明。[Berklee 听写练习](https://pulse.berklee.edu/?id=4&lesson=16) 演示先唱熟动机再写谱、移调。
-- [Note Block World 的作品数据说明](https://noteblock.world/help/browsing-songs) 可帮助区分乐器与层。不能仅凭原版音色数量推断作品能用默认红石时钟建造、没有重叠，或作者采用了某种具体扒谱法。
+```sh
+rsnote edit "lead.rsn" --ops "ops.json" --revision REV --dry-run
+rsnote edit "lead.rsn" --ops "ops.json" --revision REV --out "trial.rsn"
+rsnote export "trial.rsn" --track 1 --start 0 --end 24 --mix score --audible --out "repeat.wav"
+rsnote inspect "trial.rsn" --track 1 --start 0 --end 24 --json
+```
+
+保留原件即可回退。不采用就从 lead.rsn 重新开分支，不叠加试验。采纳建议才用 `rsnote apply "lead.rsn" --proposal "color.rsnp" --revision REV --out "chosen.rsn"`。版本已变则重读、重新对齐再生成建议或候选，不能只改版本号。未经要求不原位写入。已获授权原位编辑的历史只有一份 .bak，回退前验证工程身份和内容，优先另存恢复版。
+
+## 复核红石和材料
+
+```sh
+rsnote triggers "trial.rsn" --start 0 --end 24 --audible --json
+rsnote build check "trial.rsn" --start 0 --end 24 --mode full --json
+rsnote build materials "trial.rsn" --start 0 --end 24 --mode full --json
+rsnote build materials "trial.rsn" --start 0 --end 24 --mode natural --json
+```
+
+按工程当前静音、独奏筛选后，只数 a>0 的触发。full 含自动补音，natural 用自然音作成本对照。核对同版本、同区间和相同布线的 hits、materials.note_block、各底座、中继器、红石线、blockCount 和 size。检查 valid 和 issues，不能只看进程退出码。局部试算不代表整首，交付前去掉起止参数复查全曲，按实际可用方块与场地判断。`optimize --blocks` 约束的是音符盒，不能代替总材料表。超预算先试听去掉装饰、缩减重触发或调整布线的版本，保护用户指定声部。程序校验不能替代游戏内测试。
+
+可选只读脚本需 Node.js 24+ 和 PATH 中可信的 rsnote，在可信目录运行。无 Node 就用上面命令和 inspect。替换两个绝对路径，--lead 指工程轨号，--build 追加 full 材料检查。空区间或无法布线时先去掉 --build 查触发，再单独查 build 错误。
+
+```sh
+node "<技能目录>/scripts/check_score.ts" "<制作目录>/trial.rsn" --lead 1 --start 0 --end 24 --build
+```
+
+- audibleHits、peakTicks 与 gaps 看实发密度。gaps 每项为前起音、后起音、相距刻数，不含首尾。间距不等于静音。auxPercent 只计 aux 标记，与听感响度无直接比例。
+- sameVoiceKeyExamples 按“刻/音色索引/k”列出重复次数。oneTickPairs 和 polyphonicTicks 可定位装饰、补音或重叠，不自动判错。没有命中也需听异色同音和八度。
+- lead 的 visibleNotes 是谱面可见音，独立于静音。largestOnsetDeltas 的 sourceTick 是 source.time，deltaMs 为当前减来源，正数表示更晚。改速、移拍或复制后不能全归咎于量化。sourceMidi、currentMidi 只比较可配对的标称旋律音，guide 来源是候选。outsideCurrentVoice 看原调是否越界，changedPitch 看实际变化。鼓键、未知音色和自定义采样须另查。
+- build.matches 仅对照触发数。检查材料和有效性后，再决定能否交付。
+
+## 可复现的小例
+
+项目内 `app/tests/transcribe.test.ts` 的三行 MIDI 例中，首音跨变速点持续 5 刻，原键 45 到 harp 变成 57。下一音 72 本就在 flute 音区，按乐句一起升到 84。说明只看“越界 1 音”会漏掉另一次移调。另一个双音录音从第 10 刻开始分析，候选位于工程第 10 和 20 刻。把第 10 刻再加一次会导致错位。这些数值只用于复现，不能当验收阈值。

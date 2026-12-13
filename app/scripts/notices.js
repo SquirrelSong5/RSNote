@@ -1,3 +1,4 @@
+import { skillPaths } from '../native/skill-files.ts';
 import { join } from 'node:path';
 import { cpSync, copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { zipSync } from 'fflate';
@@ -18,7 +19,7 @@ function applicationSource(dest) {
     'package-lock.json',
     'tsconfig.json',
     'rsnote.py',
-    'skills/rsnote/SKILL.md',
+    ...skillPaths,
     'scripts/build-cli.js',
     'scripts/compile.ts',
     'scripts/icons.js',

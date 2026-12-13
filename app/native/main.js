@@ -10,7 +10,16 @@ import { Preferences } from './preferences.js';
 
 import { pathToFileURL } from 'node:url';
 import { Drafts, atomic, serialize, hash } from './storage.js';
-import { archive, readPack, makeCue, makeSample, makePack, installPack } from './samples.ts';
+import {
+  archive,
+  readPack,
+  makeCue,
+  makeSample,
+  makePack,
+  installPack,
+  sampleStatus,
+  cacheSample,
+} from './samples.ts';
 import { assets, mediaAt, textures, packVersion } from './minecraft.js';
 import { readSkill, manageSkill } from './skills.js';
 app.setName('RSNote');
@@ -68,7 +77,9 @@ function handle(channel, fn) {
   });
 }
 handle('repository', () => shell.openExternal('https://github.com/SquirrelSong5/RSNote'));
-handle('skill', (target, action) => manageSkill(readSkill(app.getAppPath()), target, action));
+handle('skill', (target, action, name) =>
+  manageSkill(readSkill(app.getAppPath(), name), target, action, name),
+);
 const legacy = app.isPackaged ? profile : join(app.getAppPath(), '.local');
 handle('textures', (game, ids) => textures(profile, game, ids));
 handle('zip', archive);
@@ -77,7 +88,9 @@ handle('community', async (action, payload) =>
 );
 handle('sample', async (action, value) => {
   if (action === 'cue') return makeCue(value);
-  if (action === 'add') return makeSample(value);
+  if (action === 'status') return sampleStatus(profile, value);
+  if (action === 'cache') return cacheSample(profile, value);
+  if (action === 'add') return makeSample(value, profile);
   if (action === 'import') return readPack(value);
   if (action === 'export') return makePack(value, await packVersion(profile, value.gameVersion));
   if (action === 'install') {

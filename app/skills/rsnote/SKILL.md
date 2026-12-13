@@ -5,6 +5,12 @@ description: 使用本机 rsnote CLI 创作和建造 Minecraft 红石音乐。�
 
 # RSNote 编曲
 
+## 从创作意图开始
+
+- **空白原创**　先约定用途、气氛、游戏版本和限制。写一个能复述的动机，留出停顿，下一句保留节奏、改变落音。先听旋律，再加低音支点、和声与节奏。歌词可以帮助分句，不能唯一确定曲调。用户要先听一版时交短样和具体试听位置，按反馈修改或从采用版续写。已要求完整作品时可逐段完成。
+- **已有工程**　先读版本和目标段前后，区分续写与修补。局部问题先比较一个变量，续写检查空闲片段和转场。保留此前接受的版本，试验不满意直接回到该版本。
+- **已有谱或录音**　普通转换直接 import。改编或听写可用独立的 `rsnote-transcribe`，不依赖特定助手。仅有 MIDI/NBS 就先读源行、选轨和配器。仅有音频时导入只建参考，分句辨音。两者都有时先对齐首、中、尾重拍，只补确实缺失的声部，别把完整候选叠在已有谱上。未安装扩展也能用以下命令继续。
+
 ## 先确认输入和目标
 
 - 运行 `rsnote doctor --json` 和 `rsnote --help`。若找不到命令，检查安装目录 bin 下的 rsnote 或重启安装前已打开的助手。无需 Python、登录或桌面窗口。
@@ -32,42 +38,52 @@ rsnote propose "demo.rsn" --track 1 --end 2 --shift 1 --voice flute --out "flute
 rsnote play "demo.rsn" --proposal "flute.rsnp" --end 20
 ```
 
-新建空白工程后将以下内容写入新的 score.json。
+原创短样用下列 UTF-8 score.json。默认 100 BPM，前后两组沿用起音节奏、改变尾音。重读 blank.rsn 后用它的 revision 替换 REV。
 
 ```json
 [
-  {"op":"clip.add","track":1,"start":0,"end":32},
-  {"op":"note.add","track":1,"t":0,"k":12,"voice":"harp","tail":{"kind":"fade","ticks":6}},
-  {"op":"note.add","track":1,"t":6,"k":16,"voice":"flute"}
+  {"op":"clip.add","track":1,"start":0,"end":24},
+  {"op":"note.add","track":1,"t":0,"k":6},
+  {"op":"note.add","track":1,"t":3,"k":10},
+  {"op":"note.add","track":1,"t":6,"k":13},
+  {"op":"note.add","track":1,"t":12,"k":6},
+  {"op":"note.add","track":1,"t":15,"k":10},
+  {"op":"note.add","track":1,"t":18,"k":6}
 ]
 ```
 
 ```sh
 rsnote new --game 26.1.2 --out "blank.rsn"
-rsnote edit "blank.rsn" --ops "score.json" --dry-run
-rsnote edit "blank.rsn" --ops "score.json" --out "song.rsn"
+rsnote inspect "blank.rsn" --json
+rsnote edit "blank.rsn" --ops "score.json" --revision REV --dry-run
+rsnote edit "blank.rsn" --ops "score.json" --revision REV --out "song.rsn"
 rsnote triggers "song.rsn"
-rsnote export "song.rsn" --out "song.wav"
+rsnote export "song.rsn" --start 0 --end 24 --mix score --audible --out "song.wav"
 rsnote export "song.rsn" --out "song.nbs"
 rsnote export "song.rsn" --out "song.mid"
 ```
 
+试听后若要更有推进感，可在另一个操作文件中用 `[{"op":"note.set","track":1,"start":18,"end":19,"transpose":2}]`，从 song.rsn 读新版本、预演、另存并导出同段对比。若保留收束感，就从原版第 24 刻起新建片段续写。需要格式转换时再导出 MIDI/NBS。
+
 ```sh
-rsnote import "source.mid" --game 26.1.2 --out "source.rsn"
-rsnote import "ref.mp3" --lyrics "lyrics.lrc" --into "source.rsn" --out "ref.rsn"
+rsnote import "source.mid" --audio "ref.mp3" --lyrics "lyrics.lrc" --shift -2 --game 26.1.2 --out "ref.rsn"
 rsnote play "ref.rsn" --mix mix --start 0 --end 60
 ```
 
-只导入原曲可省略 --lyrics。单独替换歌词用 `rsnote import "lyrics.lrc" --into "ref.rsn" --out "新版歌词.rsn"`。
+MIDI 或 NBS 可单独导入，也可附带原曲或歌词。`--shift -2` 只把原曲提前 2 刻。选轨可用 `--parts 1=harp,3`，第 1 行用竖琴，第 3 行沿用映射。不要同时用 `--track` 或 `--voice`。默认 `--fit phrase` 按乐句移八度，`--fit note` 逐音折回。
+
+从 MIDI 新建时，工程网格取首个选中源行的首音有效速度。用 `--into` 追加时保留原工程速度。已有乐谱只缺原曲时用 `rsnote import "ref.mp3" --lyrics "lyrics.lrc" --into "source.rsn" --out "ref.rsn"`，不需要歌词可省略 `--lyrics`。单独替换歌词用 `rsnote import "lyrics.lrc" --into "ref.rsn" --out "新版歌词.rsn"`。
 
 ## 分离、配器和演出
 
-分离是本地近似分析。将 stems --analyze --json 的标准输出保存为 UTF-8 的候选文件，校对后再用 adapt write 写参考轨。以下示例需要含原曲的工程。
+分离是本地近似分析。以下示例需要含原曲的工程。先只看局部，核对已有声部和原混音。将候选.json 另存为校对.json，保留 revision 和确实缺失、已校准的 notes，t 已是工程绝对刻。若没有缺失就跳过 write。REV 为 ref.rsn 的 revision。
 
 ```sh
-rsnote stems "ref.rsn" --stem melody --analyze --out "旋律.wav" --json > "候选.json"
-rsnote adapt prompt "ref.rsn" --file "候选.json" --out "提示.txt"
-rsnote adapt write "ref.rsn" --file "候选.json" --mode melody --voice flute --out "参考.rsn"
+rsnote inspect "ref.rsn" --json
+rsnote stems "ref.rsn" --stem melody --start 0 --end 24 --out "旋律.wav"
+rsnote adapt analyze "ref.rsn" --start 0 --end 24 --out "候选.json"
+rsnote adapt write "ref.rsn" --file "校对.json" --mode melody --voice flute --revision REV --dry-run
+rsnote adapt write "ref.rsn" --file "校对.json" --mode melody --voice flute --revision REV --out "参考.rsn"
 rsnote adapt health "参考.rsn"
 ```
 

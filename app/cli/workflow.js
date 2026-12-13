@@ -1,19 +1,19 @@
-import { importTrack } from '../domain/adapt.ts';
+import { importData } from './materials.ts';
 import { budgetSettings } from '../domain/optimize.ts';
 import { registerProject } from '../native/library.js';
 import releases from '../domain/releases.json' with { type: 'json' };
-import { join, basename, extname, resolve } from 'node:path';
+import { join, extname, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { statSync, readFileSync, writeFileSync } from 'node:fs';
 import { assets, mediaAt } from '../native/minecraft.js';
 import { serialize, hash, atomic, Drafts } from '../native/storage.js';
 import { blank, uid, triggers, heard, modify, vis } from '../domain/score.js';
 import { sampleProject } from '../domain/sample.js';
-import { readMidi, readNbs, readLyrics, writeMidi, writeNbs } from '../domain/codecs.js';
-import { edit, operations, voiceId } from '../domain/edit.js';
+import { writeMidi, writeNbs } from '../domain/codecs.js';
+import { edit, operations } from '../domain/edit.js';
 import { checkProposal } from '../domain/proposal.js';
 import { validate } from '../domain/validate.js';
-import { render, play, reference } from './audio.js';
+import { render, play } from './audio.js';
 
 export const profile =
   process.env.RSNOTE_PROFILE ||
@@ -37,7 +37,7 @@ export const commands = {
   apply: [1, 'proposal', ...save],
   undo: [1, ...save],
   redo: [1, ...save],
-  import: [1, 'game', 'into', 'lyrics', 'voice', 'track', ...save],
+  import: [1, 'game', 'into', 'lyrics', 'audio', 'shift', 'parts', 'fit', 'voice', 'track', ...save],
   inspect: [1, ...reads, 'full'],
   triggers: [1, ...reads, 'audible', 'proposal'],
   propose: [1, ...reads, 'out', 'shift', 'voice', 'dry-run'],
@@ -102,40 +102,6 @@ export function writeNew(path, data, dry) {
   if (!path && !dry) throw Error('请用 --out 指定新文件');
   if (!dry) writeFileSync(path, data, { flag: 'wx', flush: true });
   return { dryRun: dry, out: dry ? null : resolve(path) };
-}
-async function importData(doc, file, v) {
-  const ext = extname(file).toLowerCase(),
-    p = doc.project;
-  const music = ['.mid', '.midi', '.nbs'].includes(ext),
-    audio = ['.wav', '.mp3', '.ogg', '.flac'].includes(ext);
-  if (v.lyrics !== undefined) {
-    if (!audio) throw Error('只有导入原曲时可用 --lyrics');
-    if (extname(v.lyrics).toLowerCase() !== '.lrc') throw Error('--lyrics 需要 .lrc 歌词文件');
-  }
-  if (!music && (v.track !== undefined || v.voice !== undefined))
-    throw Error('只有乐谱可选轨或换音色');
-  if (music) {
-    const rows = (ext === '.nbs' ? readNbs : readMidi)(load(file));
-    if (!rows.length || rows.length > 256 || rows.reduce((n, r) => n + r.ns.length, 0) > 60000)
-      throw Error('乐谱为空或过大');
-    if (!v.into) p.tracks = [];
-    const chosen = number(v.track);
-    if (chosen !== undefined && !(chosen >= 1 && chosen <= rows.length)) throw Error('源轨不存在');
-    for (const [j, row] of rows.entries()) {
-      if (chosen && chosen !== j + 1) continue;
-      const forced = v.voice === undefined ? undefined : voiceId(v.voice);
-      p.tracks.push(importTrack(row, forced ?? -1));
-    }
-  } else if (audio || ext === '.lrc') {
-    const lyrics = audio ? v.lyrics : file;
-    const rows = lyrics === undefined ? undefined : readLyrics(load(lyrics).toString('utf8'));
-    if (audio) {
-      p.ref = { name: basename(file), ...(await reference(load(file, 128))) };
-      p.shift = 0;
-    }
-    if (rows) p.lyrics = rows;
-  } else throw Error('支持 MIDI、NBS、LRC、WAV、MP3、Ogg Vorbis、FLAC');
-  if (!v.into) p.name = basename(file, extname(file));
 }
 export async function workflow(cmd, args, v) {
   const [count, ...allowed] = commands[cmd];
@@ -285,7 +251,7 @@ export async function workflow(cmd, args, v) {
       throw Error('新建工程需要 --game 指定 Java 版本，例如 --game 26.1.2');
     doc.project.gameVersion = v.game;
   } else if (v.game !== undefined) throw Error('导入已有工程时沿用工程版本');
-  if (cmd === 'import') await importData(doc, file, v);
+  if (cmd === 'import') await importData(p, file, v, load);
   if (cmd === 'recover') doc = await drafts.read(file);
   if (cmd === 'undo' || cmd === 'redo') {
     const backup = readDoc(file + '.bak').doc;

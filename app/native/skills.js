@@ -3,20 +3,17 @@ import { skillTargets } from '../domain/skill-targets.ts';
 import { join, isAbsolute } from 'node:path';
 import {
   mkdirSync,
-  readFileSync,
-  writeFileSync,
   mkdtempSync,
   renameSync,
   rmSync,
   lstatSync,
 } from 'node:fs';
 
-export function readSkill(root) {
-  return { 'SKILL.md': readFileSync(join(root, 'skills', 'rsnote', 'SKILL.md'), 'utf8') };
-}
+import { matchesFile, skillName, stageFiles } from './skill-files.ts';
+export { readSkill } from './skill-files.ts';
 
 // Do not let a renderer supply paths, file content or shell commands.
-export function manageSkill(files, target = 'agents', action = 'status') {
+export function manageSkill(files, target = 'agents', action = 'status', name = 'rsnote') {
   if (
     typeof target !== 'string' ||
     !Object.hasOwn(skillTargets, target) ||
@@ -27,7 +24,7 @@ export function manageSkill(files, target = 'agents', action = 'status') {
   const base = (env && process.env[env]) || join(homedir(), root);
   if (!isAbsolute(base)) throw Error('配置目录应为绝对路径');
   const parent = join(base, 'skills'),
-    path = join(parent, 'rsnote');
+    path = join(parent, skillName(name));
   let stat;
   try {
     stat = lstatSync(path);
@@ -37,19 +34,7 @@ export function manageSkill(files, target = 'agents', action = 'status') {
   if (stat) {
     const matches =
       stat.isDirectory() &&
-      Object.entries(files).every(([file, text]) => {
-        try {
-          const entry = join(path, file),
-            s = lstatSync(entry);
-          return (
-            s.isFile() &&
-            s.size < 1024 * 1024 &&
-            readFileSync(entry, 'utf8').replaceAll('\r\n', '\n') === text.replaceAll('\r\n', '\n')
-          );
-        } catch {
-          return false;
-        }
-      });
+      Object.entries(files).every(([file, text]) => matchesFile(path, file, text));
     if (!matches && action === 'install')
       throw Error('已有同名 Skill，已保留原文件，请先备份并移走 ' + path);
     return { target, path, status: matches ? 'installed' : 'conflict' };
@@ -58,8 +43,7 @@ export function manageSkill(files, target = 'agents', action = 'status') {
   mkdirSync(parent, { recursive: true });
   const temp = mkdtempSync(join(parent, '.rsnote-'));
   try {
-    for (const [file, text] of Object.entries(files))
-      writeFileSync(join(temp, file), text, { flag: 'wx' });
+    stageFiles(temp, name, files);
     renameSync(temp, path);
   } finally {
     rmSync(temp, { recursive: true, force: true });

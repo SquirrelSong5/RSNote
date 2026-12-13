@@ -24,10 +24,11 @@ import { assistantDialog } from './assistant.js';
 import { codeBlock } from './code-block.js';
 import { skillTargets } from '../domain/skill-targets.js';
 const installed = new Set();
-window.desktop = { skill: async (id, action) => {
+window.desktop = { skill: async (id, action, name) => {
   const root = skillTargets[id].root;
-  if(action === 'install') installed.add(root);
-  return {path: 'C:/Users/Demo/' + root + '/skills/rsnote', status: id==='cursor'?'conflict':installed.has(root)?'installed':'missing'};
+  const path = 'C:/Users/Demo/' + root + '/skills/' + name;
+  if(action === 'install') installed.add(path);
+  return {path, status: id==='cursor'?'conflict':installed.has(path)?'installed':'missing'};
 }};
 window.second = text => document.querySelector('.dbody').append(codeBlock(text));
 assistantDialog();
@@ -59,7 +60,18 @@ try {
     });
   });
   await page.goto(pathToFileURL(file).href);
+  const picker = page.getByRole('group', { name: '安装内容' });
+  const basic = picker.getByRole('radio', { name: '基础 Skill' });
+  const creative = picker.getByRole('radio', { name: '创作助手' });
+  assert.equal(await basic.isChecked(), true);
+  assert.equal(await picker.locator('input:checked').count(), 1);
+  assert.ok(await picker.evaluate((el) => el.classList.contains('segmented')));
   const choices = page.locator('#skill-target button');
+  assert.ok(
+    await choices.evaluateAll(
+      (items) => items[0].getBoundingClientRect().top === items[1].getBoundingClientRect().top,
+    ),
+  );
   assert.equal(await choices.count(), Object.keys(skillTargets).length);
   assert.equal(await choices.locator('svg').count(), await choices.count());
   const shot = async (name: string) =>
@@ -102,23 +114,38 @@ try {
   await select('dsh');
   await checkColors();
   await shot('agents-dark');
-  for (const [id, target] of Object.entries(skillTargets)) {
-    await select(id);
-    assert.equal(
-      await page.locator('#skill-target [aria-pressed=true]').getAttribute('data-choice'),
-      id,
-    );
-    assert.ok(
-      (await page.locator('.skill-path').innerText()).includes(
-        '/' + target.root + '/skills/rsnote',
-      ),
-    );
-    assert.equal(await submit.isDisabled(), id === 'cursor');
+  for (const option of [creative, basic]) {
+    await option.check();
+    for (const [id, target] of Object.entries(skillTargets)) {
+      await select(id);
+      assert.equal(
+        await page.locator('#skill-target [aria-pressed=true]').getAttribute('data-choice'),
+        id,
+      );
+      assert.ok(
+        (await page.locator('.skill-path').innerText()).endsWith(
+          '/' + target.root + '/skills/' + (await option.inputValue()),
+        ),
+      );
+      assert.equal(await submit.isDisabled(), id === 'cursor');
+    }
   }
   await select('agents');
   await submit.click();
   await select('goose');
   assert.equal(await submit.innerText(), '已安装');
+  await basic.press('ArrowRight');
+  assert.equal(await creative.isChecked(), true);
+  assert.equal(await creative.evaluate((el) => el === document.activeElement), true);
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('.skill-path').innerText(), /skills\/rsnote-transcribe$/);
+  assert.equal(await submit.isEnabled(), true);
+  await submit.click();
+  await select('agents');
+  assert.equal(await submit.innerText(), '已安装');
+  await creative.press('ArrowLeft');
+  assert.equal(await basic.isChecked(), true);
+  assert.match(await page.locator('.skill-path').innerText(), /skills\/rsnote$/);
   await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
   await checkColors();
   await shot('agents-light');
@@ -131,9 +158,18 @@ try {
   await shot('copy-light');
   await page.setViewportSize({ width: 380, height: 730 });
   await select('codex');
+  await picker.getByText('创作助手').click();
+  assert.match(
+    await page.locator('.skill-path').innerText(),
+    /\.codex\/skills\/rsnote-transcribe$/,
+  );
+  assert.equal(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+  await picker.scrollIntoViewIfNeeded();
   await shot('agents-narrow-light');
   await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
   await select('qoder');
+  await creative.press('ArrowLeft');
+  assert.match(await page.locator('.skill-path').innerText(), /\.qoder\/skills\/rsnote$/);
   await shot('agents-narrow-dark');
   await first.scrollIntoViewIfNeeded();
   assert.ok(await page.locator('pre').evaluate((el) => el.scrollWidth > el.clientWidth));

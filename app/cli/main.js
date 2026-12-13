@@ -13,17 +13,19 @@ import { Drafts } from '../native/storage.js';
 import { manageSkill } from '../native/skills.js';
 import { skillTargets } from '../domain/skill-targets.ts';
 import manifest from '../package.json' with { type: 'json' };
-import skill from '../skills/rsnote/SKILL.md';
+import { skillName } from '../native/skill-files.ts';
 
 const help = `RSNote ${manifest.version} · 红石音乐命令行
 
   rsnote new --game 26.1.2 [--template blank|sample] [--name 名称] --out 新.rsn
   rsnote edit 工程.rsn --ops 操作.json --out 新.rsn   （--ops - 从标准输入读取）
   rsnote schema                         列出全部编曲操作与示例
-  rsnote import 原曲.mp3 [--lyrics 歌词.lrc] (--game 26.1.2 或 --into 工程.rsn) --out 新.rsn
-                原曲也支持 WAV、Ogg Vorbis、FLAC。--lyrics 仅用于原曲
+  rsnote import 原曲.mp3 [--lyrics 歌词.lrc] [--shift 刻] (--game 26.1.2 或 --into 工程.rsn) --out 新.rsn
+                原曲也支持 WAV、Ogg Vorbis、FLAC。--shift 负值提前，正值推迟原曲
   rsnote import 歌词.lrc (--game 26.1.2 或 --into 工程.rsn) --out 新.rsn
-  rsnote import MIDI或NBS (--game 26.1.2 或 --into 工程.rsn) [--track N --voice ID] --out 新.rsn
+  rsnote import MIDI或NBS (--game 26.1.2 或 --into 工程.rsn) [--audio 原曲.wav [--shift 刻]] [--lyrics 歌词.lrc]
+                [--track N] [--voice ID] [--fit phrase|note] --out 新.rsn
+                多轨选配用 --parts 1=harp,3 替代 --track 和 --voice。MIDI 新建取首个选中源行首音的有效速度，追加保留工程速度
   rsnote triggers 工程.rsn [范围] [--audible] [--proposal 建议.rsnp]
   rsnote play 工程.rsn [范围] [--mix score|mix|ref] [--loops N] [--proposal 建议.rsnp]
   rsnote export 工程.rsn [范围] [--audible] [--proposal 建议.rsnp] --out 新.wav|.mid|.nbs
@@ -56,7 +58,7 @@ const help = `RSNote ${manifest.version} · 红石音乐命令行
   rsnote voices                         列出音色 ID 和底座
   rsnote [inspect] 工程.rsn [范围]       读取概览和生效的布线设置，指定音轨时返回音符
   rsnote propose 工程.rsn --track N [范围] [修改] --out 新文件.rsnp
-  rsnote skill status|install [--target 目标]   skill --help 查看助手与共享目录
+  rsnote skill status|install [--target 目标] [--name rsnote|rsnote-transcribe]
 
 范围  --track 从 1 开始   --start 起始刻（含）  --end 结束刻（不含）
 修改  --shift 偏移刻数（1 刻 = 0.1 秒）  --voice 音色 ID
@@ -90,6 +92,9 @@ const optionNames = [
   'ops',
   'into',
   'lyrics',
+  'audio',
+  'parts',
+  'fit',
   'proposal',
   'loops',
   'mix',
@@ -200,9 +205,10 @@ function run(args) {
   const { positionals: p, values: v } = parse(args);
   if (v.help && p[0] === 'skill')
     return [
-      'rsnote skill status|install [--target 目标]  默认 agents，同名内容不同则保留原件',
+      'rsnote skill status|install [--target 目标] [--name rsnote|rsnote-transcribe]',
+      '默认 agents 和 rsnote。扒谱可单独安装，同名内容不同则保留原件。',
       ...Object.entries(skillTargets).map(([id, { name, root, env }]) =>
-        [id.padEnd(14), name.padEnd(20), '~/' + root + '/skills/rsnote',
+        [id.padEnd(14), name.padEnd(20), '~/' + root + '/skills/<name>',
           root === '.agents' ? '（共享）' : env ? '（可设置 ' + env + '）' : ''].join(' ').trimEnd(),
       ),
     ].join('\n');
@@ -225,12 +231,13 @@ function run(args) {
     return p[0] === 'cache' ? assets(profile, 'cache', p[1]) : versionStatus(p[1]);
   }
   if (Object.hasOwn(commands, cmd) && cmd !== 'doctor') return workflow(cmd, p, v);
-  const allowed = { doctor: [], voices: [], skill: ['target'] };
+  const allowed = { doctor: [], voices: [], skill: ['target', 'name'] };
   if (!Object.hasOwn(allowed, cmd) || p.length !== (cmd === 'skill' ? 1 : 0))
     throw Error('命令或参数数量错误，请运行 rsnote --help');
   for (const k of Object.keys(v))
     if (k !== 'json' && !allowed[cmd].includes(k)) throw Error('此命令不接受 --' + k);
-  const skills = (target, action) => manageSkill({ 'SKILL.md': skill }, target, action);
+  const name = skillName(v.name);
+  const skills = (target, action) => manageSkill(RSNOTE_SKILLS[name], target, action, name);
   if (cmd === 'doctor')
     return {
       version: manifest.version,

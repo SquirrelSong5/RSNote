@@ -22,7 +22,7 @@ RSNote 是一款面向 Minecraft 音符盒创作者的离线桌面编曲工具�
 
 选择「交付包 · 结构与演出」并导出，解压可得到原版结构、投影和说明。自定义音色随 resources.zip 提供。用「添加音轨」加入[人声与电子音效](docs/人声与音效.md)后，交付包会附带只播放附加声音和舞台效果的数据包。
 
-- 选「文件 → 原曲与歌词」，将一首音频和一份 LRC 一起拖入窗口，核对后点「导入」。也可单独导入其中一项。点原曲轨头的「…」可[分离声部](docs/分离.md)、[练习原曲或辅助扒谱](docs/适配.md)。
+- 选「文件 → 导入素材」或直接拖入 MIDI、NBS、原曲音频或 LRC。乐谱可和原曲、歌词一起导入，选轨配器后可叠听并调整原曲偏移。点原曲轨头的「…」可[分离声部](docs/分离.md)、[练习原曲或辅助扒谱](docs/适配.md)。
 - 点顶部「节奏与音域」调整整曲速度和音高，点底部「音乐体检」检查重合音。
 - [管理音色与安装到存档](docs/音色.md) · [三维工作台](docs/建造.md) · [原版材质](docs/材质.md) · [自动布线](docs/线路.md) · [施工导出](docs/施工导出.md)
 - [工程 CLI](docs/工程命令.md) · [可选数据包演出](docs/演出.md) · [作品库与自托管分享](docs/分享.md)
@@ -58,7 +58,7 @@ rsnote play demo.rsn
 rsnote export demo.rsn --out demo.wav
 ```
 
-在首页「命令行与 Skill」选择助手或共享目录，点击「安装 Skill」。也可运行 `rsnote skill install --target codex`。详见[助手、安装目录及来源](docs/命令行.md#agent-skill)。
+在首页「命令行与 Skill」选择基础编曲或扒谱与改编，再选择助手或共享目录，点击「安装 Skill」。命令行用 `rsnote skill install --target codex` 安装基础编曲，加 `--name rsnote-transcribe` 单独安装扒谱与改编。详见[助手、安装目录及来源](docs/命令行.md#agent-skill)。
 
 ## 从源码运行
 

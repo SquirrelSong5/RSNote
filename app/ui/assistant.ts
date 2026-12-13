@@ -11,7 +11,13 @@ rsnote play demo.rsn`;
 export function assistantDialog() {
   modal(
     '命令行与 Skill',
-    `<p class="intro">让助手用 rsnote 读谱、编曲、试听和导出。安装后请重新打开助手。</p>
+    `<div class="intro btn-row">
+      <div class="segmented" id="skill-name" role="group" aria-label="安装内容">
+        <label><input type="radio" name="skill" value="rsnote" checked>基础 Skill</label>
+        <label><input type="radio" name="skill" value="rsnote-transcribe">创作助手</label>
+      </div>
+      <span>基础 Skill 用于编曲、试听和导出，创作助手用于扒谱与改编。安装后请重新打开助手。</span>
+    </div>
     <div id="skill-target" class="choices" role="group" aria-label="选择助手"></div>
     <p class="skill-path" role="status"></p>
     <div class="choice-caption">在新终端试用</div>
@@ -23,6 +29,8 @@ export function assistantDialog() {
     '安装 Skill',
   );
   const root = $('#skill-target') as HTMLElement;
+  const picker = $('#skill-name') as HTMLElement;
+  const skill = () => picker.querySelector<HTMLInputElement>('input:checked').value;
   const status = $('.skill-path') as HTMLElement;
   const button = $('dialog button[type=submit]') as HTMLButtonElement;
   $('dialog .dfoot [data-a="dismiss"]').textContent = '关闭';
@@ -56,26 +64,34 @@ export function assistantDialog() {
     });
   }
   // Check each distinct path once. Late responses must not overwrite a user action.
-  const visited = new Set<string>();
-  for (const [id, target] of entries) {
-    if (target.root === '.agents') continue;
-    window.desktop
-      .skill(id, 'status')
-      .then((result) => {
-        if (!visited.has(target.root)) markInstalled(target.root, result.status === 'installed');
-      })
-      .catch(() => {}); // Selecting this target surfaces its error.
+  let visited = new Set<string>();
+  function checkTargets() {
+    const current = (visited = new Set<string>());
+    buttons.forEach((item) => item.classList.remove('skill-installed'));
+    refresh('status');
+    const pending = new Set([skillTargets[selected].root]);
+    for (const [id, target] of entries) {
+      if (pending.has(target.root)) continue;
+      pending.add(target.root);
+      window.desktop
+        .skill(id, 'status', skill())
+        .then((result) => {
+          if (current === visited && !visited.has(target.root))
+            markInstalled(target.root, result.status === 'installed');
+        })
+        .catch(() => {}); // Selecting this target surfaces its error.
+    }
   }
   let request = 0;
   async function refresh(action: 'install' | 'status') {
     const token = ++request;
     visited.add(skillTargets[selected].root);
     button.disabled = true;
-    root.inert = action === 'install';
+    picker.inert = root.inert = action === 'install';
     status.textContent = action === 'install' ? '正在安装…' : '正在检查安装位置…';
     button.textContent = '安装 Skill';
     try {
-      const result = await window.desktop.skill(selected, action);
+      const result = await window.desktop.skill(selected, action, skill());
       if (token !== request) return;
       const prefix = { installed: '已安装', missing: '将安装到', conflict: '已有不同内容，已保留' };
       status.textContent = prefix[result.status] + '　' + result.path;
@@ -87,8 +103,12 @@ export function assistantDialog() {
     } catch (err) {
       if (token === request) status.textContent = err.message;
     } finally {
-      if (token === request) root.inert = false;
+      if (token === request) picker.inert = root.inert = false;
     }
   }
-  refresh('status');
+  picker.onchange = checkTargets;
+  picker.onkeydown = (event) => {
+    if (event.key === 'Enter') event.preventDefault();
+  };
+  checkTargets();
 }

@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSync } from 'esbuild';
+import { writeMidi } from '../domain/codecs.js';
 import { pcm } from '../cli/audio.js';
 
 test('CLI 入口接受原曲的 --lyrics，拒绝重复、缺值和不适用的选项', (t) => {
@@ -46,6 +47,75 @@ test('CLI 入口接受原曲的 --lyrics，拒绝重复、缺值和不适用的�
   ])
     assert.match(call([...args, '--out', '失败.rsn'], true).error, /--lyrics/);
   assert.match(call([...pair, ...game, '--into=', '--out', '失败.rsn'], true).error, /--into/);
+  const score = '合奏.mid',
+    notes = [
+      { i: 0, t: 2, k: 12, r: 0, a: 1 },
+      { i: 2, t: 3, k: 18, r: 1, a: 0.5 },
+    ];
+  writeFileSync(
+    join(cwd, score),
+    writeMidi(notes, { tracks: [{ name: '主奏' }, { name: '伴奏' }] }),
+  );
+  const mixed = ['import', score, '--audio', audio, '--lyrics', lyrics, '--shift', '-2'];
+  const fresh = call([
+    ...mixed,
+    '--parts',
+    '1=harp,2=flute',
+    '--fit',
+    'note',
+    ...game,
+    '--out',
+    '混合.rsn',
+  ]);
+  assert.equal(fresh.tracks, 2);
+  const project = call(['inspect', '混合.rsn', '--full']).project;
+  assert.equal(project.ref.name, audio);
+  assert.equal(project.shift, -2);
+  assert.deepEqual(project.lyrics, info.lyrics);
+  assert.equal(project.bpm, 120);
+  const lead = project.tracks[0].clips[0].ns[0];
+  assert.deepEqual([lead.t, lead.k, lead.source.time, lead.source.midi], [2, 12, 2, 66]);
+  assert.deepEqual(
+    project.tracks.map((t) => t.i),
+    [0, 2],
+  );
+  for (const options of [
+    ['--parts', '1,1'],
+    ['--parts', '1', '--track', '1'],
+    ['--parts', '1', '--voice', 'harp'],
+    ['--fit', 'bad'],
+    ['--audio', audio],
+  ])
+    call([...mixed, ...options, ...game, '--out', '失败.rsn'], true);
+  assert.match(
+    call(['import', score, '--shift', '2', ...game, '--out', '失败.rsn'], true).error,
+    /--shift/,
+  );
+  assert.match(
+    call([...mixed, '--into', '混合.rsn', '--out', '失败.rsn'], true).error,
+    /已有相同声部/,
+  );
+  const change = ['--into', '新建.rsn', '--in-place', '--revision', info.revision];
+  const source = readFileSync(join(cwd, '新建.rsn'));
+  writeFileSync(join(cwd, '坏.wav'), 'broken');
+  call(['import', score, '--audio', '坏.wav', '--lyrics', lyrics, ...change], true);
+  assert.deepEqual(readFileSync(join(cwd, '新建.rsn')), source);
+  assert.ok(!existsSync(join(cwd, '新建.rsn.bak')));
+  const appended = call([...mixed, '--track', '2', ...change]);
+  assert.equal(appended.tracks, 2);
+  const updated = call(['inspect', '新建.rsn', '--full']).project;
+  assert.equal(info.bpm, 100);
+  assert.equal(updated.bpm, info.bpm);
+  assert.deepEqual(updated.tracks[0], JSON.parse(source.toString()).project.tracks[0]);
+  assert.deepEqual(
+    updated.tracks[1].clips[0].ns[0].source,
+    project.tracks[1].clips[0].ns[0].source,
+  );
+  call(['undo', '新建.rsn', '--in-place', '--revision', appended.revision]);
+  assert.deepEqual(
+    call(['inspect', '新建.rsn', '--full']).project,
+    JSON.parse(source.toString()).project,
+  );
   assert.ok(!existsSync(join(cwd, '失败.rsn')));
 });
 
@@ -115,8 +185,7 @@ test('原曲和 LRC 同时导入或分别替换，沿用工程的安全保存规
     failed = path('失败.rsn');
   writeFileSync(bad, '没有时间戳');
   writeFileSync(broken, 'RIFF');
-  for (const file of [lyrics, path('乐谱.mid'), path('乐谱.nbs')])
-    await assert.rejects(workflow('import', [file], { into, lyrics, out: failed }), /--lyrics/);
+  await assert.rejects(workflow('import', [lyrics], { into, lyrics, out: failed }), /--lyrics/);
   for (const options of [
     { lyrics: '' },
     { lyrics: audio },
