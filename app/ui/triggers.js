@@ -1,9 +1,9 @@
-import { triggers, fmt, voice, base, heard } from '../domain/score.js';
+import { triggers, fmt, base, heard } from '../domain/score.js';
 import { state } from './session.js';
 import { $, modal, esc } from './dom.js';
 import { pause } from './audio.js';
 import { drumKey } from './workspace.js';
-import { cube } from './instruments.js';
+import { cube, voiceName } from './instruments.js';
 
 // Use the same pulse expansion as export. A held note is several triggers,
 // not one continuously powered note block.
@@ -29,7 +29,7 @@ export function showTriggers() {
         count++;
         if (rows.length < 256)
           rows.push(
-            `<div class="hit-row${heard(n.r, p) ? '' : ' muted'}"><span>${esc(p.tracks[n.r].name)}</span>${cube(n.i)}<span>${base[n.i]} · ${voice[n.i]}</span><b>${[7, 8, 9].includes(n.i) ? '打击乐' : drumKey(n.k, n.i)}</b><span>调音 ${n.k} 次</span></div>`,
+            `<div class="hit-row${heard(n.r, p) ? '' : ' muted'}"><span>${esc(p.tracks[n.r].name)}</span>${cube(n.i)}<span>${base[n.i]} · ${esc(voiceName(n.i))}</span><b>${[7, 8, 9].includes(n.i) ? '打击乐' : drumKey(n.k, n.i)}</b><span>调音 ${n.k} 次</span></div>`,
           );
       }
     }

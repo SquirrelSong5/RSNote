@@ -1,3 +1,5 @@
+import { markerHint } from './marker-button.ts';
+
 // One delegated hint for the transient controls rebuilt by the editor.
 const hints = {
   new: ['新建空白工程并选择游戏版本', 'Ctrl N'],
@@ -35,7 +37,7 @@ const hints = {
   groupmute: ['静音或恢复组内的全部音轨'],
   groupedit: ['调整成员、重命名或解散分组'],
   fold: ['折叠或展开组内音轨，不改变声音'],
-  mark: ['在播放头位置添加标记'],
+  mark: markerHint,
   shift: ['设置原曲相对工程起点的偏移，也可以直接拖动波形'],
   fit: ['切换到编排视图并缩放至全曲'],
   trial: ['试听所选内容的改动，再决定是否采用'],
@@ -89,8 +91,10 @@ function show(el) {
   bubble.showPopover();
   const rect = el.getBoundingClientRect();
   const { offsetHeight: h, offsetWidth: w } = bubble;
+  // Keep the ruler's marker hint on the rail, clear of the waveform.
+  const right = action === 'mark' ? rect.right : innerWidth - 8;
   bubble.style.left =
-    Math.max(8, Math.min(innerWidth - w - 8, rect.left + (rect.width - w) / 2)) + 'px';
+    Math.max(8, Math.min(right - w, rect.left + (rect.width - w) / 2)) + 'px';
   bubble.style.top =
     (rect.bottom + h + 14 > innerHeight ? rect.top - h - 7 : rect.bottom + 7) + 'px';
 }

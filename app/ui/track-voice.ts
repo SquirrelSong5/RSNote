@@ -18,7 +18,7 @@ export function changeTrackVoice(index: number, i: number, keep: boolean) {
   const track = state.p.tracks[index];
   const notes: Note[] = track.clips.flatMap((clip) => clip.ns);
   if (!keep && outsideRange(notes, i)) {
-    alert('有音超出目标音域，请换音色或勾选保留调音次数');
+    alert('有音超出目标音域，请换音色或开启“保留调音次数”');
     return false;
   }
   if (track.i === i && notes.every((n) => n.i === i)) return true;

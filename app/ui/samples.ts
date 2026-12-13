@@ -1,8 +1,9 @@
 import { voices } from '../domain/catalog.js';
 import { bytes } from '../domain/score.js';
 import type { Sample } from '../domain/samples.ts';
-import { publicSounds, mergeSamples, validateSamples, sourceLimit } from '../domain/samples.ts';
-import { optionTags } from './choices.js';
+import { mergeSamples, validateSamples, sourceLimit } from '../domain/samples.ts';
+import { slotSample, slotUsage } from '../domain/voice-slots.ts';
+import { mountDownloads } from './sample-downloads.ts';
 import { btn, tool, modal, esc, dlg, $, on } from './dom.js';
 import { state } from './session.js';
 import { update, curr } from './history.js';
@@ -13,10 +14,12 @@ import { cube, voiceName } from './instruments.js';
 export function samplesDialog(index = curr().i, notice = '') {
   pause();
   const project = state.p;
-  const list: Sample[] = project.samples ?? [];
+  const original = project.samples;
+  const list: Sample[] = original ?? [];
+  const { affected, notes } = slotUsage(project.tracks, index);
   const current = voices[index],
     id = current.id,
-    custom = list.find((x) => x.id === id);
+    custom = slotSample(list, index);
   const pack = {
     name: project.name,
     gameVersion: project.gameVersion,
@@ -27,7 +30,7 @@ export function samplesDialog(index = curr().i, notice = '') {
   const command = (action: string, title: string, cls = '', off = false) =>
     btn({ 'data-op': action }, title, '', cls, off);
   modal(
-    '音色管理 · ' + project.name,
+    '修改方块声音与资源包 · ' + project.name,
     `
  <section id="samples">
   <div class="sample-tools btn-row"><strong>工程音色 · ${list.length} 项自定义</strong>
@@ -38,9 +41,9 @@ export function samplesDialog(index = curr().i, notice = '') {
   <div class="sample-main">
    <nav aria-label="原版音符盒槽位">${voices
      .map((v, i) => {
-       const s = list.find((x) => x.id === v.id);
+       const s = slotSample(list, i);
        return btn(
-         { 'data-op': 'choose', 'data-index': i },
+         { 'data-op': 'choose', 'data-index': i, 'data-slot': v.id },
          cube(i) +
            '<span>' +
            esc(voiceName(i)) +
@@ -63,12 +66,11 @@ export function samplesDialog(index = curr().i, notice = '') {
     <div class="btn-row">${command('original', '保存原文件')}${command('reset', '恢复原版')}</div></div>`
         : ''
     }
-    <p>此槽位的所有音符都会换声。调音值 12 播放采样原音。</p>
-    <div class="sample-row btn-row"><input id="sample-name" aria-label="音色名称" placeholder="音色名称（默认使用文件名）" maxlength="48" value="${esc(custom?.name ?? '')}">${custom ? command('rename', '改名', 'light') : ''}${command('local', custom ? '更换文件' : '添加文件', 'white')}</div>
+    <p>本工程有 ${affected} 条轨道使用「${current.label}」，共 ${notes} 个音符（含裁剪隐藏）。替换影响所有使用该方块的音符，包括后续写音和新轨。调音值 12 播放原音。</p>
+    <small>采样随工程保存。游戏内需加载资源包，会影响所有触发同一声音事件的音符盒。</small>
+    <div class="sample-row btn-row"><input id="sample-name" aria-label="音色名称" placeholder="音色名称（默认使用文件名）" maxlength="48" value="${esc(custom?.name ?? '')}">${custom ? command('rename', '改名', 'light') : ''}${command('local', '用本地文件替换', 'white')}</div>
     <small>WAV、MP3、FLAC 或 Ogg Vorbis · 最长 15 秒 · 最大 4 MiB</small>
-    <h4>公共音色 <small>tonejs-instruments · F♯4 · CC BY 3.0</small></h4>
-    <div class="sample-row btn-row"><select aria-label="公共音色" id="sample-public">${optionTags(publicSounds.map((s) => [s.key, s.title]))}</select>${command('download', '下载并使用', 'light')}</div>
-    <small>仅点击时从 GitHub 下载，原文件和署名随工程保存。</small>
+    <div id="sample-downloads"></div>
    </div>
   </div>
   <input type="file" id="sample-input" hidden>
@@ -77,7 +79,8 @@ export function samplesDialog(index = curr().i, notice = '') {
   const root = $('#samples'),
     input = $('#sample-input'),
     status = $('#sample-status');
-  const active = () => root.isConnected && dlg.open && state.p === project;
+  const active = () =>
+    root.isConnected && dlg.open && state.p === project && project.samples === original;
   root.querySelector('nav .on').scrollIntoView({ block: 'nearest' });
   async function commit(next: Sample[], message: string) {
     if (!active()) return;
@@ -85,18 +88,16 @@ export function samplesDialog(index = curr().i, notice = '') {
       next,
       voices.map((v) => v.id),
     );
-    await replaceBank(next);
-    if (!active()) {
-      await replaceBank(state.p?.samples);
-      return;
-    }
-    update(message, () => {
-      project.samples = next;
+    // Decode first. A closed dialog or rejected edit must never publish a stale bank.
+    await replaceBank(next, () => {
+      if (!active()) return false;
+      update(message, () => {
+        project.samples = next;
+      });
+      if (project.samples !== next) throw Error('未能保存修改');
+      return true;
     });
-    if (project.samples !== next) {
-      await replaceBank(project.samples);
-      throw Error('未能保存修改');
-    }
+    if (project.samples !== next || state.p !== project) return;
     samplesDialog(index, message + ' · 可撤销');
   }
   async function add(items: Sample[]) {
@@ -112,7 +113,12 @@ export function samplesDialog(index = curr().i, notice = '') {
     )
       return;
     index = voices.findIndex((v) => v.id === items[0].id);
-    await commit(mergeSamples(list, items, true), '已添加 ' + items.length + ' 个音色');
+    await commit(
+      mergeSamples(list, items, true),
+      items.length === 1
+        ? '已将「' + voices[index].label + '」替换为「' + items[0].name + '」'
+        : '已替换 ' + items.length + ' 个方块声音',
+    );
   }
   async function busy(task) {
     if (root.inert) return;
@@ -127,6 +133,7 @@ export function samplesDialog(index = curr().i, notice = '') {
       root.inert = false;
     }
   }
+  mountDownloads(root, list, id, (item) => add([item]));
   input.onchange = () =>
     busy(async () => {
       const f = input.files[0];
@@ -134,6 +141,7 @@ export function samplesDialog(index = curr().i, notice = '') {
       const importing = input.accept === '.zip';
       if (f.size > (importing ? 32 * 1048576 : sourceLimit)) throw Error('文件超过大小限制');
       const data = new Uint8Array(await f.arrayBuffer());
+      if (!active()) return;
       if (importing) return add(await window.desktop.sample('import', data));
       const name = $('#sample-name').value.trim();
       return add([
@@ -161,8 +169,6 @@ export function samplesDialog(index = curr().i, notice = '') {
       return input.click();
     }
     busy(async () => {
-      if (op === 'download')
-        return add([await window.desktop.sample('add', { id, key: $('#sample-public').value })]);
       if (op === 'rename') {
         const name = $('#sample-name').value.trim();
         if (!name) throw Error('请填写音色名称');

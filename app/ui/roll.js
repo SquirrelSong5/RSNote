@@ -1,11 +1,11 @@
 import { paintOverview } from './roll-overview.ts';
 import { noteBody } from './articulation.js';
-import { tint } from './instruments.js';
+import { tint, voiceName } from './instruments.js';
 import { x, selBox } from './timeline.js';
-import { trackNotes, pad, pitch, voice, spansFor, pulseStep, fmt } from '../domain/score.js';
+import { trackNotes, pad, pitch, spansFor, pulseStep, fmt } from '../domain/score.js';
 import { ink, viewWidth, drumKey } from './workspace.js';
 import { state } from './session.js';
-import { $, ic } from './dom.js';
+import { $, ic, esc } from './dom.js';
 function keyboard() {
   const box = $('#lower');
   box.hidden = !state.writing;
@@ -31,7 +31,7 @@ function keyboard() {
       '" data-a="hear:' +
       k +
       '" data-tip="试听 ' +
-      voice[inst] +
+      esc(voiceName(inst)) +
       ' · ' +
       label +
       ' · 调音 ' +
@@ -52,7 +52,7 @@ function keyboard() {
   const layers = [];
   function tile(n, ghost = false) {
     const span = (ghost ? ghostSpans : spans).get(n.id) ?? 1;
-    const tag = voice[n.i],
+    const tag = esc(voiceName(n.i)),
       w = Math.max(1, span * state.z - Math.min(1.5, state.z * 0.25));
     return (
       '<i class="tile ' +
@@ -103,9 +103,8 @@ function keyboard() {
   if (!dense) for (const layer of layers)
     for (const n of layer.notes) tiles += tile(n, layer.ghost);
   let hint = !ns.length
-    ? '<div class="first">' + ic('pen', 19) + '点格子，写下' + voice[inst] + '的第一个音</div>'
+    ? '<div class="first">' + ic('pen', 19) + '点格子，写下' + esc(voiceName(inst)) + '的第一个音</div>'
     : '';
-  const lines = state.beat || state.z < 4 ? state.timeLines : '';
   box.innerHTML =
     '<div id="roll" class="' +
     (drum ? 'drums' : '') +
@@ -113,15 +112,13 @@ function keyboard() {
     keys +
     '</div><div id="grid" class="strip ' +
     state.tool +
-    '" style="' + (state.z < 4 ? 'background-image:none;' : '') + '--ink:' +
+    '" style="--ink:' +
     tint(inst) +
     ';--z:' +
     state.z +
-    'px;--sx:' +
-    -state.scroll +
     'px">' +
     rows +
-    lines +
+    state.timeLines +
     tiles +
     selBox() +
     hint +

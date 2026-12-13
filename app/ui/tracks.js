@@ -1,4 +1,5 @@
 import { trackRows } from './groups.js';
+import { markerButton } from './marker-button.ts';
 import { esc, btn, tool, on, ic, $ } from './dom.js';
 import { tint, instrumentMark, cube, voiceName } from './instruments.js';
 import { vis, base, heard } from '../domain/score.js';
@@ -34,7 +35,11 @@ function trackHead(r) {
   return (
     '<div class="rail" style="--tone:' +
     tint(v) +
-    '"><span class="instrument" data-tip="' +
+    '">' +
+    (state.writing
+      ? ''
+      : '<span class="index" aria-hidden="true">' + String(r + 1).padStart(2, '0') + '</span>') +
+    '<span class="instrument" data-tip="' +
     esc(voiceName(v)) +
     ' · 底座 ' +
     base[v] +
@@ -67,6 +72,7 @@ function listHeader() {
     '<div class="btn-row" role="group" aria-label="音轨与时间轴">' +
     tool('group', '新建分组', { icon: 'plus', size: 14, hint: '新建分组', disabled }) +
     tool('add', '添加音轨', { icon: 'plus', size: 14, hint: '添加音轨', disabled }) +
+    markerButton(disabled) +
     '</div>'
   );
 }
@@ -84,9 +90,7 @@ function sidebar() {
       r +
       '">' +
       trackHead(r) +
-      '<span class="index" aria-hidden="true">' +
-      String(r + 1).padStart(2, '0') +
-      '</span><div class="strip laneInner"></div>' +
+      '<div class="strip laneInner"></div>' +
       '</div>',
   );
   box.innerHTML = '<div class="trackRows">' + list + '</div>';

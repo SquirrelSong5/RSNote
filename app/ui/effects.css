@@ -1,7 +1,5 @@
 ﻿.tr.effects {
-  height: 38px;
   background: light-dark(var(--light-surface), #1c1c1c);
-  border-bottom: 1px solid light-dark(var(--light-edge), #111);
 }
 .effects .rail b {
   margin-left: 5px;
@@ -23,23 +21,35 @@
 }
 .fx-empty {
   position: absolute;
-  top: 9px;
+  top: 50%;
+  transform: translateY(-50%);
   left: 12px;
   color: var(--subtle);
   font-size: 12px;
   pointer-events: none;
 }
-.fx-hit,
+.fx-stack,
 .fx-ghost {
   position: absolute;
-  top: 5px;
-  height: 25px;
-  border-radius: 4px;
+  inset-block: 0;
+  display: flex;
+}
+.fx-stack {
+  flex-direction: column;
+}
+.fx-hit + .fx-hit {
+  border-top: 1px solid light-dark(#cecece, #222);
+}
+.fx-hit,
+.fx-ghost {
+  border-radius: 0;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .fx-hit {
   --ink: light-dark(#6544a1, #c2adff);
+  flex: 1;
+  height: auto;
   padding: 0;
   color: var(--ink);
   background: color-mix(in srgb, var(--ink) 14%, transparent);
@@ -61,6 +71,9 @@
 }
 .fx-hit[data-kind='group'] {
   cursor: pointer;
+}
+.fx-stack.shifted .fx-hit {
+  box-shadow: none;
 }
 .fx-hit:hover,
 .fx-hit:focus,
@@ -84,6 +97,7 @@
 }
 .fx-ghost {
   z-index: 5;
+  align-items: center;
   color: var(--tool-accent);
   background: var(--well);
   padding: 3px 7px;

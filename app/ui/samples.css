@@ -67,7 +67,7 @@ dialog:has(#samples) {
 #samples {
   display: flex;
   flex-direction: column;
-  height: min(500px, var(--dialog-body-height));
+  height: min(580px, var(--dialog-body-height));
 }
 .sample-tools {
   padding-bottom: 5px;
@@ -133,6 +133,9 @@ dialog:has(#samples) {
 }
 .sample-panel h4 small {
   font-weight: 400;
+}
+.sample-panel > small + .sample-row {
+  margin-top: 8px;
 }
 .sample-row input,
 .sample-row select {

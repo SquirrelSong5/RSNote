@@ -7,6 +7,7 @@ import { changeZoom, rulerStep } from './time-zoom.ts';
 import { $, btn, ic, $$, esc } from './dom.js';
 import { timelineLength as length } from './history.js';
 import { mountEffects } from './effects.ts';
+import { timeGrid } from './timeline-layout.ts';
 import { gridX, viewWidth, render, renderViewport } from './workspace.js';
 import { state } from './session.js';
 const rail = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--rail'));
@@ -115,12 +116,12 @@ function selBox() {
       : '') + '<i class="headLine"></i>'
   );
 }
-function wave() {
+export function wavePath(shift) {
   const w = viewWidth(),
     ratio = peaks.length / (audioRef.duration * 10);
   let d = '';
   for (let j = 0; j < w; j += 2) {
-    const t = ((state.scroll + j) / state.z - state.p.shift) * ratio;
+    const t = ((state.scroll + j) / state.z - shift) * ratio;
     if (t < 0 || t >= peaks.length) continue;
     let h = 0;
     const end = Math.min(peaks.length, t + (2 * ratio) / state.z);
@@ -128,13 +129,16 @@ function wave() {
     h = Math.max(1, (h / 255) * 19);
     d += 'M' + j + ' ' + (20 - h) + 'v' + h * 2;
   }
+  return d;
+}
+function wave() {
   return (
     '<svg width="100%" height="40"><path d="' +
-    d +
+    wavePath(state.p.shift) +
     '" stroke="currentColor" stroke-width="1.3"/></svg>'
   );
 }
-function referenceRow() {
+function referenceRow(lines) {
   return (
     '<div class="tr lane reference">' +
     referenceHead() +
@@ -142,6 +146,7 @@ function referenceRow() {
     '<i class="reference-span" aria-hidden="true" style="' +
     bar(state.p.shift, audioRef.duration * 10) +
     '"></i>' +
+    lines +
     wave() +
     selBox() +
     '</div></div>'
@@ -203,30 +208,13 @@ function axis() {
   } else if (stack) cueScroll = stack.scrollTop;
   const width = viewWidth();
   const step = rulerStep(state.z);
-  let ticks = '',
-    lines = '';
+  const lines = timeGrid(step, width, x);
+  let ticks = '';
   const firstTick = Math.ceil(state.scroll / state.z / step);
   for (let i = 0; i <= Math.ceil(width / 68); i++) {
     const t = (firstTick + i) * step;
     if (x(t) >= width) break;
     ticks += '<span style="left:' + x(t) + 'px">' + fmt(t) + '</span>';
-  }
-  const interval = state.beat ? 600 / state.p.bpm : step;
-  const baseT = state.beat ? state.p.origin : 0;
-  const stride = interval * state.z >= 9 ? 1 :
-    state.p.meter * Math.ceil(9 / (state.p.meter * interval * state.z));
-  const firstLine = Math.floor((state.scroll / state.z - baseT) / (interval * stride));
-  for (let i = 0; i <= Math.ceil(width / 9) + 1; i++) {
-    const j = (firstLine + i) * stride;
-    const t = baseT + j * interval;
-    if (x(t) >= width) break;
-    if (t >= 0)
-      lines +=
-        '<i class="line ' +
-        (state.beat && j % state.p.meter ? 'faint' : '') +
-        '" style="left:' +
-        x(t) +
-        'px"></i>';
   }
   $('#axis').innerHTML =
     '<div class="tr ruler"><div class="rail">' +
@@ -244,21 +232,22 @@ function axis() {
     '</div></div>' +
     (state.p.marks.length
       ? '<div class="tr" role="group" aria-label="标记"><div class="rail meta"></div><div class="strip labels">' +
+        lines +
         eventLabels('flag', width) +
         selBox() +
         '</div></div>'
       : '') +
-    (!state.collapsed && state.p.ref ? referenceRow() : '') +
+    (!state.collapsed && state.p.ref ? referenceRow(lines) : '') +
     (!state.collapsed && state.p.lyrics.length
       ? '<div class="tr" role="group" aria-label="同步歌词"><div class="rail meta"></div><div class="strip labels">' +
         '<i class="reference-span" aria-hidden="true" style="' +
         bar(state.p.lyrics[0][0], state.p.lyrics.at(-1)[0] + 50 - state.p.lyrics[0][0]) +
         '"></i>' +
+        lines +
         eventLabels('lyric', width) +
         selBox() +
         '</div></div>'
       : '');
-  if (!state.collapsed) mountEffects($('#axis'), lines, selBox(), x, width);
   if (!state.collapsed && state.p.cues?.length) {
     $('#axis').insertAdjacentHTML(
       'beforeend',
@@ -267,21 +256,12 @@ function axis() {
     $('.cue-stack').scrollTop = cueScroll;
     bindCues($('#axis'));
   }
-  // The fixed waveform shares the flexible lane height, even with few visible tracks.
-  const reference = $('#axis .reference');
-  if (reference) {
-    const rows = $('.trackRows');
-    const lanes = rows.querySelectorAll('.lane').length;
-    const base = reference.offsetHeight;
-    if (lanes && rows.clientHeight > base * lanes) {
-      const groups = Array.from(rows.querySelectorAll('.aux')).reduce((h, el) => h + el.offsetHeight, 0);
-      reference.style.height = Math.max(base, (rows.clientHeight - groups + base) / (lanes + 1)) + 'px';
-    }
-  }
+  if (!state.collapsed) mountEffects($('#axis'), lines, selBox(), x, width);
   return lines;
 }
-function graphic(c, r, selected, clips, width) {
-  if (x(c.b) < -2 || x(c.a) > width) return '';
+export function graphic(c, r, selected, clips, width, dx = 0) {
+  const project = (t) => x(t) + dx;
+  if (project(c.b) < -2 || project(c.a) > width) return '';
   const w = (c.b - c.a) * state.z,
     ns = c.ns.filter((n) => vis(c, n));
   const paths = new Map();
@@ -295,14 +275,14 @@ function graphic(c, r, selected, clips, width) {
     scale = Math.min(2.8, 21 / Math.max(high - low, 1));
   const spans = clipSpans(c);
   const columns = ns.length > width ? new Set() : null;
-  const offset = Math.max(0, -x(c.a));
-  const visible = Math.max(1, Math.min(w - offset, width - Math.max(0, x(c.a))));
+  const offset = Math.max(0, -project(c.a));
+  const visible = Math.max(1, Math.min(w - offset, width - Math.max(0, project(c.a))));
   for (const n of ns) {
-    const end = x(n.t + (spans.get(n.id) ?? 1));
-    if (x(n.t) > width || end < 0) continue;
+    const end = project(n.t + (spans.get(n.id) ?? 1));
+    if (project(n.t) > width || end < 0) continue;
     const color = selected.has(n.id) ? -1 : n.i;
     if (columns) {
-      const bucket = Math.floor(x(n.t)) * 8 + Math.floor(n.k / 7) + (color === -1 ? 4 : 0);
+      const bucket = Math.floor(project(n.t)) * 8 + Math.floor(n.k / 7) + (color === -1 ? 4 : 0);
       if (columns.has(bucket)) continue;
       columns.add(bucket);
     }

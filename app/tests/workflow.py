@@ -159,7 +159,7 @@ def more():
     assert len(saved_notes(save('restored')))==10
     print('adjacent notes, whole-track timbre, drag, delete, undo, duplicate, split, overlap prevention and trim recovery OK')
     m.click(*ruler(3),button='right')
-    page.get_by_text('添加标记',exact=True).click()
+    page.locator('#popup').get_by_text('添加标记',exact=True).click()
     page.fill('#text','换乐器')
     page.locator('dialog button[type=submit]').click()
     assert page.locator('.flag').inner_text()=='换乐器'

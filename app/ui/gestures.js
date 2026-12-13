@@ -1,10 +1,10 @@
 import { act, referenceMenu } from './actions.js';
-import { shiftClips, moveNotes, del, targets } from './selection.js';
-import { findClip, update } from './history.js';
+import { moveNotes, del, targets } from './selection.js';
+import { update } from './history.js';
 import { autosave } from './projects.js';
 import { playing, listenNote, seek } from './audio.js';
 import { startResize, resizeNote, endResize } from './articulation.js';
-import { clamp, free,fmt } from '../domain/score.js';
+import { clamp, fmt } from '../domain/score.js';
 import {
   viewWidth,
   render,
@@ -17,14 +17,15 @@ import {
 } from './workspace.js';
 import { state } from './session.js';
 import { clearDrop, locate, writeAt, hoverTone } from './palette.js';
-import { tickAt, x, scale } from './timeline.js';
+import { tickAt, scale } from './timeline.js';
 import { noteTarget } from './roll-overview.ts';
 import { editorWheel } from './editor-wheel.ts';
-import { dlg, $, $$, tip, pop } from './dom.js';
+import { dlg, $, $$, pop } from './dom.js';
 import { beginBox, moveBox, finishBox } from './box-selection.ts';
+import { beginDrag, dragging, moveDrag, finishDrag, cancelDrag } from './timeline-drag.ts';
 let lastDown = {};
 function pointer(e, clickOnly = false) {
-  if (e.button !== 0 || dlg.open || $('#studio').hidden) return;
+  if (dragging() || e.button !== 0 || dlg.open || $('#studio').hidden) return;
   const el = e.target,
     t = tickAt(e),
     r = el.closest('[data-r]'),
@@ -67,7 +68,7 @@ function pointer(e, clickOnly = false) {
   }
   if (state.trial) return;
   if (el.closest('#refwave')) {
-    state.drag = { kind: 'wave', t };
+    beginDrag(e);
     return;
   }
   if (el.closest('#grid')) {
@@ -123,18 +124,12 @@ function pointer(e, clickOnly = false) {
       render();
       return;
     }
-    if (dbl && (!edge || !e.altKey)) {
+    if (dbl && !edge && !e.altKey) {
       chooseTrack(j);
       openRoll(id, t);
       return;
     }
-    if (!state.sel.includes(id) || state.sel.length === 1) {
-      state.focus = j;
-      state.sel = [id];
-      state.selected = [];
-    }
-    state.drag = { kind: 'clip', id, edge, t, alt: e.altKey, j };
-    render();
+    beginDrag(e, { id, edge, j });
     return;
   }
   const lane = el.closest('.laneInner');
@@ -177,6 +172,7 @@ document.addEventListener('pointermove', (e) => {
     }
     return;
   }
+  if (dragging()) return moveDrag(e);
   let d = state.drag,
     dt = tickAt(e) - d.t;
   if (d.kind === 'resizeNote') return resizeNote(e, d);
@@ -196,26 +192,6 @@ document.addEventListener('pointermove', (e) => {
     state.selected = [];
     render();
   }
-  if (d.kind === 'clip') {
-    const j = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-r]');
-    if (j && state.sel.length === 1) d.target = +j.dataset.r;
-    const dy =
-      d.target != null
-        ? $('[data-r="' + d.target + '"]').offsetTop - $('[data-r="' + d.j + '"]').offsetTop
-        : 0;
-    $$('[data-id]')
-      .filter((v) => state.sel.includes(v.dataset.id))
-      .forEach((v) => {
-        let c = findClip(v.dataset.id);
-        if (d.edge) {
-          if (d.edge === 'a') v.style.left = x(c.a + dt) + 'px';
-          v.style.width = Math.max(1, (c.b - c.a + (d.edge === 'a' ? -dt : dt)) * state.z) + 'px';
-        } else {
-          v.style.transform = 'translate(' + dt * state.z + 'px,' + dy + 'px)';
-          v.style.opacity = 0.65;
-        }
-      });
-  }
   if (d.kind === 'notes')
     $$('.tile.chosen').forEach(
       (n) =>
@@ -230,6 +206,10 @@ document.addEventListener('pointermove', (e) => {
 });
 document.addEventListener('pointerup', (e) => {
   if (!state.drag) return;
+  if (dragging()) {
+    if (finishDrag(e)) lastDown = {};
+    return;
+  }
   let d = state.drag;
   if (d.kind === 'box' && (e.pointerId !== d.down.pointerId || e.button !== 0)) return;
   state.drag = null;
@@ -259,26 +239,6 @@ document.addEventListener('pointerup', (e) => {
         render();
       }
       break;
-    case 'wave':
-      if (!dt) seek(t);
-      else update('对齐原曲', () => (state.p.shift += dt));
-      break;
-    case 'clip':
-      if (d.edge && dt) {
-        const c = findClip(d.id),
-          a = d.edge === 'a' ? Math.max(0, c.a + dt) : c.a,
-          b = d.edge === 'b' ? c.b + dt : c.b;
-        if (free(state.p.tracks[d.j], a, b, [c.id]))
-          update('修剪片段', () => {
-            delete c.originalEnd;
-            c.a = a;
-            c.b = b;
-          });
-        else tip('无法修剪到该位置');
-      } else if (dt || (d.target != null && d.target !== d.j))
-        shiftClips(dt, d.alt, state.p.tracks[d.target]);
-      render();
-      break;
     case 'notes': {
       let dk = Math.round((d.y - e.clientY) / state.rowH);
       if (dt || dk) moveNotes(dt, dk);
@@ -287,7 +247,8 @@ document.addEventListener('pointerup', (e) => {
     }
   }
 });
-document.addEventListener('pointercancel', () => {
+document.addEventListener('pointercancel', (e) => {
+  if (dragging()) return cancelDrag(e);
   state.drag = null;
   clearDrop();
   $('#box')?.remove();

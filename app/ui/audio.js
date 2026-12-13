@@ -2,19 +2,21 @@ import { transport } from '../domain/transport.js';
 import { enc, chunk } from '../domain/codecs.js';
 import { $, dlg } from './dom.js';
 import { viewWidth, render } from './workspace.js';
+import { followPlayhead } from './playhead-follow.ts';
 import { timelineLength as length } from './history.js';
 import { autosave } from './projects.js';
 import { head } from './timeline.js';
 import { state } from './session.js';
 import { bytes, hits, clamp } from '../domain/score.js';
 import { D, prepareMedia } from './media.js';
+import { slotSample } from '../domain/voice-slots.ts';
 import { synth } from '../domain/synth.js';
 import { voices as catalog } from '../domain/catalog.js';
 const ctx = new AudioContext();
 function decodeBank(samples) {
   return Promise.all(
     catalog.map(({ id }, i) => {
-      const custom = samples?.find((s) => s.id === id);
+      const custom = slotSample(samples, i);
       if (custom) return ctx.decodeAudioData(bytes(custom.ogg).buffer);
       if (D.bank?.[id]) return ctx.decodeAudioData(bytes(D.bank[id]).buffer);
       const data = synth(i),
@@ -29,9 +31,10 @@ export async function loadBank(game, samples) {
   await prepareMedia(game);
   await replaceBank(samples);
 }
-export async function replaceBank(samples) {
+export async function replaceBank(samples, accept = () => true) {
   const next = decodeBank(samples);
   const decoded = await next;
+  if (!accept()) return;
   bank = next;
   sounds = decoded;
 }
@@ -42,7 +45,7 @@ let sounds,
   peaks,
   voices = [],
   generation = 0;
-bank.then((a) => (sounds = a));
+bank.then((a) => (sounds ??= a));
 const buses = [0, 1, 2].map(() => {
   let g = ctx.createGain();
   g.connect(ctx.destination);
@@ -65,13 +68,13 @@ function mix() {
     ),
   );
 }
-async function decodeRef(ref) {
+async function decodeRef(ref, decoded = null) {
   if (!ref) {
     audioRef = null;
     peaks = null;
     return;
   }
-  let buf = await ctx.decodeAudioData(bytes(ref.sample ? D.ref : ref.data).buffer);
+  const buf = decoded ?? await ctx.decodeAudioData(bytes(ref.sample ? D.ref : ref.data).buffer);
   if (ref.sample) peaks = bytes(D.peaks);
   else {
     let d = buf.getChannelData(0);
@@ -126,7 +129,8 @@ export async function audition(project, cursor) {
   const bus = ctx.createGain();
   bus.gain.value = 0.65;
   bus.connect(ctx.destination);
-  const stream = transport(project, null, cursor, null, ctx.currentTime + 0.025);
+  const start = ctx.currentTime + 0.025;
+  const stream = transport(project, null, cursor, null, start);
   function schedulePreview() {
     const now = ctx.currentTime;
     stream.drain(now, ({ n, at, first, until }) => {
@@ -137,6 +141,7 @@ export async function audition(project, cursor) {
   schedulePreview();
   const id = setInterval(schedulePreview, 40);
   return {
+    start,
     position: () => stream.position(ctx.currentTime),
     stop() {
       clearInterval(id);
@@ -146,10 +151,7 @@ export async function audition(project, cursor) {
   };
 }
 async function preview(i, k = 12) {
-  hush();
-  await ctx.resume();
-  await bank;
-  fire(ctx, { i, k, a: 0.48 }, ctx.currentTime, ctx.destination);
+  return listenNote({ i, k, a: 0.48 }, 1);
 }
 let timer;
 function stopAudio() {
@@ -205,15 +207,7 @@ function tick() {
     timer = setTimeout(tick, 25);
   }
   // A manual viewport stays independent until playback is restarted or explicitly located.
-  if (
-    state.followPlayhead &&
-    !state.drag &&
-    (state.cursor * state.z < state.scroll ||
-      state.cursor * state.z > state.scroll + viewWidth() - 16)
-  ) {
-    state.scroll = Math.max(0, state.cursor * state.z - 40);
-    render();
-  }
+  if (followPlayhead(viewWidth)) render();
   head();
 }
 async function toggle() {
@@ -231,6 +225,7 @@ async function toggle() {
   state.followPlayhead = true;
   playing = true;
   schedule();
+  if (followPlayhead(viewWidth)) render();
   head();
 }
 function seek(t) {
@@ -239,6 +234,7 @@ function seek(t) {
   if (state.loop && (state.cursor < state.loop[0] || state.cursor >= state.loop[1]))
     state.loop = null;
   refreshAudio();
+  followPlayhead(viewWidth);
   render();
 }
 let listening = [],

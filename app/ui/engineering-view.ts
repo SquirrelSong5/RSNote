@@ -1,6 +1,6 @@
 import { clamp } from '../domain/score.js';
 import { coord, label } from './engineering-data.ts';
-import { followPath, followStep, followTarget, sample } from './engineering-follow.ts';
+import { followMotion, followRoute } from './engineering-follow.ts';
 
 import type { CircuitPosition as Point, CircuitBlock as Block } from '../domain/circuit.ts';
 type Face = {
@@ -324,7 +324,9 @@ export function viewer(
     for (const b of active) outline(b, '#ffdf48', true);
   }
   let groups: Map<number, Point[]>,
-    path: ReturnType<typeof followPath>,
+    path: ReturnType<typeof followRoute>,
+    straight = false,
+    move = followMotion(),
     clock: (() => number) | number,
     offsetY = 0,
     lastFrame = 0,
@@ -332,6 +334,7 @@ export function viewer(
   // A fixed tick is a one-shot seek. A live clock keeps tracking until stopped.
   function follow(read?: (() => number) | number) {
     clock = read;
+    move = followMotion();
     lastFrame = performance.now();
     if (clock != null && !frame) frame = requestAnimationFrame(draw);
   }
@@ -341,20 +344,14 @@ export function viewer(
     const tick = seeking ? source : source();
     const dt = (now - lastFrame) / 1000;
     lastFrame = now;
-    if (tick == null || drag || !w || !H || dt <= 0) return;
-    if (!groups.size) {
-      if (seeking) follow();
-      return;
-    }
-    path ??= followPath(groups, P.project);
-    const target = seeking ? sample(path, tick) : followTarget(path, tick, dt);
+    if (tick == null || drag || !w || !H) return;
+    if (seeking) clock = undefined;
+    if (!groups.size) return;
+    path ??= followRoute(groups, P.project, straight);
     // The inspector and side panel are outside the canvas grid cell.
     const [x, y] = P.project(center.x, center.y, center.z);
-    const step = followStep((target.x - x) * scale, (target.y - y) * scale - offsetY, dt, w, scale);
-    if (!step) {
-      if (seeking) follow();
-      return;
-    }
+    const step = move(path, tick, dt, x * scale, y * scale + offsetY, scale, w, H);
+    if (!step) return;
     pan(-step.x / scale, -step.y / scale);
     dirty = true;
   }
@@ -496,8 +493,9 @@ export function viewer(
       P = projection(yaw, pitch);
       invalidate();
     },
-    set(list: Block[], triggers: Map<number, Point[]>, initial = false) {
+    set(list: Block[], triggers: Map<number, Point[]>, initial = false, straightRows = false) {
       groups = triggers;
+      straight = straightRows;
       path = undefined;
       blocks = list;
       hover = null;

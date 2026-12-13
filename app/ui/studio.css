@@ -1,11 +1,16 @@
 /* Common timeline, sidebar and transport */
 :root {
-  --rail: 306px;
-  --keys: 68px;
+  --rail: 270px;
+  --keys: 52px;
   --side: calc(var(--rail) - var(--keys));
 }
 #studio {
+  --head-width: var(--rail);
   background: light-dark(var(--light-canvas), #191919);
+}
+#studio.writing {
+  /* The sidebar reserves its own vertical scrollbar beside the piano keys. */
+  --head-width: calc(var(--side) - 8px);
 }
 header {
   height: 46px;
@@ -124,7 +129,8 @@ header {
   flex: 1 0 auto;
 }
 #trackList .trackRows .lane,
-.tr.reference {
+.tr.reference,
+.tr.effects {
   max-height: 112px;
 }
 #trackList .trackRows .laneInner {
@@ -136,13 +142,19 @@ header {
 #trackList .lane.focused .laneInner {
   background: light-dark(var(--light-panel), #252525);
 }
-#trackList .trackRows .index {
-  width: calc(var(--keys) + 8px);
+#trackList .index,
+#studio:not(.writing) :is(.reference, .effects) .rail::before {
+  flex: 0 0 18px;
+}
+#studio:not(.writing) :is(.reference, .effects) .rail::before {
+  content: '';
+}
+#trackList .index {
   text-align: center;
   font-size: 11px;
   color: var(--subtle);
 }
-.writing .trackRows :is(.index, .laneInner) {
+.writing .trackRows .laneInner {
   display: none;
 }
 #studio:not(.writing) .trackRows {
@@ -183,10 +195,12 @@ header {
   padding-inline: 4px;
 }
 .ruler .rail .btn-row {
+  --tool-pad: 5px;
+  --tool-gap: 3px;
   flex: 1;
   flex-wrap: nowrap;
-  gap: 10px;
-  padding-inline: 6px;
+  justify-content: space-between;
+  gap: 2px;
 }
 .trackRows {
   min-height: 0;
@@ -194,7 +208,7 @@ header {
   flex: 1;
   padding: 0 8px 10px;
 }
-.tr.lane {
+.tr:is(.lane, .effects) {
   height: 55px;
   border-bottom: 1px solid light-dark(#cecece, #111);
 }
@@ -215,7 +229,7 @@ header {
 #trackList .rail,
 .effects .rail,
 .reference .rail {
-  width: calc(var(--side) - 8px);
+  width: var(--head-width);
   padding: 0 5px 0 9px;
   background: transparent;
   gap: 3px;
@@ -336,7 +350,7 @@ header {
 }
 .effects .rail,
 .reference .rail {
-  margin-right: calc(var(--keys) + 8px);
+  margin-right: calc(var(--rail) - var(--head-width));
   cursor: default;
 }
 .rail + .strip .reference-span {
@@ -385,7 +399,7 @@ header {
 }
 .pkey {
   font-size: 12px;
-  padding: 0 10px;
+  padding: 0 4px;
   gap: 2px;
   background: light-dark(#3d3d3d, #c7c7c5);
   color: light-dark(#e3e3e3, #383838);
@@ -404,6 +418,15 @@ header {
 }
 #grid {
   background-color: light-dark(var(--light-canvas), #262626);
+}
+.tick-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-size:
+    var(--z) 100%,
+    calc(var(--z) * 10) 100%;
+  background-position: var(--sx) 0;
   background-image:
     linear-gradient(90deg, light-dark(#24242409, #ffffff0c) 1px, transparent 1px),
     linear-gradient(90deg, light-dark(#24242411, #ffffff15) 1px, transparent 1px);
@@ -414,7 +437,7 @@ header {
 #grid .pitch.sharp {
   background: #0000001e;
 }
-#grid .line {
+.writing .line {
   background: light-dark(#2424241c, #ffffff22);
 }
 .first {
@@ -529,8 +552,8 @@ footer button {
 }
 @media (max-width: 1180px) {
   :root {
-    --rail: 280px;
-    --keys: 62px;
+    --rail: 254px;
+    --keys: 50px;
   }
   .ruler .rail {
     padding-inline: 3px;
@@ -564,8 +587,9 @@ footer button {
   .reference .rail {
     padding-left: 4px;
   }
-  .pkey {
-    padding: 0 7px;
+  #studio:not(.writing) #trackList .lane .rail,
+  #studio:not(.writing) :is(.reference, .effects) .rail {
+    padding-left: 7px;
   }
   footer {
     gap: 5px;
@@ -587,7 +611,7 @@ footer button {
   #transport {
     height: 48px;
   }
-  .tr.lane {
+  .tr:is(.lane, .effects) {
     height: 48px;
   }
   #overview {
@@ -602,10 +626,10 @@ footer button {
 }
 @media (min-width: 2000px) {
   :root {
-    --rail: 356px;
-    --keys: 80px;
+    --rail: 300px;
+    --keys: 58px;
   }
-  .tr.lane {
+  .tr:is(.lane, .effects) {
     height: 64px;
   }
   .pkey {
@@ -707,6 +731,7 @@ footer:has(.durationBtn) .detail {
   display: flex;
 }
 #duration .switch button {
+  padding-inline: clamp(4px, 2vw, 15px);
   flex: 1;
   height: 33px;
   font-size: 13px;
@@ -722,6 +747,7 @@ footer:has(.durationBtn) .detail {
 }
 .durationFields {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   align-items: center;
   min-height: 54px;
@@ -904,7 +930,8 @@ dialog:has(#duration) .dhead b {
   gap: 3px;
 }
 .group-rail button:first-child {
-  margin-right: auto;
+  flex: 1;
+  justify-content: flex-start;
   min-width: 0;
 }
 .group-rail span,
@@ -962,11 +989,6 @@ dialog:has(#duration) .dhead b {
   padding: 9px 12px;
   border: 1px solid light-dark(var(--light-edge), var(--line, #46505d));
   border-radius: 7px;
-}
-.range-tracks input {
-  width: 18px;
-  height: 18px;
-  flex: none;
 }
 .range-tracks span {
   flex: 1;
@@ -1040,14 +1062,6 @@ dialog:has(#hit-list) {
   padding: 7px 12px;
   border-color: light-dark(#0002, #fff2);
   cursor: pointer;
-}
-.range-tracks label:has(input:checked) {
-  background: #8882;
-  border-color: #8888;
-}
-.range-tracks label:has(input:disabled) {
-  opacity: 0.48;
-  cursor: default;
 }
 .range-tracks span {
   white-space: nowrap;

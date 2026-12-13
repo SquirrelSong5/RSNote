@@ -7,7 +7,7 @@ export function player(
   getBank: () => Promise<AudioBuffer[]>,
   sound: (b: NoteBlock) => { gain: number; pan: number },
   display: (t: number) => void,
-  status: (playing: boolean) => void,
+  status: (playing: boolean, from?: number) => void,
   fail: (err: Error) => void,
 ) {
   const sources = new Set<AudioBufferSourceNode>();
@@ -53,7 +53,7 @@ export function player(
     stop();
     const id = token;
     playing = true;
-    status(true);
+    status(true, from);
     try {
       await ctx.resume();
       const bank = await getBank();

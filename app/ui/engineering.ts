@@ -9,7 +9,7 @@ import {
 } from '../domain/circuit.ts';
 import { budgetSettings } from '../domain/optimize.ts';
 import { baseId } from '../domain/circuit-check.ts';
-import { voices } from '../domain/catalog.js';
+import { voiceName } from './instruments.js';
 import { fmt, clamp, modify } from '../domain/score.js';
 import { dlg, esc, ic } from './dom.js';
 import { state } from './session.js';
@@ -160,14 +160,14 @@ function template(q: Project, range: [number, number]) {
           <button id="eng-play" class="white"></button>
           <output id="eng-clock"></output>
           <input id="eng-time" type="range" aria-label="播放位置">
-          <label><input type="checkbox" id="eng-follow" checked>跟随</label>
-          <label><input type="checkbox" id="eng-space">空间试听</label>
+          <label><input type="checkbox" role="switch" id="eng-follow" checked>跟随</label>
+          <label><input type="checkbox" role="switch" id="eng-space">空间试听</label>
         </div>
       </div>
       <div class="eng-side">
         <div class="eng-layers">
           <select id="eng-layer" aria-label="建造层"></select>
-          <label><input id="eng-stack" type="checkbox">含下层</label>
+          <label><input id="eng-stack" type="checkbox" role="switch">含下层</label>
           <span class="fill"></span>
           <button id="eng-prev" aria-label="下一层" data-tip="下一层">${ic('minus')}</button>
           <button id="eng-next" aria-label="上一层" data-tip="上一层">${ic('plus')}</button>
@@ -225,8 +225,9 @@ export function engineering() {
     (err) => message(err.message),
   );
   onPlay(false);
-  function onPlay(on: boolean) {
-    scene.follow(on && el('follow').checked ? audio.position : undefined);
+  function onPlay(on: boolean, start?: number) {
+    // Centre the requested tick even while audio buffers are still decoding.
+    scene.follow(on && el('follow').checked ? () => audio.position() ?? start : undefined);
     el('play').innerHTML = ic(on ? 'pause' : 'play');
     el('play').dataset.tip = (on ? '暂停' : '播放') + ' · 空格';
     el('play').setAttribute('aria-label', on ? '暂停' : '播放');
@@ -301,7 +302,7 @@ export function engineering() {
       return;
     }
     const details = isNote(b)
-      ? `${b.t} 刻 · ${trackName(b.r)} · ${index.line(b) + 1} 线 · ${tuning(b)}`
+      ? `${b.t} 刻 · ${trackName(b.r)} · ${index.line(b) + 1} 线 · ${tuning(b, voiceName(b.i))}`
       : index.isBase(b)
         ? '乐器垫块 · 保留音色'
         : states(b);
@@ -368,7 +369,13 @@ export function engineering() {
       selector.value === 'all'
         ? plan.blocks
         : plan.blocks.filter((b) => (stack ? b.y <= y : b.y === y));
-    scene.set(visible, selector.value === 'all' ? groups : noteIndex(visible).groups, initial);
+    scene.set(
+      visible,
+      selector.value === 'all' ? groups : noteIndex(visible).groups,
+      initial,
+      // A wide snake layout can fit all lanes without any actual bends.
+      plan.layout === 'straight' || notes.every((b) => b.z <= plan.lanes[index.line(b)].z + 1),
+    );
     inspect(null);
     display(tick);
     page = 0;
@@ -391,7 +398,7 @@ export function engineering() {
     const nav = el('lanes');
     nav.innerHTML = index.lanes
       .map(({ tracks, instruments, z, hits }, i) => {
-        const timbres = instruments.map((v) => voices[v].name).join('、');
+        const timbres = instruments.map(voiceName).join('、');
         return tracks
           .map((r) => {
             const name = trackName(r);
@@ -484,7 +491,7 @@ export function engineering() {
         rows,
         (b) => {
           const base = baseId(b.i);
-          return `${icon(b.id)}${icon(base)}<div>${esc(tuning(b))}
+          return `${icon(b.id)}${icon(base)}<div>${esc(tuning(b, voiceName(b.i)))}
             <small>${esc(label(base))} · ${esc(trackName(b.r))}</small>
             <small>${index.line(b) + 1} 线 · ${coord(b)}</small></div><b>${b.t} 刻</b>`;
         },

@@ -147,6 +147,19 @@ try {
       near('导航起点', rect('#navigator').left, ruler.left);
       near('编辑区左侧', field.left, ruler.left);
       near('编辑区右侧', field.right, ruler.right);
+      near('时间轴右边距', innerWidth - ruler.right, 8);
+      if (area === '#arrange') {
+        near('轨头紧接片段区', rail.right, ruler.left);
+        const index = rect('#trackList .lane .rail > .index');
+        if (
+          index.left < rail.left + 3 ||
+          index.right > rect('#trackList .instrument').left ||
+          index.width > 22
+        )
+          issues.push('编号应紧凑地位于选中色条与音色图标之间');
+      } else {
+        near('写音侧栏滚动条', rect('.keyboard').left - rail.right, 8);
+      }
       for (const el of document.querySelectorAll('#axis .strip, .laneInner, .keyboard')) {
         const box = el.getBoundingClientRect();
         if (!box.width) continue;
@@ -173,7 +186,7 @@ try {
       }
       return {
         issues,
-        side: [rail.left, rail.width, rail.top, ruler.left, ruler.top],
+        side: [rail.left, rail.top, ruler.left, ruler.right, ruler.top],
         x: x + 80,
         y: field.top + 10,
         color: getComputedStyle(document.querySelector(area === '#grid' ? area : '.laneInner'))

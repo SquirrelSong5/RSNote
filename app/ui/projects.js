@@ -58,8 +58,8 @@ async function enter(q, view = {}, dirty = false) {
   $('#studio').hidden = false;
   $('#toast').hidden = true;
   if (q.gameVersion && !D.bank)
-    tip('Java ' + q.gameVersion + ' · 合成试听，可在文件菜单下载原版音色');
-  else if (D.missing.length) tip('该版本缺少 ' + D.missing.length + ' 个音色，已用合成音色补齐');
+    tip('Java ' + q.gameVersion + ' · 原版槽位使用合成试听，工程自定义音色优先');
+  else if (D.missing.length) tip('该版本缺少 ' + D.missing.length + ' 个原版音色，优先使用工程音色，其余使用合成试听');
   const rows = $('.trackRows');
   if (rows) rows.scrollTop = 0;
   render(true);

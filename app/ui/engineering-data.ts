@@ -42,8 +42,8 @@ export const states = (b: Partial<Block>) =>
     .join(' ');
 export const isNote = (b: Partial<Block>): b is NoteBlock =>
   b.id === 'note_block' && Number.isFinite(b.t);
-export const tuning = (b: NoteBlock) =>
-  voices[b.i].name + ' · ' + pitch(b.k, b.i) + ' · ' + b.k + ' 次';
+export const tuning = (b: NoteBlock, name = voices[b.i].name) =>
+  name + ' · ' + pitch(b.k, b.i) + ' · ' + b.k + ' 次';
 export function noteIndex(blocks: Block[]) {
   const notes = blocks.filter(isNote).sort((a, b) => a.t - b.t || a.r - b.r);
   const groups = new Map<number, NoteBlock[]>();

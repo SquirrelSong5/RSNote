@@ -1,7 +1,7 @@
 import { voices } from '../domain/catalog.js';
 import { preview } from './audio.js';
 import { btn, dlg, esc, ic, modal, on } from './dom.js';
-import { cube, instrumentMark, tint, voiceName } from './instruments.js';
+import { cube, customVoice, instrumentMark, tint, voiceName } from './instruments.js';
 import { changeTrackVoice } from './track-voice.ts';
 import { state } from './session.js';
 import { ink } from './workspace.js';
@@ -16,8 +16,8 @@ const groups = [
 function option(i: number) {
   const current = ink() === i;
   const name = voiceName(i);
-  const { id, label } = voices[i];
-  const custom = state.p.samples?.some((sample) => sample.id === id);
+  const { label } = voices[i];
+  const custom = customVoice(i);
   const detail = (custom ? '自定义 · ' : '') + label;
   return `<div class="brush-option" style="--tone:${tint(i)}">
     ${btn(
@@ -58,8 +58,8 @@ export function brushMenu() {
   footer.firstElementChild.textContent = '取消';
   footer.insertAdjacentHTML(
     'afterbegin',
-    btn('samples', '音色管理与资源包…') +
-      '<div class="fill"></div><label><input type="checkbox" id="keep" checked> 保留调音次数，允许随音色变化八度</label>',
+    btn('samples', '修改方块声音（全工程）…') +
+      '<div class="fill"></div><label><input type="checkbox" role="switch" id="keep" checked> 保留调音次数，允许随音色变化八度</label>',
   );
   const choices = Array.from(menu.querySelectorAll<HTMLButtonElement>('[data-voice]'));
 

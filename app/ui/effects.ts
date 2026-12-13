@@ -11,6 +11,7 @@ import { optionTags } from './choices.js';
 import { state } from './session.js';
 import { update } from './history.js';
 import { pause, playing } from './audio.js';
+import { shareLaneHeight } from './timeline-layout.ts';
 
 const describe = (e: StageEvent) => e.t + ' 刻 · ' + stageKinds[e.kind] + ' · 强度 ' + e.level;
 const tick = (t: number) => clamp(Math.round(t), 0, 359999);
@@ -55,39 +56,55 @@ export function mountEffects(
     ${btn('stage', ic('more', 16), '舞台网格、版本与导出', 'options', disabled)}</div>
     <div class="strip fx-strip" data-tip="点击空白添加特效 · 拖动事件移拍">${lines}${overlay}
     ${events.length ? '' : '<span class="fx-empty">点击添加特效</span>'}</div>`;
-  axis.append(row);
+  axis.insertBefore(row, axis.querySelector('.cue-stack'));
+  shareLaneHeight(axis);
   const strip = row.querySelector<HTMLElement>('.fx-strip')!;
+  const capacity = Math.floor(strip.clientHeight / 22);
   strip.insertAdjacentHTML(
     'beforeend',
     groups
       .map(({ left, indices }, j) => {
         const first = events[indices[0]];
         const room = Math.min(84, (groups[j + 1]?.left ?? width) - left - 3);
-        const multi = indices.length > 1;
-        const name = first.kind === 'pulse' ? '脉冲' : stageKinds[first.kind];
-        const text = multi
-          ? room >= 62 || indices.length < 10
-            ? indices.length + ' 项'
-            : String(indices.length)
-          : name + (room >= 70 ? ' · ' + first.level : '');
-        const hint =
-          indices
-            .slice(0, 4)
-            .map((i) => describe(events[i]))
-            .join(' / ') + (multi ? '　共 ' + indices.length + ' 项，点击选择' : '');
+        // Only stack events with the same onset. At low zoom keep a single
+        // picker and mark each real onset, independent of the label width.
+        const stack = indices.length <= capacity && first.t === events[indices.at(-1)].t;
+        const buttons = stack
+          ? indices
+              .map((i) => {
+                const event = events[i];
+                const name = event.kind === 'pulse' ? '脉冲' : stageKinds[event.kind];
+                return btn(
+                  { 'data-fx': j, 'data-fx-index': i, 'data-kind': event.kind },
+                  name + (room >= 70 ? ' · ' + event.level : ''),
+                  describe(event),
+                  'fx-hit',
+                  disabled,
+                );
+              })
+              .join('')
+          : btn(
+              { 'data-fx': j, 'data-kind': 'group' },
+              room >= 62 || indices.length < 10 ? indices.length + ' 项' : String(indices.length),
+              indices
+                .slice(0, 4)
+                .map((i) => describe(events[i]))
+                .join(' / ') +
+                '　共 ' +
+                indices.length +
+                ' 项，点击选择',
+              'fx-hit',
+              disabled,
+            );
+        const shifted = left < x(first.t) ? ' shifted' : '';
+        const pins = new Map<number, number>();
+        for (const i of indices) {
+          const px = x(events[i].t);
+          pins.set(Math.floor(px), px);
+        }
         return (
-          btn(
-            {
-              'data-fx': j,
-              'data-kind': multi ? 'group' : first.kind,
-              style: 'left:' + left + 'px;width:' + room + 'px',
-            },
-            text,
-            hint,
-            'fx-hit',
-            disabled,
-          ) +
-          [...new Set(indices.map((i) => Math.floor(x(events[i].t))))]
+          `<div class="fx-stack${shifted}" style="left:${left}px;width:${room}px">${buttons}</div>` +
+          [...pins.values()]
             .map((px) => '<i class="fx-pin" style="left:' + px + 'px"></i>')
             .join('')
         );
@@ -112,6 +129,12 @@ export function mountEffects(
     button.setPointerCapture(down.pointerId);
     const ghost = document.createElement('span');
     ghost.className = 'fx-ghost';
+    // A drag preview occupies only its own part of a stacked column.
+    if (button.classList.contains('fx-hit')) {
+      const bounds = button.getBoundingClientRect();
+      ghost.style.top = bounds.top - strip.getBoundingClientRect().top + 'px';
+      ghost.style.height = bounds.height + 'px';
+    }
     const target = (e: PointerEvent) => tick(start + (e.clientX - down.clientX) / state.z);
     button.onpointermove = (e) => {
       if (!ghost.isConnected && Math.abs(e.clientX - down.clientX) < 4) return;
@@ -153,7 +176,9 @@ export function mountEffects(
       if (value && state.p.stage === next) {
         const i = next.findIndex((e) => e.t === value.t && e.kind === value.kind);
         const j = effectGroups(next, x, width).findIndex((g) => g.indices.includes(i));
-        const button = axis.querySelector<HTMLButtonElement>('[data-fx="' + j + '"]');
+        const button = axis.querySelector<HTMLButtonElement>(
+          `[data-fx-index="${i}"], [data-fx="${j}"][data-kind="group"]`,
+        );
         if (button) {
           button.dataset.chosen = String(i);
           button.focus({ preventScroll: true });
@@ -301,8 +326,9 @@ export function mountEffects(
       else if (indices) button.click();
     }
   };
-  hits.forEach((button, j) => {
-    const { indices } = groups[j];
+  hits.forEach((button) => {
+    const { indices } = groups[+button.dataset.fx];
+    const index = Number(button.dataset.fxIndex);
     let moved = false;
     button.onclick = (e) => {
       if (moved && e.detail) return;
@@ -312,14 +338,13 @@ export function mountEffects(
         left,
         events[indices[0]].t,
         indices,
-        button.dataset.chosen ? +button.dataset.chosen : undefined,
+        Number(button.dataset.fxIndex ?? button.dataset.chosen ?? indices[0]),
       );
     };
     button.onpointerdown = (down) => {
       moved = false;
-      if (indices.length !== 1) return;
-      const index = indices[0],
-        event = events[index];
+      if (!Number.isInteger(index)) return;
+      const event = events[index];
       horizontalDrag(
         button,
         down,

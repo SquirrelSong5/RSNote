@@ -11,7 +11,7 @@ import { state } from './session.js';
 import { rail, x, axis, arrange, overview, head } from './timeline.js';
 import { $, btn, ic, esc, on } from './dom.js';
 import { curr, findClip } from './history.js';
-import { trackNotes, pitch, clamp, voice, fmt, base, all } from '../domain/score.js';
+import { trackNotes, pitch, clamp, fmt, base, all } from '../domain/score.js';
 const currentNotes = () => trackNotes(curr());
 const gridX = () => $('#ruler')?.getBoundingClientRect().left ?? rail();
 const viewWidth = () => Math.max(1, $('#workspace').clientWidth - rail() - 8);
@@ -129,7 +129,7 @@ function render(reset = false) {
       state.trial.d +
       ' 刻 · 移调 ' +
       state.trial.k +
-      (state.trial.v == null ? '' : ' · ' + voice[state.trial.v]) +
+      (state.trial.v == null ? '' : ' · ' + esc(voiceName(state.trial.v))) +
       '</span><div class="fill"></div><div class="switch">' +
       btn('before', '改前', '', on(state.before)) +
       btn('after', '改后', '', on(!state.before)) +

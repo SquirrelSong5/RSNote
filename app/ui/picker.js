@@ -4,7 +4,7 @@ import { chooseTrack, revealTrack } from './workspace.js';
 import { update } from './history.js';
 import { bankButton } from './instruments.js';
 import { modal, $, $$ } from './dom.js';
-import { trackNotes, voice, pad, track, pitch } from '../domain/score.js';
+import { trackNotes, voice, base, pad, track, pitch } from '../domain/score.js';
 import { state } from './session.js';
 function soundPicker(kind, r = state.focus) {
   const tr = state.p.tracks[r];
@@ -20,14 +20,14 @@ function soundPicker(kind, r = state.focus) {
       ? '<div class="track-source"><input id="trackName" aria-label="音轨名称" placeholder="音轨名称（选填）" maxlength="24">' +
         '<button id="add-cue" type="button" class="light">添加人声或独立音效…</button></div>'
       : '') +
-      '<div class="bank-heading"><b>音符盒音色</b><button type="button" id="manageSounds">音色管理与资源包…</button></div>' +
+      '<div class="bank-heading"><b>选择本轨乐器</b><button type="button" id="manageSounds"></button></div>' +
       '<div class="bank">' +
       voice.map((_, i) => bankButton(i)).join('') +
       '</div>' +
       '<p id="det"></p>' +
       (kind === 'add'
         ? ''
-        : '<label><input type="checkbox" id="keep" checked> 保留调音次数，允许随音色变化八度</label>'),
+        : '<label><input type="checkbox" role="switch" id="keep" checked> 保留调音次数，允许随音色变化八度</label>'),
     () => {
       if (kind === 'add') {
         let name = $('#trackName').value.trim() || '音轨 ' + pad(state.p.tracks.length + 1);
@@ -46,6 +46,7 @@ function soundPicker(kind, r = state.focus) {
   );
   function mark() {
     const count = outsideRange(items, v);
+    $('#manageSounds').textContent = '修改「' + base[v] + '」的声音（全工程）…';
     $$('[data-sound]').forEach((b) => b.classList.toggle('on', +b.dataset.sound === v));
     $('#det').textContent =
       '单击试听　·　' +

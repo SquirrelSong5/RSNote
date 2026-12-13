@@ -1,9 +1,9 @@
 import { overviewHit } from './roll-overview.ts';
 import { preview } from './audio.js';
 import { x } from './timeline.js';
-import { tint } from './instruments.js';
+import { tint, voiceName } from './instruments.js';
 import { $, tip } from './dom.js';
-import { voice, fmt, free, vis, clip, note } from '../domain/score.js';
+import { fmt, free, vis, clip, note } from '../domain/score.js';
 import { curr, update } from './history.js';
 import { render, currentNotes, drumKey } from './workspace.js';
 import { state } from './session.js';
@@ -52,7 +52,7 @@ function hoverTone(e, i) {
       'px';
   }
   const v = hit.existing?.i ?? i,
-    label = voice[v] + '　' + drumKey(k, v) + '　' + fmt(t) + '  ·  ' + t + ' 刻';
+    label = voiceName(v) + '　' + drumKey(k, v) + '　' + fmt(t) + '  ·  ' + t + ' 刻';
   if ($('#hover')) $('#hover').textContent = label;
 }
 function writeAt(t, k, i) {
@@ -75,7 +75,7 @@ function writeAt(t, k, i) {
     });
   }
   if (dest?.ns.some((n) => n.t === t && n.k === k && vis(dest, n))) return tip('此格已有音符');
-  update('写入' + voice[i] + ' · ' + fmt(t), () => {
+  update('写入' + voiceName(i) + ' · ' + fmt(t), () => {
     if (!dest) {
       dest = clip(t, Math.min(t + 5, ...tr.clips.filter((c) => c.a > t).map((c) => c.a)));
       tr.clips.push(dest);

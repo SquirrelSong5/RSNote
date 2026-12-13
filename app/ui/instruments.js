@@ -1,11 +1,12 @@
 import { state } from './session.js';
 import { D } from './media.js';
 import { on, esc } from './dom.js';
+import { slotSample } from '../domain/voice-slots.ts';
 import { voice, base } from '../domain/score.js';
 // Stable instrument slots follow the bundled sound bank, independent of track order.
 import { voices } from '../domain/catalog.js';
-export const voiceName = (i) =>
-  state.p?.samples?.find((s) => s.id === voices[i].id)?.name ?? voice[i];
+export const customVoice = (i) => slotSample(state.p?.samples, i);
+export const voiceName = (i) => customVoice(i)?.name ?? voice[i];
 const title = (i) => esc(voiceName(i));
 const tint = (i) => voices[i].color;
 function instrumentMark(i, size = 20) {
@@ -36,6 +37,7 @@ function bankButton(i) {
     '<span>' +
     title(i) +
     '<small>' +
+    (customVoice(i) ? '自定义 · ' : '') +
     base[i] +
     '</small></span>' +
     cube(i) +

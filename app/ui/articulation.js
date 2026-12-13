@@ -1,6 +1,6 @@
 import { bindDisclosures, disclosure } from './disclosure.ts';
 import { clearDrop } from './palette.js';
-import { tint, instrumentMark } from './instruments.js';
+import { tint, instrumentMark, voiceName } from './instruments.js';
 import { playing, pause, hush, listening, listenNote } from './audio.js';
 import { targets } from './selection.js';
 import { drumKey, render } from './workspace.js';
@@ -13,7 +13,6 @@ import {
   roomFor,
   clamp,
   durationNames,
-  voice,
   fmt,
   commitTail,
   validTail,
@@ -67,8 +66,8 @@ function durationDialog() {
     )
     .join('');
   modal(
-    '音符时长 · ' + voice[n.i] + ' ' + drumKey(n.k, n.i) + '　' + fmt(n.t),
-    '<div id="duration"><div class="switch">' +
+    '音符时长 · ' + voiceName(n.i) + ' ' + drumKey(n.k, n.i) + '　' + fmt(n.t),
+    '<div id="duration"><div class="switch" role="group" aria-label="音符时长模式">' +
       modes +
       '</div><p id="modeHelp"></p>' +
       '<div class="durationFields"><label>时长<input id="ticks" type="number" min="2" max="' +
