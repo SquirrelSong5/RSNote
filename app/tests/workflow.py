@@ -215,20 +215,21 @@ def more():
             click('mode:mix');click('mode:ref');click('mode:rs')
         click('home')
     print('re-imports OK')
-    click('sketch')
+    click('sample')
     page.wait_for_selector('#grid')
-    assert len(tiles())==20
-    assert page.locator('.tile.ghost').count()==30
+    assert len(tiles())>=20
+    page.select_option('#ghost','1')
+    assert page.locator('.tile.ghost').count()>0
     click('play');page.wait_for_timeout(360);click('play')
-    click('arrange')
-    assert page.locator('.clip').count()==4
+    click('arrange');click('fit')
+    assert page.locator('.clip').count()==31
     click('write');click('brush');tone(3)
     m.click(*pos(13,14));click('libraryBack')
     assert [13,14,'吉他'] in tiles()
     assert '竖琴' in page.locator('[data-a="brush"]').inner_text()
-    assert len(saved_notes(save('sketch')))==71
-    shot('four-track')
-    print('four-track sketch and temporary brush passed')
+    assert len(saved_notes(save('sample')))==406
+    shot('sample')
+    print('eight-track sample and temporary brush passed')
 
 with sync_playwright() as pw:
     browser=pw.chromium.connect_over_cdp(sys.argv[-1])

@@ -1,6 +1,10 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('desktop', {
   platform: process.platform,
+  preferences: (action, value) => ipcRenderer.invoke('preferences', action, value),
+  onUpdate: (fn) => ipcRenderer.on('update-state', (_, state) => fn(state)),
+  remember: (id, file) => ipcRenderer.invoke('remember', id, webUtils.getPathForFile(file)),
+  locate: (id) => ipcRenderer.invoke('locate', id),
   assets: (action, id) => ipcRenderer.invoke('assets', action, id),
   skill: (target, action) => ipcRenderer.invoke('skill', target, action),
   theme: (mode) => ipcRenderer.send('theme', mode),

@@ -1,3 +1,4 @@
+import { sketch } from './legacy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -5,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { buildCli } from '../scripts/build-cli.js';
-import { sketch, uid } from '../domain/score.js';
+import { uid } from '../domain/score.js';
 import { checkProposal } from '../domain/proposal.js';
 
 test('independent CLI without PATH, GUI, Python or media', (t) => {

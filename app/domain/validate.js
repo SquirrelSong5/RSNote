@@ -62,6 +62,8 @@ export function validate(data) {
   for (const tr of q.tracks) {
     check(
       label(tr.name) &&
+        (tr.group === undefined ||
+          (typeof tr.group === 'string' && tr.group.trim().length > 0 && tr.group.length <= 40)) &&
         int(tr.i, 0, 19) &&
         Array.isArray(tr.clips) &&
         tr.clips.length <= 30000 &&

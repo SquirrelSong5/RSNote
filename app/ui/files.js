@@ -191,7 +191,7 @@ async function readInput(f) {
       state.library = null;
       state.z = Math.max(7, state.z);
       chooseTrack(a.track);
-      if (curr().aux) state.fold = false;
+      state.folded.delete(curr().group || (curr().aux ? '延音辅助' : ''));
       state.edit = null;
       state.sel = [];
       state.selected = a.ids;
@@ -208,6 +208,7 @@ async function readInput(f) {
     if (ext === 'rsn' || ext === 'bak') {
       const { project: q, view } = validate(JSON.parse(await f.text()));
       q.id = uid();
+      await window.desktop.remember(q.id, f);
       await enter(q, view);
       return;
     }
@@ -254,6 +255,7 @@ async function readInput(f) {
       q.name = name;
       createProject(q);
     }
+    if (inside && !proxy) $('#toast').hidden = true;
     if (proxy) tip('已载入 24 kHz 单声道试听副本，原文件保持不变');
   } catch (err) {
     alert('无法导入。' + err.message);

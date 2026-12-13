@@ -73,9 +73,6 @@ header .theme-switch {
     margin-top: 18px;
   }
 }
-[data-theme='light'] #landscape {
-  filter: invert(1) sepia(0.08) hue-rotate(175deg);
-}
 [data-theme='light'] .feature:after {
   background: linear-gradient(transparent, #f1f2f4 86%);
 }

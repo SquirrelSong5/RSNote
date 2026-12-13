@@ -6,7 +6,6 @@ import { assets, mediaAt } from '../native/minecraft.js';
 import { serialize, hash, atomic, Drafts } from '../native/storage.js';
 import {
   blank,
-  sketch,
   uid,
   note,
   track,
@@ -92,6 +91,7 @@ function summary({ project: p, view }, start = 0, end = Infinity, r) {
       mute: t.mute,
       solo: t.solo,
       aux: t.aux,
+      group: t.group,
       notes: notes(t).length,
       clips: t.clips.map((c, k) => ({ index: k + 1, id: c.id, start: c.a, end: c.b })),
     })),
@@ -251,11 +251,10 @@ export async function workflow(cmd, args, v) {
     return { hits: ns.length, ...writeNew(out, data, dry) };
   }
   if (cmd === 'new') {
-    if (v.template === 'sketch') doc.project = sketch();
-    else if (v.template === 'sample') {
+    if (v.template === 'sample') {
       doc.project = sampleProject();
     } else if (v.template !== undefined && v.template !== 'blank')
-      throw Error('模板为 blank、sketch 或 sample');
+      throw Error('模板为 blank 或 sample');
     if (v.name !== undefined) doc.project.name = v.name;
   }
   if (cmd === 'edit') {

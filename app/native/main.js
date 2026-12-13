@@ -1,5 +1,11 @@
 import { shell, nativeTheme, app, BrowserWindow, ipcMain, dialog, Menu, session } from 'electron';
-import { join, extname } from 'node:path';
+import { join, extname, dirname } from 'node:path';
+import { existsSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { Updates } from './updates.js';
+import { Preferences } from './preferences.js';
 
 import { pathToFileURL } from 'node:url';
 import { Drafts, atomic, serialize, hash } from './storage.js';
@@ -10,6 +16,34 @@ if (process.platform === 'win32') app.setAppUserModelId('RSNote.Desktop');
 const root = app.getAppPath(),
   page = pathToFileURL(join(root, 'ui/index.html')).href;
 const profile = app.getPath('userData');
+const prefs = new Preferences(profile, app.getPath('documents'));
+const updates = new Updates({
+  current: app.getVersion(),
+  dir: join(profile, 'updates'),
+  notify: (state) => {
+    if (win && !win.isDestroyed()) win.webContents.send('update-state', state);
+  },
+});
+let installing = false;
+function autoCheck() {
+  if (app.isPackaged && prefs.settings.auto && updates.status.phase !== 'ready')
+    void updates.check();
+}
+async function launchUpdate(path) {
+  if (
+    process.platform === 'win32' &&
+    existsSync(join(dirname(process.execPath), 'Uninstall.exe'))
+  ) {
+    const child = spawn(path, ['/S', '/UPDATE=' + process.pid], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    await once(child, 'spawn');
+    child.unref();
+  } else if (await shell.openPath(path)) throw Error('无法打开安装包');
+  win.destroy();
+}
 const drafts = new Drafts(join(profile, 'drafts')),
   saved = new Map();
 let win,
@@ -38,9 +72,58 @@ handle('assets', (action, id) => assets(profile, action, id, legacy));
 handle('draft', (data) => drafts.write(data));
 handle('recent', () => drafts.recent());
 handle('read', (id) => drafts.read(id));
+handle('remember', (id, path) => prefs.remember(id, path));
+handle('locate', async (id) => {
+  const path = await prefs.locate(id);
+  if (!path) return false;
+  shell.showItemInFolder(path);
+  return true;
+});
+handle('preferences', async (action, value) => {
+  switch (action) {
+    case 'choose': {
+      const result = await dialog.showOpenDialog(win, {
+        title: '默认工程保存目录',
+        defaultPath: prefs.settings.directory,
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (!result.canceled) await prefs.change({ directory: result.filePaths[0] });
+      break;
+    }
+    case 'reset':
+      await prefs.change({ directory: prefs.documents });
+      break;
+    case 'folder':
+      if (
+        !(await stat(prefs.settings.directory)).isDirectory() ||
+        (await shell.openPath(prefs.settings.directory))
+      )
+        throw Error('无法打开目录，请重新选择');
+      break;
+    case 'auto':
+      await prefs.change({ auto: value });
+      if (value) autoCheck();
+      else updates.cancel();
+      break;
+    case 'check':
+      void updates.check();
+      break;
+    case 'install':
+      if (updates.status.phase === 'ready' && !closing && ready) {
+        installing = true;
+        win.close();
+      }
+      break;
+    case 'get':
+      break;
+    default:
+      throw Error('设置操作无效');
+  }
+  return { ...prefs.settings, update: updates.status };
+});
 async function choose(name, ext) {
   const result = await dialog.showSaveDialog(win, {
-    defaultPath: name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_'),
+    defaultPath: join(prefs.settings.directory, name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')),
     filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
   });
   if (result.canceled) return;
@@ -55,6 +138,7 @@ handle('save', async (data, as) => {
   if (!path) return false;
   await atomic(path, text, { backup: true, expected: previous?.digest });
   saved.set(id, { path, digest: hash(text) });
+  await prefs.remember(id, path);
   return true;
 });
 handle('output', async (name, data) => {
@@ -76,7 +160,12 @@ ipcMain.on('ready', (event) => {
 ipcMain.on('flushed', (event, ok) => {
   if (trusted(event) && closing) {
     closing = false;
-    if (ok === true) win.destroy();
+    const install = installing;
+    installing = false;
+    if (ok === true) {
+      if (install) void updates.install(launchUpdate);
+      else win.destroy();
+    }
   }
 });
 const overlay = (light) => ({
@@ -182,6 +271,8 @@ else {
       }
     }
     createWindow();
+    setTimeout(autoCheck, 3000).unref();
+    setInterval(autoCheck, 6 * 3600000).unref();
   });
   app.on('window-all-closed', () => app.quit());
 }

@@ -15,7 +15,7 @@ try {
   const p = await app.firstWindow();
   p.setDefaultTimeout(4000);
   const click = (a) => p.click('[data-a="' + a + '"]');
-  await click('sketch');
+  await click('sample');
   await click('more');
   const playButton = await p.locator('[data-a=play]').elementHandle();
   await click('play');

@@ -2,7 +2,7 @@
   "name": "rsnote",
   "productName": "RSNote",
   "private": true,
-  "version": "1.2.2",
+  "version": "1.3.0",
   "main": "native/main.js",
   "type": "module",
   "scripts": {

@@ -41,7 +41,7 @@ function changeView(write, t) {
   state.selected = [];
   state.edit = null;
   state.tool = 'pen';
-  if (curr().aux) state.fold = false;
+  state.folded.delete(curr().group || (curr().aux ? '延音辅助' : ''));
   if (write && state.z < 7) {
     let center =
       t ??

@@ -1,4 +1,5 @@
-import { listHeader, auxHead, trackHead } from './tracks.js';
+import { trackRows } from './groups.js';
+import { listHeader, trackHead } from './tracks.js';
 import { peaks, audioRef, playing } from './audio.js';
 import { tint } from './instruments.js';
 import { clipSpans, vis, fmt, heard, all, clamp } from '../domain/score.js';
@@ -278,22 +279,11 @@ function graphic(c, r) {
 function arrange(lines) {
   const arr = $('#arrange'),
     old = arr.scrollTop;
-  let html = '',
-    aux = false;
   const source = state.before && state.trial ? state.trial.s : state.p;
-  state.p.tracks.forEach((tr, r) => {
-    if (tr.aux && !aux) {
-      aux = true;
-      html +=
-        '<div class="tr aux">' +
-        auxHead() +
-        '<div class="strip">' +
-        lines +
-        selBox() +
-        '</div></div>';
-    }
-    if (tr.aux && state.fold) return;
-    html +=
+  const html = trackRows(
+    (head) =>
+      '<div class="tr aux">' + head + '<div class="strip">' + lines + selBox() + '</div></div>',
+    (tr, r) =>
       '<div class="tr lane ' +
       (r === state.focus ? 'focused ' : '') +
       (!heard(r, state.p) ? 'mutedTrack' : '') +
@@ -305,8 +295,8 @@ function arrange(lines) {
       lines +
       source.tracks[r].clips.map((c) => graphic(c, r)).join('') +
       selBox() +
-      '</div></div>';
-  });
+      '</div></div>',
+  );
   arr.innerHTML =
     html +
     (!all(state.p).length

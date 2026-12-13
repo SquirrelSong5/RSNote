@@ -30,19 +30,41 @@ try {
   };
   await page.waitForSelector('[data-a=new]');
   assert.equal(await page.locator('.feature h2').innerText(), '山谷来信');
+  assert.equal(await page.locator('#entries .entry').count(), 3);
+  await app.evaluate(({ dialog, shell }, directory) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] });
+    shell.showItemInFolder = (file) => {
+      globalThis.revealed = file;
+    };
+    shell.openPath = async (path) => {
+      globalThis.opened = path;
+      return '';
+    };
+  }, profile);
+  await page.click('#settings');
+  await page.waitForSelector('#pref-version:not(:empty)');
+  await shot('软件设置');
+  await page.uncheck('#pref-auto');
+  await page.click('#pref-choose');
+  await page.waitForFunction(
+    (dir) => document.querySelector('#pref-path').textContent === dir,
+    profile,
+  );
+  await page.click('#pref-folder');
+  await page.click('[data-look=light]');
+  await page.click('[data-look=dark]');
+  await click('dismiss');
+  assert.equal(await app.evaluate(() => globalThis.opened), profile);
   assert.ok(!(await page.locator('body').innerText()).includes('↗'));
   await shot('公开版首页');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.locator('.feature').hover({ position: { x: 90, y: 180 } });
-  await page.waitForFunction(
-    () =>
-      document.querySelector('#landscape canvas').style.transform !== 'translate3d(0px, 0px, 0px)',
-  );
+  await page.waitForSelector('#landscape canvas[data-motion=on]');
   await page.click('#listen');
   await page.waitForFunction(() =>
-    document.querySelector('#sample-time').textContent.startsWith('00:01 /'),
+    /^00:(0[1-9]|[1-3]\d) \//.test(document.querySelector('#sample-time').textContent),
   );
-  await page.waitForSelector('.glint');
+  await page.locator('.feature').hover({ position: { x: 250, y: 310 } });
   await shot('原创试听');
   await page.click('#listen');
   assert.equal(await page.locator('#listen').innerText(), '继续');
@@ -56,7 +78,7 @@ try {
     (p) => document.querySelector('#sample-progress').style.transform !== p,
     paused,
   );
-  assert.equal(await page.locator('.glint').count(), 0);
+  await page.waitForSelector('#landscape canvas[data-motion=off]');
   await click('sample');
   await page.waitForSelector('#grid');
   assert.equal(await page.locator('.rail .cube').count(), 8);
@@ -93,9 +115,17 @@ try {
   );
   const project = join(profile, 'version.rsn');
   await app.evaluate(({ dialog }, filePath) => {
-    dialog.showSaveDialog = async () => ({ filePath });
+    dialog.showSaveDialog = async (_, opts) => {
+      globalThis.suggested = opts.defaultPath;
+      return { filePath };
+    };
   }, project);
-  await click('save');
+  await click('menu:0');
+  await click('locate');
+  await page.click('dialog [type=submit]');
+  await page.waitForSelector('dialog', { state: 'hidden' });
+  assert.ok((await app.evaluate(() => globalThis.suggested)).startsWith(profile));
+  assert.equal(await app.evaluate(() => globalThis.revealed), project);
   await page.waitForTimeout(500);
   assert.equal(JSON.parse(readFileSync(project, 'utf8')).project.gameVersion, '26.1.2');
   await click('home');
@@ -124,15 +154,27 @@ try {
   await row.click();
   await page.waitForSelector('#grid');
   assert.match(await page.locator('#project').innerText(), /26\.1\.2/);
+  const copy = join(profile, 'copy.rsn');
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ filePath });
+  }, copy);
+  await click('menu:0');
+  await click('saveas');
+  await page.waitForSelector('#toast:not([hidden])');
+  await click('menu:0');
+  await click('locate');
+  await page.waitForFunction(() => document.querySelector('#popup').hidden);
+  await page.waitForTimeout(150);
+  assert.equal(await app.evaluate(() => globalThis.revealed), copy);
   await click('home');
   await page.waitForSelector('[data-a=new]');
-  await click('sketch');
+  await click('sample');
   await page.waitForSelector('#grid');
   await click('play');
   await page.waitForTimeout(350);
   await click('play');
   await shot('内置音色试听');
-  assert.equal(await page.locator('.rail .cube').count(), 4);
+  assert.equal(await page.locator('.rail .cube').count(), 8);
   const path = join(profile, 'mix.wav');
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ filePath });
@@ -146,6 +188,36 @@ try {
       .subarray(44)
       .some((x) => x),
   );
+  await click('group');
+  await page.fill('#group-name', '旋律组');
+  await page.check('.members input[value="2"]');
+  await shot('新建分组');
+  await page.click('dialog [type=submit]');
+  await click('fold:0');
+  assert.equal(await page.locator('.rail .cube').count(), 6);
+  await click('fold:0');
+  await click('groupmute:0');
+  assert.equal(await page.locator('.lane .ms.on').count(), 2);
+  await click('groupmute:0');
+  await click('arrange');
+  const chooser = page.waitForEvent('filechooser');
+  await click('reference');
+  await (await chooser).setFiles(path);
+  await page.waitForSelector('#refwave');
+  await click('mode:mix');
+  await shot('原曲与分组');
+  await click('home');
+  await page.waitForSelector('#recent button');
+  await page.locator('#recent button').first().click();
+  await page.waitForSelector('#refwave');
+  await click('groupedit:0');
+  await page.fill('#group-name', '编曲');
+  await page.click('dialog [type=submit]');
+  await page.getByText('编曲', { exact: true }).waitFor();
+  await click('groupedit:0');
+  await page.click('#ungroup');
+  assert.equal(await page.locator('.group-rail').count(), 0);
+  assert.equal(await page.locator('.rail .cube').count(), 8);
   await click('home');
   await page.waitForSelector('[data-a=new]');
   if (existsSync('test-output/official/versions/26.1.2.json')) {

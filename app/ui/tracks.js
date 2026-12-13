@@ -1,3 +1,4 @@
+import { trackRows } from './groups.js';
 import { currentNotes } from './workspace.js';
 import { esc, btn, on, ic, $ } from './dom.js';
 import { tint, instrumentMark, cube, shelfButton } from './instruments.js';
@@ -35,27 +36,18 @@ function trackHead(r) {
     '</div>'
   );
 }
-function auxHead() {
-  const list = state.p.tracks.filter((q) => q.aux);
-  return (
-    '<div class="rail">' +
-    btn(
-      'fold',
-      ic('down', 15) + '延音辅助　' + list.length,
-      '折叠或展开辅助声部',
-      state.fold ? 'fold' : '',
-    ) +
-    '<div class="fill"></div>' +
-    btn('auxmute', 'M', '整组静音', on(list.every((q) => q.mute))) +
-    '</div>'
-  );
-}
 function listHeader() {
   return (
-    '<div class="listHead"><b>音轨</b><small>' +
-    state.p.tracks.length +
-    '</small><div class="fill"></div>' +
-    btn('add', ic('plus', 15) + '添加音轨', '添加音轨', 'add', !!state.trial) +
+    '<div class="listHead tools">' +
+    btn(
+      'reference',
+      ic('wave', 15) + (state.p.ref ? '更换原曲' : '添加原曲'),
+      state.p.ref ? '更换原曲' : '添加原曲',
+      'add',
+      !!state.trial,
+    ) +
+    btn('group', ic('plus', 14) + '新建分组', '新建分组', 'add', !!state.trial) +
+    btn('add', ic('plus', 14) + '添加音轨', '添加音轨', 'add', !!state.trial) +
     '</div>'
   );
 }
@@ -89,15 +81,9 @@ function sidebar() {
     else $('.tone.on').scrollIntoView({ block: 'nearest' });
     return;
   }
-  let list = '',
-    aux = false;
-  state.p.tracks.forEach((tr, r) => {
-    if (tr.aux && !aux) {
-      list += '<div class="tr aux">' + auxHead() + '</div>';
-      aux = true;
-    }
-    if (tr.aux && state.fold) return;
-    list +=
+  const list = trackRows(
+    (head) => '<div class="tr aux">' + head + '</div>',
+    (tr, r) =>
       '<div class="tr lane ' +
       (state.focus === r ? 'focused ' : '') +
       (!heard(r, state.p) ? 'mutedTrack' : '') +
@@ -105,8 +91,8 @@ function sidebar() {
       r +
       '">' +
       trackHead(r) +
-      '</div>';
-  });
+      '</div>',
+  );
   box.innerHTML =
     listHeader() +
     (state.p.ref
@@ -122,4 +108,4 @@ function sidebar() {
   $('.trackRows').scrollTop = prev;
 }
 
-export { listHeader, auxHead, trackHead, sidebar };
+export { listHeader, trackHead, sidebar };

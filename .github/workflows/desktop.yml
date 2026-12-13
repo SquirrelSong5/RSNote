@@ -84,6 +84,7 @@ jobs:
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
+          RSNOTE_UPDATE_SIGNING_KEY: ${{ secrets.RSNOTE_UPDATE_SIGNING_KEY }}
         run: |
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
@@ -91,10 +92,12 @@ jobs:
           base="RSNote-Setup-${tag#v}"
           files=("$base-x64.exe" "$base-arm64.pkg" "$base-x64.pkg")
           sha256sum "${files[@]}" > SHA256SUMS.txt
+          node ../app/scripts/sign-release.js
+          unset RSNOTE_UPDATE_SIGNING_KEY
           gh release create "$tag" --verify-tag --draft --title "RSNote ${tag#v}" --notes-file ../docs/release.md
-          gh release upload "$tag" "${files[@]}" SHA256SUMS.txt
+          gh release upload "$tag" "${files[@]}" SHA256SUMS.txt SHA256SUMS.txt.sig
           gh release view "$tag" --json assets > "$RUNNER_TEMP/assets.json"
-          for file in "${files[@]}" SHA256SUMS.txt; do
+          for file in "${files[@]}" SHA256SUMS.txt SHA256SUMS.txt.sig; do
             hash=$(sha256sum "$file" | cut -d ' ' -f1)
             jq -e --arg file "$file" --arg hash "sha256:$hash" '.assets[] | select(.name==$file and .state=="uploaded" and .digest==$hash)' "$RUNNER_TEMP/assets.json"
           done

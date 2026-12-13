@@ -1,7 +1,7 @@
+import { sketch } from './legacy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sketch,
   uid,
   note,
   clip,

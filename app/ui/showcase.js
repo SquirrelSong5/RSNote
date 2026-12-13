@@ -5,9 +5,7 @@ import { audition } from './audio.js';
 import { lightNote, clearLights } from './landscape.js';
 
 const demo = sampleProject(),
-  notes = all(demo)
-    .filter((n) => n.r < 2)
-    .sort((a, b) => a.t - b.t);
+  notes = all(demo).sort((a, b) => a.t - b.t);
 const button = $('#listen'),
   timer = $('#sample-time'),
   meter = $('#sample-progress');

@@ -6,6 +6,7 @@ InstProgressFlags smooth
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "WinMessages.nsh"
+!include "FileFunc.nsh"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RSNote"
 Name "RSNote"
 OutFile "${OUT}"
@@ -24,6 +25,7 @@ InstallDirRegKey HKCU "${KEY}" "InstallLocation"
 !define MUI_FINISHPAGE_TEXT "从开始菜单打开 RSNote，试听《山谷来信》，或新建自己的工程。$\r$\n$\r$\n在新终端运行 rsnote doctor 检查命令行。"
 !define MUI_ABORTWARNING
 Var DesktopLink
+Var UpdatePid
 BrandingText "RSNote  ${VERSION}"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
@@ -37,6 +39,25 @@ BrandingText "RSNote  ${VERSION}"
 Function .onInit
   StrCpy $DesktopLink "no"
   ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
+  ${GetParameters} $1
+  ${GetOptions} $1 "/UPDATE=" $UpdatePid
+  ${If} $UpdatePid != ""
+    ${If} $0 == ""
+    ${OrIf} $0 != $INSTDIR
+      SetErrorLevel 1
+      Abort
+    ${EndIf}
+    ; Wait for draft flush and process exit before replacing any application files.
+    System::Call 'kernel32::OpenProcess(i 0x100000, i 0, i $UpdatePid) p.r2'
+    ${If} $2 != 0
+      System::Call 'kernel32::WaitForSingleObject(p r2, i 60000) i.r3'
+      System::Call 'kernel32::CloseHandle(p r2)'
+      ${If} $3 != 0
+        SetErrorLevel 1
+        Abort
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
   ${If} $0 == ""
   ${AndIf} $INSTDIR == "D:\Program Files\RSNote"
   ${AndIfNot} ${FileExists} "D:\*.*"
@@ -100,7 +121,10 @@ Section "RSNote 编辑器与命令行" Core
 SectionEnd
 
 Section "创建桌面快捷方式" Desktop
-  StrCpy $DesktopLink "yes"
+  ${If} $UpdatePid == ""
+  ${OrIf} ${FileExists} "$DESKTOP\RSNote.lnk"
+    StrCpy $DesktopLink "yes"
+  ${EndIf}
 SectionEnd
 
 Section -Register
@@ -125,6 +149,10 @@ Section -Register
   ${EndIf}
   SetDetailsPrint both
   DetailPrint "安装完成"
+  ${If} $UpdatePid != ""
+    SetOutPath "$INSTDIR"
+    Exec '"$INSTDIR\RSNote.exe"'
+  ${EndIf}
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN

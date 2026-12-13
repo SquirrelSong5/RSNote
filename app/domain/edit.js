@@ -19,7 +19,7 @@ export const operations = {
   project: 'name bpm meter origin shift gameVersion',
   view: 'range loop guide focus cursor writing beat pro z scroll',
   'track.add': 'name voice',
-  'track.set': 'track name voice mute solo aux',
+  'track.set': 'track name voice mute solo aux group',
   'track.copy': 'track name',
   'track.move': 'track to',
   'track.delete': 'track',
@@ -129,6 +129,11 @@ function mutate({ project: p, view }, o) {
   }
   if (op === 'track.set') {
     assign(tr, o, 'name mute solo aux');
+    if (o.group !== undefined) {
+      delete tr.aux;
+      if (o.group === null) delete tr.group;
+      else tr.group = o.group;
+    }
     if (i !== undefined) tr.i = i;
     return;
   }

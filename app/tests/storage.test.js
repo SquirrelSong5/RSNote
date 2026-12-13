@@ -1,10 +1,11 @@
+import { sketch } from './legacy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Drafts, hash, atomic, serialize } from '../native/storage.js';
-import { uid, sketch } from '../domain/score.js';
+import { uid } from '../domain/score.js';
 test('atomic backup, external conflict, damaged draft and traversal', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'rsnote-test-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

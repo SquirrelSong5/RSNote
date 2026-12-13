@@ -20,12 +20,12 @@ try {
     await p.waitForTimeout(180);
     await p.screenshot({ path: 'test-output/shots/' + name + '.png', scale: 'css' });
   };
-  await p.waitForSelector('[data-a=sketch]');
+  await p.waitForSelector('[data-a=sample]');
   await shot('深色首页');
   await p.click('#home .theme-switch');
   assert.equal(await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource), 'light');
   await shot('浅色首页');
-  await p.click('[data-a=sketch]');
+  await p.click('[data-a=sample]');
   await p.waitForSelector('#grid');
   await shot('浅色编辑器');
   await p.click('[data-a=add]');
@@ -43,7 +43,7 @@ try {
 const reopened = await _electron.launch(options);
 try {
   const p = await reopened.firstWindow();
-  await p.waitForSelector('[data-a=sketch]');
+  await p.waitForSelector('[data-a=sample]');
   assert.equal(await p.locator('html').getAttribute('data-theme'), 'light');
   console.log('Home, studio, picker and theme persistence OK');
 } finally {

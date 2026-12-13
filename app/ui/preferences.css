@@ -1,0 +1,140 @@
+dialog:has(#preferences) {
+  width: 570px;
+  --edge: light-dark(#d9dde4, #414144);
+  --dim: light-dark(#5a626c, #aaa);
+  --well: light-dark(#f3f5f8, #212123);
+}
+#preferences {
+  font-size: 14px;
+}
+#preferences section {
+  padding: 17px 1px;
+  border-bottom: 1px solid var(--edge);
+}
+#preferences section:first-child {
+  padding-top: 4px;
+}
+#preferences section:last-child {
+  border: 0;
+  padding-bottom: 4px;
+}
+#preferences h4 {
+  color: var(--dim);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  margin: 0 0 11px;
+  font-size: 12px;
+}
+.pref-line,
+.themes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pref-line > strong,
+.pref-line > div:first-child {
+  margin-right: auto;
+}
+.pref-line strong {
+  font-weight: 500;
+}
+.pref-line button {
+  border: 1px solid var(--edge);
+  padding: 0 13px;
+  flex: none;
+  height: 33px;
+  font-size: 13px;
+}
+.pref-line button:not(.white) {
+  background: var(--well);
+}
+.pref-line button:hover {
+  border-color: var(--dim);
+}
+#pref-reset {
+  font-size: 12px;
+  background: none;
+  border: 0;
+  color: var(--dim);
+  height: 24px;
+  padding: 0 4px;
+}
+#pref-reset:hover {
+  color: inherit;
+}
+#pref-path {
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: var(--well);
+  flex: 1;
+  overflow-wrap: anywhere;
+  user-select: text;
+  font: 12px/1.55 var(--mono);
+}
+.pref-line.path {
+  margin: 8px 0;
+}
+#pref-folder {
+  padding: 0;
+  width: 37px;
+}
+#preferences small {
+  display: block;
+  font-size: 12px;
+  color: var(--dim);
+  line-height: 1.6;
+  margin-top: 5px;
+}
+.themes {
+  gap: 2px;
+  background: var(--well);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  padding: 3px;
+}
+.themes button {
+  height: 27px;
+  border: none;
+  padding-inline: 20px;
+  color: var(--dim);
+}
+.themes button[aria-pressed='true'] {
+  background: light-dark(#fff, #454548);
+  color: inherit;
+  box-shadow: 0 1px 3px #0002;
+}
+#pref-auto {
+  appearance: none;
+  width: 35px;
+  height: 21px;
+  padding: 3px;
+  border: none;
+  border-radius: 15px;
+  cursor: pointer;
+  background: #777;
+}
+#pref-auto:checked {
+  background: #ce3d52;
+}
+#pref-auto:before {
+  content: '';
+  display: block;
+  background: #fff;
+  border-radius: 50%;
+  width: 15px;
+  height: 15px;
+}
+#pref-auto:checked:before {
+  transform: translateX(14px);
+}
+.pref-line.version {
+  margin-top: 18px;
+  padding: 13px 15px;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+}
+#settings.ready {
+  background: light-dark(#fee8ec, #4c252d);
+  color: light-dark(#972236, #ffabb4);
+  border-color: #f1576855;
+}

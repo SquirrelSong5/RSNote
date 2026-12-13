@@ -1,3 +1,4 @@
+import { sketch } from './legacy.js';
 import { _electron } from 'playwright-core';
 import { resolve, join } from 'node:path';
 import {
@@ -11,7 +12,7 @@ import {
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { readNbs } from '../domain/codecs.js';
-import { all, sketch, uid } from '../domain/score.js';
+import { all, uid } from '../domain/score.js';
 mkdirSync('test-output/shots', { recursive: true });
 const profile = mkdtempSync(resolve('test-output/package-'));
 const executablePath = resolve(process.env.RSNOTE_DIST || 'release/RSNote-win-x64', 'RSNote.exe');

@@ -10,7 +10,7 @@ export function assistantDialog() {
     <p class="skill-path" role="status">正在检查安装位置…</p>
     <div class="choice-caption">在新终端试用</div>
     <pre class="cli-example">rsnote doctor
-rsnote new --game 26.1.2 --template sketch --out demo.rsn
+rsnote new --game 26.1.2 --template sample --out demo.rsn
 rsnote play demo.rsn</pre>
     <p>所有助手共用同一份 SKILL.md，仅安装到所选目录。已有同名文件时保留原内容。</p>`,
     async () => {

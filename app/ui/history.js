@@ -78,7 +78,7 @@ async function undo(re = false) {
   state.sel = state.sel.filter(findClip);
   state.selected = [];
   if (state.edit && !curr().clips.some((c) => c.id === state.edit)) state.edit = null;
-  if (curr().aux) state.fold = false;
+  state.folded.delete(curr().group || (curr().aux ? '延音辅助' : ''));
   state.library = null;
   changed();
   revealTrack();

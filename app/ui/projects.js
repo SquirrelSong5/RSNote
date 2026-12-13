@@ -47,7 +47,7 @@ async function enter(q, view = {}) {
   state.future = [];
   state.dirty = false;
   state.collapsed = false;
-  state.fold = !curr().aux;
+  state.folded = new Set(!curr().aux ? ['延音辅助'] : []);
   state.tool = 'pen';
   $('#home').hidden = true;
   $('#studio').hidden = false;
@@ -142,6 +142,7 @@ async function save(as = false) {
     render();
     tip('工程已保存');
     autosave();
+    return true;
   }
 }
 window.desktop.onClose(async () => {

@@ -8,7 +8,7 @@ import skill from '../skills/rsnote/SKILL.md';
 
 const help = `RSNote ${manifest.version} · 红石音乐命令行
 
-  rsnote new --game 26.1.2 --template blank|sketch|sample [--name 名称] --out 新.rsn
+  rsnote new --game 26.1.2 --template blank|sample [--name 名称] --out 新.rsn
   rsnote edit 工程.rsn --ops 操作.json --out 新.rsn   （--ops - 从标准输入读取）
   rsnote schema                         列出全部编曲操作与示例
   rsnote import 素材 (--game 26.1.2 或 --into 工程.rsn) [--track N --voice ID] --out 新.rsn

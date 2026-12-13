@@ -15,7 +15,7 @@ const state = {
   guide: -1,
   pro: false,
   beat: false,
-  fold: true,
+  folded: new Set(),
   trial: null,
   before: false,
   mode: 'rs',

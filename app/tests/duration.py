@@ -109,9 +109,9 @@ def run():
     stretch(2,-14);check(2,1)
     m.click(*pos(10,12));stretch(2,20);check(2,8);check(10,1)
     m.click(*pos(10,12),button='right');check(2,8)
-    click('home');click('sketch');page.wait_for_selector('#grid')
+    click('home');click('sample');page.wait_for_selector('#grid')
     z=page.locator('#grid').evaluate("el=>parseFloat(el.style.getPropertyValue('--z'))")
-    check(0,8);check(12,10);check(30,7);check(45,8)
+    check(0,5);check(6,1);check(9,5)
     page.wait_for_selector('#toast',state='hidden')
     shot('琴格延音')
     click('brush');shot('乐器色谱')
@@ -123,10 +123,10 @@ def run():
     assert len(set(paths))==len(set(colors))==20
     def tile_color(t):
         return page.locator(f'[data-tick="{t}"]').first.evaluate("e=>e.style.getPropertyValue('--tone')")
-    assert tile_color(0)==colors[0] and tile_color(12)==colors[2]
+    assert tile_color(0)==colors[0] and tile_color(6)==colors[0]
     assert page.locator('[data-voice="2"]').get_attribute('title').find('黏土块')>=0
-    click('libraryBack');click('arrange');shot('彩色编排')
-    assert page.locator('[data-r="0"] .clip path').count()==2
+    click('libraryBack');click('arrange');click('fit');shot('彩色编排')
+    assert page.locator('[data-r="0"] .clip path').count()==4
     click('add')
     assert page.locator('.bank .instrumentMark').evaluate_all('els=>els.map(e=>e.getAttribute("stroke"))')==colors
     assert page.locator('.bank small').all_text_contents()==labels

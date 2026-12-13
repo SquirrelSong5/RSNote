@@ -21,6 +21,18 @@ if ($LASTEXITCODE -ne 0) { throw 'CLI failed' }
 $env:RSNOTE_DIST = $dir
 node tests/public.js
 if ($LASTEXITCODE -ne 0) { throw 'Client QA failed' }
+# Exercise the updater switch and verify the editor relaunches in the same directory.
+$setupProcess = Start-Process -FilePath $setup -ArgumentList '/S /UPDATE=99999999' -PassThru -WindowStyle Hidden
+if (!$setupProcess.WaitForExit(120000) -or $setupProcess.ExitCode -ne 0) { throw 'Update failed' }
+for ($i=0; $i -lt 60; $i++) {
+  $editor = Get-Process -Name RSNote -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$dir\RSNote.exe" -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+  if ($editor) { break }
+  Start-Sleep -Seconds 1
+}
+if (!$editor) { throw 'Update did not relaunch editor' }
+Start-Sleep -Seconds 2
+if (!$editor.CloseMainWindow() -or !$editor.WaitForExit(30000)) { throw 'Could not close updated editor' }
+'Automatic update and relaunch OK'
 Set-Content -LiteralPath $desk -Value 'preserve' -NoNewline
 Invoke-Setup $setup "/S /D=$dir"
 if ((Get-Content -LiteralPath $desk -Raw) -ne 'preserve') { throw 'Overwrote user shortcut' }

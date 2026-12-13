@@ -25,7 +25,7 @@ description: 使用本机 rsnote CLI 创作 Minecraft 红石音乐。涉及 RSNo
 以下各段独立使用。把示例文件名和音轨替换为用户指定的输入。
 
 ```sh
-rsnote new --game 26.1.2 --template sketch --out "demo.rsn"
+rsnote new --game 26.1.2 --template sample --out "demo.rsn"
 rsnote inspect "demo.rsn" --track 1 --start 0 --end 2
 rsnote propose "demo.rsn" --track 1 --end 2 --shift 1 --voice flute --out "flute.rsnp"
 rsnote play "demo.rsn" --proposal "flute.rsnp" --end 20

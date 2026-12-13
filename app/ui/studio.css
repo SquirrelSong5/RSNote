@@ -809,3 +809,65 @@ dialog:has(#duration) .dhead b {
     max-height: 116px;
   }
 }
+.listHead.tools {
+  padding: 0 7px;
+  gap: 2px;
+  justify-content: space-between;
+}
+.listHead.tools .add {
+  gap: 3px;
+  padding: 0 3px;
+  flex: none;
+  white-space: nowrap;
+}
+.rail.group-rail {
+  gap: 3px;
+}
+.group-rail button:first-child {
+  margin-right: auto;
+  min-width: 0;
+}
+.group-rail span,
+.members span,
+.members small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-rail small,
+.members small {
+  color: light-dark(#5c6272, #aaa);
+  margin-left: auto;
+}
+#group-name {
+  width: 100%;
+}
+#ungroup {
+  margin-right: auto;
+  color: light-dark(#ae253e, #fa818d);
+}
+.members {
+  max-height: 36vh;
+  overflow: auto;
+}
+.dbody .members label {
+  margin: 0;
+  padding: 9px;
+  cursor: pointer;
+  border-radius: 5px;
+}
+.members label:hover {
+  background: #8882;
+}
+
+@media (max-width: 1180px) {
+  .listHead.tools .add svg {
+    display: none;
+  }
+}
+.group-rail button:first-child {
+  gap: 6px;
+}
+.group-rail button:first-child svg {
+  flex: none;
+}

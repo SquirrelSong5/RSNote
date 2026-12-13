@@ -1,3 +1,5 @@
+import { groupDialog, muteGroup, toggleGroup } from './groups.js';
+import { settings, locateProject } from './preferences.js';
 import { D } from './media.js';
 import { versionDialog } from './versions.js';
 import { assistantDialog } from './assistant.js';
@@ -10,8 +12,8 @@ import { selectRange, pickClips, shiftClips, del, split, moveNotes } from './sel
 import { loadBank, pause, toggle, refreshAudio, mix, preview, seek } from './audio.js';
 import { exportDlg, importFile } from './files.js';
 import { update, undo, length, curr } from './history.js';
-import { rail, scale } from './timeline.js';
-import { blank, sketch, clamp, fmt, pad } from '../domain/score.js';
+import { scale } from './timeline.js';
+import { blank, clamp, fmt, pad } from '../domain/score.js';
 import { createProject, enter, recover, home, save, autosave } from './projects.js';
 import { sampleProject } from '../domain/sample.js';
 import { state } from './session.js';
@@ -22,7 +24,6 @@ $('#entries').innerHTML = [
   ['new', 'plus', '新建工程', 'Ctrl N'],
   ['import', 'import', '导入素材', '音频 / MIDI / NBS'],
   ['open', 'open', '打开工程', 'Ctrl O'],
-  ['sketch', 'keys', '试写四轨小样', '月下小调 · 6 秒'],
 ]
   .map(([a, i, l, k]) =>
     btn(a, ic(i, 20) + '<span>' + l + '</span><small>' + k + '</small>', '', 'entry'),
@@ -34,14 +35,17 @@ function menus(j, el) {
       ['new', '新建工程', 'Ctrl N'],
       ['open', '打开工程', 'Ctrl O'],
       ['import', '导入音频、歌词或乐谱'],
+      ['reference', state.p.ref ? '更换原曲…' : '添加原曲…'],
       ['proposal', '导入外部修改…'],
       null,
       ['rename', '重命名'],
       ['game', '游戏版本', state.p.gameVersion ?? '未设置'],
       ['save', '保存工程文件', 'Ctrl S'],
       ['saveas', '另存为…'],
+      ['locate', '打开工程所在文件夹'],
       ['export', '导出…'],
       null,
+      ['settings', '设置', 'Ctrl ,'],
       ['home', '返回开始页'],
     ],
     [
@@ -120,11 +124,6 @@ function act(action, el) {
       );
     case 'new':
       return createProject(blank());
-    case 'sketch':
-      return enter(sketch(), {
-        guide: 1,
-        z: clamp(Math.floor((innerWidth - rail() - 8) / 62), 8, 40),
-      });
     case 'sample': {
       const z = clamp(Math.floor((innerWidth - 310) / 120), 7, 24);
       return enter(sampleProject(), { z });
@@ -143,6 +142,10 @@ function act(action, el) {
       return menus(r, el);
     case 'dismiss':
       return dlg.close();
+    case 'settings':
+      return settings();
+    case 'locate':
+      return locateProject();
     case 'saveas':
       return save(true);
     case 'save':
@@ -253,17 +256,19 @@ function act(action, el) {
       state.scroll = 0;
       state.z = clamp(viewWidth() / (length() + 5), 0.025, 40);
       break;
+    case 'reference':
+      $('#file').value = '';
+      $('#file').accept = 'audio/*,.mp3,.wav,.flac,.ogg,.m4a';
+      return $('#file').click();
+    case 'group':
+      return groupDialog();
+    case 'groupedit':
+      return groupDialog(r);
     case 'fold':
-      state.fold = !state.fold;
-      if (state.fold && curr().aux) chooseTrack(0);
+      toggleGroup(r);
       break;
-    case 'auxmute': {
-      const list = state.p.tracks.filter((t) => t.aux),
-        m = list.every((t) => t.mute);
-      list.forEach((t) => (t.mute = !m));
-      refreshAudio();
-      break;
-    }
+    case 'groupmute':
+      return muteGroup(r);
     case 'solo':
     case 'mute':
       state.p.tracks[r][a] = !state.p.tracks[r][a];
@@ -286,6 +291,7 @@ function act(action, el) {
       return pop(rect.x, rect.bottom, [
         ['trackname', '重命名音轨'],
         ['instrument:' + r, '更换整轨音色'],
+        ['group', '新建分组…'],
         ['droptrack', '删除音轨', '', state.p.tracks.length === 1],
       ]);
     }
@@ -379,7 +385,7 @@ function act(action, el) {
       return assistantDialog();
     case 'about':
       return modal(
-        'RSNote 1.2',
+        'RSNote 1.3',
         (D.bank ? '本地原版采样' : '内置合成试听 · 示意方块') +
           ' · Java 26.1.2 音符盒。草稿自动保存，关闭前会写盘。',
       );
@@ -418,6 +424,10 @@ document.addEventListener('keydown', (e) => {
   if ($('#studio').inert || dlg.open || e.target.matches('input,select,textarea')) return;
   let k = e.key.toLowerCase(),
     mod = e.ctrlKey || e.metaKey;
+  if (mod && k === ',') {
+    e.preventDefault();
+    return act('settings');
+  }
   if (mod && ['o', 'n'].includes(k)) {
     e.preventDefault();
     return act(k === 'o' ? 'open' : 'new');
