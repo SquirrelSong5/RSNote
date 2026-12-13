@@ -43,11 +43,19 @@ def save(name):
     return json.loads(f.read_text('utf8'))['project']['tracks'][0]['clips']
 def open_file(name):
     click('home');page.wait_for_selector('[data-a=new]');page.locator('#file').set_input_files(out/name)
-    if not name.endswith('.rsn'):submit()
+    if not name.endswith('.rsn'):
+        submit()
+        page.click('[data-choice="26.1.2"]')
+        if page.locator('#offline').is_visible(): page.check('#offline')
+        submit()
     page.wait_for_selector('#grid')
 def run():
     global z
-    click('new');page.wait_for_selector('#grid')
+    click('new')
+    page.click('[data-choice="26.1.2"]')
+    if page.locator('#offline').is_visible(): page.check('#offline')
+    page.click('dialog button[type=submit]')
+    page.wait_for_selector('#grid')
     z=page.locator('#grid').evaluate("el=>parseFloat(el.style.getPropertyValue('--z'))")
     click('brush');page.locator('[data-voice="2"]').click();click('applyTone')
     m.click(*pos(2,12))

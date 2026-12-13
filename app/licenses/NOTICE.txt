@@ -1,0 +1,22 @@
+RSNote and its original code and art are MIT licensed. See ../LICENSE.
+Electron and Chromium licenses accompany the desktop runtime. Node.js and bundled
+dependencies are covered by node.txt. Additional licenses in this directory
+apply to the corresponding components.
+
+The CLI incorporates audiojs decoders and the wasm-audio-decoders modules
+(common, ogg-vorbis, flac, mpg123-decoder), copyright Ethan Halsall (MIT,
+see the MIT terms in simple-yenc.txt). Sources and build instructions:
+https://github.com/audiojs/decode
+https://github.com/eshaz/wasm-audio-decoders
+https://github.com/eshaz/codec-parser
+https://github.com/madebr/mpg123
+https://github.com/xiph
+
+codec-parser (LGPL-3.0-or-later) and mpg123 retain their own licenses.
+Modification, replacement, relinking and reverse engineering for debugging
+modifications of these components are permitted. RSNote's complete build source
+and lockfile are at https://github.com/SquirrelSong5/RSNote . To rebuild the CLI,
+run npm ci in app/, rebuild or replace the codecs in node_modules/@audio as
+desired and run npm run build:cli. No proprietary signing key is required.
+The source tree contains no Minecraft media. Optional assets are fetched by the
+user from Mojang and are not part of this distribution.

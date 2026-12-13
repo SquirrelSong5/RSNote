@@ -1,0 +1,115 @@
+import { _electron } from 'playwright-core';
+import { resolve, join } from 'node:path';
+import { mkdtempSync, mkdirSync, readFileSync, existsSync, copyFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+mkdirSync('test-output/shots', { recursive: true });
+const profile = mkdtempSync(resolve('test-output/public-'));
+const executablePath = resolve(process.env.RSNOTE_DIST || 'release/RSNote-win-x64', 'RSNote.exe');
+const app = await _electron.launch({ executablePath, args: ['--user-data-dir=' + profile] });
+try {
+  const page = await app.firstWindow();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('dialog', async (d) => {
+    errors.push(d.message());
+    await d.accept();
+  });
+  page.setDefaultTimeout(8000);
+  const click = (action) =>
+    page
+      .locator('[data-a="' + action + '"]')
+      .first()
+      .click();
+  const shot = async (id) => {
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: 'test-output/shots/' + id + '.png', scale: 'css' });
+  };
+  await page.waitForSelector('[data-a=new]');
+  assert.equal(await page.locator('.feature h2').innerText(), '月下小调');
+  assert.ok(!(await page.locator('body').innerText()).includes('↗'));
+  await shot('公开版首页');
+  await click('patch');
+  for (const target of ['claude', 'cursor', 'agents', 'codex']) {
+    await page.click('#skill-target [data-choice=' + target + ']');
+    await page.waitForFunction(() => !document.querySelector('#skill-target').inert);
+  }
+  await shot('通用Skill');
+  await click('dismiss');
+  assert.equal(await page.locator('#home [data-a=game]').count(), 0);
+  await click('new');
+  await page.waitForSelector('[data-choice="26.1.2"]');
+  assert.ok(await page.isDisabled('dialog [type=submit]'));
+  if (process.env.RSNOTE_ONLINE) {
+    await page.click('#online');
+    await page.getByText('已刷新').waitFor();
+  }
+  await page.fill('#new-name', '山谷回声');
+  await page.click('[data-choice="26.1.2"]');
+  await shot('选择游戏版本');
+  await page.fill('#query', '26.1.2');
+  assert.equal(await page.locator('#game button').count(), 1);
+  await page.check('#offline');
+  await page.click('dialog [type=submit]');
+  await page.waitForSelector('#grid');
+  await page.waitForFunction(() =>
+    document.querySelector('#project').textContent.includes('26.1.2'),
+  );
+  const project = join(profile, 'version.rsn');
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ filePath });
+  }, project);
+  await click('save');
+  await page.waitForTimeout(500);
+  assert.equal(JSON.parse(readFileSync(project, 'utf8')).project.gameVersion, '26.1.2');
+  await click('home');
+  await page.waitForSelector('#recent button');
+  await page.click('#recent button');
+  await page.waitForSelector('#grid');
+  assert.match(await page.locator('#project').innerText(), /26\.1\.2/);
+  await click('home');
+  await page.waitForSelector('[data-a=new]');
+  await click('demo');
+  await page.waitForSelector('#grid');
+  await click('play');
+  await page.waitForTimeout(350);
+  await click('play');
+  await shot('内置音色试听');
+  assert.equal(await page.locator('.rail .cube').count(), 4);
+  const path = join(profile, 'mix.wav');
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ filePath });
+  }, path);
+  await click('export');
+  await page.selectOption('#format', 'wav');
+  await page.click('dialog button[type=submit]');
+  await page.waitForSelector('dialog', { state: 'hidden' });
+  assert.ok(
+    readFileSync(path)
+      .subarray(44)
+      .some((x) => x),
+  );
+  await click('home');
+  await page.waitForSelector('[data-a=new]');
+  if (existsSync('test-output/official/versions/26.1.2.json')) {
+    mkdirSync(join(profile, 'versions'), { recursive: true });
+    copyFileSync(
+      'test-output/official/versions/26.1.2.json',
+      join(profile, 'versions/26.1.2.json'),
+    );
+    await click('new');
+    await page.click('[data-choice="26.1.2"]');
+    await page.getByText(/已有本地采样/).waitFor();
+    await shot('官方缓存');
+    await page.click('dialog [type=submit]');
+    await page.waitForSelector('#grid');
+    assert.match(await page.locator('#project').innerText(), /26\.1\.2/);
+    await click('home');
+    await page.locator('#file').setInputFiles(project);
+    await page.waitForSelector('#grid');
+    assert.match(await page.locator('#project').innerText(), /26\.1\.2/);
+  }
+  assert.deepEqual(errors, []);
+  console.log('public first launch, assets, skill targets, playback, WAV OK');
+} finally {
+  await app.close();
+}

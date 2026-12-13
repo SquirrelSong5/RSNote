@@ -45,6 +45,9 @@ def tiles():
     return page.locator('#grid [data-n]').evaluate_all('els=>els.map(x=>[+x.dataset.tick,+x.dataset.key,x.dataset.voiceName])')
 def new():
     click('new')
+    page.click('[data-choice="26.1.2"]')
+    if page.locator('#offline').is_visible(): page.check('#offline')
+    page.click('dialog button[type=submit]')
     page.wait_for_selector('#grid')
     assert page.locator('#arrange').is_hidden()
     assert abs(box('#grid')['x']-box('#ruler')['x'])<1
@@ -203,6 +206,9 @@ def more():
         with page.expect_file_chooser() as fc:click('import')
         fc.value.set_files(out/('song.'+fmt))
         if fmt!='wav':page.locator('dialog button[type=submit]').click()
+        page.click('[data-choice="26.1.2"]')
+        if page.locator('#offline').is_visible(): page.check('#offline')
+        page.click('dialog button[type=submit]')
         page.wait_for_selector('#studio')
         if fmt!='wav':assert len(saved_notes(save('re-'+fmt)))==12
         else:

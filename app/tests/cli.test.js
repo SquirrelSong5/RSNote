@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { join, resolve } from 'node:path';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { buildCli } from '../scripts/build-cli.js';
+import { sketch, uid } from '../domain/score.js';
+import { checkProposal } from '../domain/proposal.js';
+
+test('independent CLI without PATH, GUI, Python or media', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'rsnote-cli-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  if (!process.env.RSNOTE_TEST_CLI) buildCli(home);
+  const cli =
+    process.env.RSNOTE_TEST_CLI ||
+    join(home, process.platform === 'win32' ? 'rsnote.exe' : 'rsnote');
+  const env = {
+    HOME: home,
+    USERPROFILE: home,
+    CODEX_HOME: join(home, '.codex'),
+    CLAUDE_CONFIG_DIR: join(home, '.claude'),
+    PATH: '',
+  };
+  if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
+  function call(args, fail = false) {
+    const r = spawnSync(cli, [...args, '--json'], { cwd: home, env, encoding: 'utf8' });
+    assert.equal(r.status, fail ? 1 : 0, r.error?.message || r.stderr || r.stdout);
+    return JSON.parse(fail ? r.stderr : r.stdout);
+  }
+  assert.equal(call(['voices']).length, 20);
+  const { skills } = call(['doctor']);
+  assert.deepEqual(
+    skills.map((s) => s.target),
+    ['agents', 'codex', 'claude', 'cursor'],
+  );
+  for (const { target, status, path } of skills) {
+    assert.equal(status, 'missing');
+    assert.equal(path, join(home, '.' + target, 'skills', 'rsnote'));
+    const args = ['skill', 'install', '--target', target];
+    const file = join(path, 'SKILL.md');
+    assert.equal(call(args).status, 'installed');
+    assert.equal(call(args).status, 'installed');
+    assert.equal(
+      readFileSync(file, 'utf8'),
+      readFileSync(resolve('skills/rsnote/SKILL.md'), 'utf8'),
+    );
+    writeFileSync(file, 'my changes');
+    assert.equal(call(['skill', 'status', '--target', target]).status, 'conflict');
+    assert.ok(call(args, true).error);
+    assert.equal(readFileSync(file, 'utf8'), 'my changes');
+  }
+  assert.ok(call(['skill', 'install', '--target', '../outside'], true).error);
+  const project = { ...sketch(), revision: uid() },
+    file = '小 样.rsn',
+    out = '试改.rsnp';
+  const raw = '\uFEFF' + JSON.stringify({ format: 'RSNote-prototype-1', project });
+  writeFileSync(join(home, file), raw);
+  assert.equal(call([file]).tracks.length, 4);
+  const args = [file, '--track', '1', '--start', '0', '--end', '2'];
+  const info = call(['inspect', ...args]);
+  assert.ok(info.notes.length > 0);
+  const edit = [...args, '--shift', '1', '--voice', 'flute', '--out', out];
+  assert.equal(call(['propose', ...edit, '--dry-run']).notes, info.notes.length);
+  assert.ok(!existsSync(join(home, out)));
+  for (const bad of [
+    [...edit, '--revision', 'old'],
+    [...args, '--voice', 'unknown', '--dry-run'],
+    [...args, '--shift', '-1', '--dry-run'],
+    [...args, '--track', '2'],
+    [file, '--track', '0'],
+    [file, '--voice', 'flute'],
+  ])
+    assert.ok(call(bad, true).error);
+  assert.equal(call([...edit, '--revision', info.revision]).dryRun, false);
+  const patch = readFileSync(join(home, out), 'utf8');
+  checkProposal(JSON.parse(patch), project);
+  assert.ok(call(edit, true).error);
+  assert.equal(readFileSync(join(home, out), 'utf8'), patch);
+  assert.equal(readFileSync(join(home, file), 'utf8'), raw);
+  assert.equal(call(['apply', file, '--proposal', out, '--out', 'after.rsn']).tracks, 4);
+  assert.ok(call(['apply', 'after.rsn', '--proposal', out, '--dry-run'], true).error);
+  assert.ok(call(['new', '--dry-run'], true).error);
+  const initial = call(['new', '--game', '26.1.2', '--name', 'test', '--out', 'a.rsn']);
+  writeFileSync(
+    join(home, 'score.json'),
+    JSON.stringify([
+      { op: 'project', bpm: 120 },
+      { op: 'track.add', voice: 'guitar' },
+      { op: 'clip.add', track: 1, start: 0, end: 20 },
+      { op: 'note.add', track: 1, t: 0, k: 8, tail: { kind: 'repeat', ticks: 6, step: 2 } },
+      { op: 'note.add', track: 1, t: 8, k: 12 },
+      { op: 'note.set', track: 1, start: 8, end: 10, transpose: 2, voice: 'flute' },
+      { op: 'note.copy', track: 1, start: 8, end: 10, to: 2, shift: 4 },
+      { op: 'clip.split', track: 1, clip: 1, at: 7 },
+      { op: 'mark.add', t: 7, name: 'B' },
+      { op: 'view', focus: 1, guide: 2, loop: [0, 20] },
+    ]),
+  );
+  const op = ['edit', 'a.rsn', '--ops', 'score.json', '--revision', initial.revision, '--in-place'];
+  const updated = call(op);
+  assert.ok(call(op, true).error);
+  assert.equal(call(['triggers', 'a.rsn']).length, 5);
+  assert.equal(call(['inspect', 'a.rsn', '--track', '1']).notes[1].k, 14);
+  assert.equal(
+    call(['undo', 'a.rsn', '--in-place', '--revision', updated.revision]).revision,
+    initial.revision,
+  );
+  assert.equal(
+    call(['redo', 'a.rsn', '--in-place', '--revision', initial.revision]).revision,
+    updated.revision,
+  );
+  for (const ext of ['mid', 'nbs', 'wav']) {
+    const path = 'song.' + ext;
+    assert.equal(call(['export', 'a.rsn', '--out', path]).hits, 5);
+    call(['import', path, '--game', '26.1.2', '--out', ext + '.rsn']);
+    if (ext !== 'wav') assert.equal(call(['triggers', ext + '.rsn']).length, 5);
+    else assert.equal(call(['inspect', 'wav.rsn']).reference, path);
+  }
+  writeFileSync(join(home, 'a.lrc'), '[00:00.10]歌词');
+  call(['import', 'a.lrc', '--into', 'a.rsn', '--out', 'lrc.rsn']);
+  assert.deepEqual(call(['lrc.rsn']).lyrics, [[1, '歌词']]);
+  assert.equal(call(['assets', 'status']).version, 'builtin');
+  assert.ok(call(['assets', 'use', '../bad'], true).error);
+  assert.equal(call(['assets', 'use', 'builtin']).count, 0);
+  assert.equal(call(['schema']).example[1].op, 'note.add');
+});

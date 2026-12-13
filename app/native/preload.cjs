@@ -1,8 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('desktop', {
   platform: process.platform,
+  assets: (action, id) => ipcRenderer.invoke('assets', action, id),
+  skill: (target, action) => ipcRenderer.invoke('skill', target, action),
   theme: (mode) => ipcRenderer.send('theme', mode),
-  media: () => ipcRenderer.invoke('media'),
+  media: (game) => ipcRenderer.invoke('media', game),
   draft: (data) => ipcRenderer.invoke('draft', data),
   read: (id) => ipcRenderer.invoke('read', id),
   recent: () => ipcRenderer.invoke('recent'),

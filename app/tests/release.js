@@ -23,6 +23,7 @@ const errors = [],
 async function launch() {
   const app = await _electron.launch({
     executablePath,
+    env: { ...process.env, CODEX_HOME: join(profile, 'codex') },
     args: ['--user-data-dir=' + profile],
     timeout: 16000,
   });
@@ -72,6 +73,16 @@ try {
   );
   await page.waitForSelector('[data-a=new]');
   await shot('桌面首页');
+  await click('patch');
+  await page.click('#skill-target [data-choice=codex]');
+  await page.click('dialog button[type=submit]');
+  await page.getByRole('button', { name: '已安装', exact: true }).waitFor();
+  assert.equal(
+    readFileSync(join(profile, 'codex/skills/rsnote/SKILL.md'), 'utf8'),
+    readFileSync('skills/rsnote/SKILL.md', 'utf8'),
+  );
+  await shot('命令行与Skill');
+  await click('dismiss');
   const legacy = join(profile, 'legacy.rsn');
   writeFileSync(
     legacy,
@@ -83,8 +94,8 @@ try {
   await click('save');
   await wait(() => existsSync(rsn));
   assert.equal(all(saved()).length, 70);
-  execFileSync('python', [
-    'rsnote.py',
+  execFileSync(resolve(executablePath, '../bin/rsnote.exe'), [
+    'propose',
     rsn,
     '--track',
     '1',

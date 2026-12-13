@@ -3,7 +3,7 @@ import { autosave } from './projects.js';
 import { render, revealTrack } from './workspace.js';
 import { uid } from '../domain/score.js';
 import { tip } from './dom.js';
-import { audioRef, hush, refreshAudio, decodeRef } from './audio.js';
+import { loadBank, pause, audioRef, hush, refreshAudio, decodeRef } from './audio.js';
 import { state } from './session.js';
 const curr = () => state.p.tracks[state.focus],
   findClip = (id) => state.p.tracks.flatMap((r) => r.clips).find((c) => c.id === id),
@@ -26,6 +26,7 @@ function snap() {
     lyrics: state.p.lyrics,
     ref: state.p.ref,
     name: state.p.name,
+    gameVersion: state.p.gameVersion,
   };
 }
 function push(label, s = snap()) {
@@ -68,6 +69,10 @@ async function undo(re = false) {
   let { label, s } = a.pop();
   b.push({ label, s: snap() });
   if (s.ref !== state.p.ref) await decodeRef(s.ref);
+  if (s.gameVersion !== state.p.gameVersion) {
+    pause();
+    await loadBank(s.gameVersion);
+  }
   Object.assign(state.p, s);
   state.focus = Math.min(state.focus, state.p.tracks.length - 1);
   state.sel = state.sel.filter(findClip);

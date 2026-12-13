@@ -7,9 +7,27 @@ import { autosave } from './projects.js';
 import { head } from './timeline.js';
 import { state } from './session.js';
 import { bytes, hits, clamp } from '../domain/score.js';
-import { D } from './media.js';
-const ctx = new AudioContext(),
-  bank = Promise.all(Object.values(D.bank).map((b) => ctx.decodeAudioData(bytes(b).buffer)));
+import { D, prepareMedia } from './media.js';
+import { synth } from '../domain/synth.js';
+import { voices as catalog } from '../domain/catalog.js';
+const ctx = new AudioContext();
+function decodeBank() {
+  return Promise.all(
+    catalog.map(({ id }, i) => {
+      if (D.bank?.[id]) return ctx.decodeAudioData(bytes(D.bank[id]).buffer);
+      const data = synth(i),
+        buffer = ctx.createBuffer(1, data.length, 32000);
+      buffer.copyToChannel(data, 0);
+      return buffer;
+    }),
+  );
+}
+let bank = decodeBank();
+export async function loadBank(game) {
+  await prepareMedia(game);
+  bank = decodeBank();
+  sounds = await bank;
+}
 let sounds,
   playing = false,
   timeline,

@@ -103,6 +103,20 @@ kbd,
   height: 100%;
   display: flex;
 }
+.bottomline button {
+  margin-left: -10px;
+  color: inherit;
+  font-size: inherit;
+}
+.skill-path {
+  overflow-wrap: anywhere;
+  user-select: text;
+  font: 12px/1.6 var(--mono);
+}
+.dbody .cli-example {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .start,
 .feature {
   position: relative;

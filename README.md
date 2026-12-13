@@ -11,22 +11,43 @@ RSNote 是一款面向 Minecraft 音符盒创作者的离线桌面编曲工具�
 - **安全试改**　可对比改前改后，采用或放弃整组改动。支持撤销、自动草稿、备份恢复及带版本校验的外部建议。
 - **文件交换**　读写 .rsn、MIDI、NBS，导入参考音频和 .rsnp，导出 WAV。支持深浅主题和一体化窗口栏。
 
+## 安装
+
+下载 [Windows x64 安装包](https://github.com/SquirrelSong5/RSNote/releases/latest) 并运行 RSNote-Setup。安装向导允许选择目录，默认优先 D 盘。安装包未签名，请从本仓库的 Releases 下载并核对 SHA-256。macOS 提供[本机构建步骤](docs/构建与测试.md)。
+
+打开「新建工程」后输入名称，**选择 Minecraft Java 版**。首次下载时从 Mojang 读取[版本清单](https://piston-meta.mojang.com/mc/game/version_manifest_v2.json)、资源索引、音符盒采样和客户端 JAR，校验后只缓存音色与方块贴图。可勾选暂不下载，离线使用合成试听。没装 Minecraft 也能创作。请使用你有权使用的游戏资源。旧版本缺失的音色用合成音色补齐，移植回游戏时请自行确认可用音色。
+
+游戏版本随工程和草稿保存，在「文件 → 游戏版本」中更改。外部工程缺少对应缓存时不会自动联网。公开版附四轨小样，不附私人歌曲或游戏素材。
+
+## 命令行与 Skill
+
+安装程序将独立的 rsnote 命令加入当前用户 PATH。新开终端即可运行，无需安装开发环境。
+
+```sh
+rsnote doctor
+rsnote new --game 26.1.2 --template sketch --out demo.rsn
+rsnote play demo.rsn
+rsnote export demo.rsn --out demo.wav
+```
+
+在首页「命令行与 Skill」选择 Claude Code、Codex、Cursor 或通用目录，点击「安装 Skill」。也可运行 `rsnote skill install --target codex`。详见[全流程 CLI 指南](docs/命令行.md)。
+
 ## 从源码运行
 
-使用 Node.js 24、npm 和 Python 3.10 或更新版本。项目使用 Electron 和 Web Audio，编辑时无需联网。首次安装依赖与下载 Electron 运行时需要网络。
+开发需要 Node.js 24 和 npm。构建 CLI 所用的 Node.js 26 由开发依赖提供。项目使用 Electron 和 Web Audio，编辑时无需联网。首次安装依赖与下载 Electron 运行时需要网络。
 
 ```sh
 git clone https://github.com/SquirrelSong5/RSNote.git
 cd RSNote/app
 npm ci
 npm test
+npm start
 ```
 
-**启动前需从自己的游戏安装生成本地素材包。** 当前适配 Minecraft Java 版 26.1.2 和资源索引 30。需要完整的客户端 JAR、assets/indexes/30.json 和对应的 assets/objects。使用默认游戏目录时，在 app 目录执行以下命令。macOS 可将 python 换成 python3。
+**可选的本地素材包**。也可使用 Python 3.10 或更新版本从已有游戏安装生成素材。 当前适配 Minecraft Java 版 26.1.2 和资源索引 30。需要完整的客户端 JAR、assets/indexes/30.json 和对应的 assets/objects。使用默认游戏目录时，在 app 目录执行以下命令。macOS 可将 python 换成 python3。
 
 ```sh
 python scripts/assets.py
-npm start
 ```
 
 自定义游戏目录时，按本机路径填写。启动器使用版本隔离时可用 --jar 单独指定客户端文件。
@@ -44,11 +65,11 @@ python scripts/assets.py --game "D:\Games\.minecraft" --jar "D:\Games\.minecraft
 
 ## 构建与测试
 
-在 app 目录执行 `npm run pack -- --local` 生成当前平台的目录版，并将素材单独安装到当前用户的数据目录。仅构建代码用 `npm run pack`。Windows x64 输出为 `release/RSNote-win-x64/RSNote.exe`，macOS 为 `release/RSNote.app`。保留完整目录。构建脚本不会覆盖已有产物。
+在 app 目录执行 `npm run pack` 生成当前平台的目录版，再用 `npm run installer` 创建安装包。Windows x64 输出为 `release/RSNote-win-x64/RSNote.exe`，macOS 为 `release/RSNote.app`。保留完整目录。构建脚本不会覆盖已有产物。
 
 Windows x64 已实测。macOS 已提供构建和本地签名路径，尚未在 Mac 上验证。详见 [构建与测试](docs/构建与测试.md)。
 
-[使用指南与 CLI](docs/使用指南.md) · [创作术语](docs/术语.md) · [客户端架构](docs/架构.md)
+[使用指南](docs/使用指南.md) · [创作术语](docs/术语.md) · [客户端架构](docs/架构.md)
 
 ## 许可与素材
 

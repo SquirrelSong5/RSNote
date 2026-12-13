@@ -81,7 +81,10 @@ function render(reset = false) {
   $('#arrange').hidden = state.writing;
   $('#lower').hidden = !state.writing;
   document.title = state.p.name + ' · RSNote';
-  $('#project').textContent = state.p.name + (state.dirty ? ' *' : '');
+  $('#project').textContent =
+    state.p.name +
+    (state.p.gameVersion ? ' · Java ' + state.p.gameVersion : '') +
+    (state.dirty ? ' *' : '');
   $('#menus').innerHTML =
     ['文件', '编辑', '视图', '帮助'].map((l, i) => btn('menu:' + i, l)).join('') +
     btn('undo', ic('undo'), '撤销 · Ctrl Z', '', !state.historyList.length || !!state.trial) +

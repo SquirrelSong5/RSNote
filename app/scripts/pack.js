@@ -1,4 +1,7 @@
+import { notices } from './notices.js';
 import { buildIcons } from './icons.js';
+import { buildSync } from 'esbuild';
+import { buildCli } from './build-cli.js';
 import {
   cpSync,
   existsSync,
@@ -28,10 +31,19 @@ cpSync(runtime, target, {
 });
 const folder = join(resources, 'app');
 mkdirSync(folder, { recursive: true });
-for (const item of ['native', 'domain', 'ui', 'package.json', 'rsnote.py'])
+for (const item of ['native', 'domain', 'ui', 'skills', 'package.json', 'rsnote.py'])
   cpSync(item, join(folder, item), { recursive: true });
-copyFileSync(resolve('../LICENSE'),join(folder,'LICENSE'));
+copyFileSync(resolve('../LICENSE'), join(folder, 'LICENSE'));
+buildSync({
+  entryPoints: ['native/minecraft.js'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  outfile: join(folder, 'native/minecraft.js'),
+});
+notices(folder);
 buildIcons(resources);
+buildCli(join(mac ? resources : target, 'bin'));
 if (mac) {
   const plist = join(target, 'Contents/Info.plist');
   for (const [key, value] of Object.entries({
@@ -47,6 +59,10 @@ if (mac) {
   renameSync(join(target, 'Contents/MacOS/Electron'), join(target, 'Contents/MacOS/RSNote'));
   execFileSync('codesign', ['--force', '--deep', '--sign', '-', target]);
 } else {
+  copyFileSync(
+    join(resources, 'RSNote.ico'),
+    join(resources, 'RSNote-' + JSON.parse(readFileSync('package.json', 'utf8')).version + '.ico'),
+  );
   const exe = join(target, 'RSNote.exe');
   renameSync(join(target, 'electron.exe'), exe);
   const version = JSON.parse(readFileSync('package.json', 'utf8')).version;

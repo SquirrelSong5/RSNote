@@ -11,6 +11,12 @@ export function validate(data) {
     '格式或版本',
   );
   const q = data.project;
+  check(
+    q?.gameVersion === undefined ||
+      (typeof q.gameVersion === 'string' &&
+        /^(1\.(1[4-9]|2[01])|2[6-9]\.\d{1,2})(\.\d{1,2})?$/.test(q.gameVersion)),
+    '游戏版本',
+  );
   check(validId(q?.id) && validId(q.revision) && label(q.name), '标识或名称');
   check(
     int(q.meter, 2, 8) &&

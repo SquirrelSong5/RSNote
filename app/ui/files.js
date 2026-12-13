@@ -3,7 +3,7 @@ import { validate } from '../domain/validate.js';
 import { startTrial, adjust } from './trial.js';
 
 import { chooseTrack, revealTrack } from './workspace.js';
-import { output, enter } from './projects.js';
+import { output, enter, createProject } from './projects.js';
 import { writeMidi, writeNbs, readNbs, readMidi, readLyrics } from '../domain/codecs.js';
 import { wav, preview, pause, compactAudio, decodeRef } from './audio.js';
 import { length, update, curr } from './history.js';
@@ -60,7 +60,7 @@ function exportDlg() {
   );
   const desc = () =>
     ($('#loss').textContent = [
-      '单声道 32 kHz，保留两秒尾音。使用原版采样，未模拟地图中的距离与环境声。',
+      '单声道 32 kHz，保留两秒尾音。使用当前试听音色，未模拟地图中的距离与环境声。',
       '按起音换算，音长固定。音色近似，鼓音转通用打击乐，多于 15 个旋律声部时可能共享通道。',
       'NBS 6 · 每秒 10 刻。同刻和弦拆成多层。片段、标记和自定义音色不写入。',
     ][$('#format').selectedIndex]);
@@ -120,7 +120,7 @@ function mapImport(rows, name) {
         let q = blank();
         q.name = name;
         q.tracks = created;
-        await enter(q);
+        return createProject(q);
       } else
         update('导入乐谱', () => {
           state.p.tracks.push(...created);
@@ -223,7 +223,7 @@ async function readInput(f) {
         let q = blank();
         q.lyrics = l;
         q.name = name;
-        await enter(q);
+        return createProject(q);
       }
       return;
     }
@@ -252,7 +252,7 @@ async function readInput(f) {
       let q = blank();
       q.ref = ref;
       q.name = name;
-      await enter(q);
+      createProject(q);
     }
     if (proxy) tip('已载入 24 kHz 单声道试听副本，原文件保持不变');
   } catch (err) {

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cli="/Applications/RSNote.app/Contents/Resources/bin/rsnote"
+link="/usr/local/bin/rsnote"
+test -x "$cli"
+mkdir -p /usr/local/bin
+if [ -L "$link" ] && [ "$(readlink "$link")" = "$cli" ]; then exit 0; fi
+ln -s "$cli" "$link"

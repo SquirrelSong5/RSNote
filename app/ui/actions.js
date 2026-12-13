@@ -1,16 +1,18 @@
 import { D } from './media.js';
+import { versionDialog } from './versions.js';
+import { assistantDialog } from './assistant.js';
 import { startTrial, adjust, finishTrial } from './trial.js';
 import { durationDialog } from './articulation.js';
 import { soundPicker } from './picker.js';
 import { openLibrary, applyTone, clearDrop } from './palette.js';
 import { viewWidth, chooseTrack, render, changeView, ink } from './workspace.js';
 import { selectRange, pickClips, shiftClips, del, split, moveNotes } from './selection.js';
-import { toggle, refreshAudio, mix, preview, seek } from './audio.js';
+import { loadBank, pause, toggle, refreshAudio, mix, preview, seek } from './audio.js';
 import { exportDlg, importFile } from './files.js';
 import { update, undo, length, curr } from './history.js';
 import { rail, scale } from './timeline.js';
 import { blank, sketch, clamp, fmt, pad } from '../domain/score.js';
-import { enter, example, recover, home, save, autosave } from './projects.js';
+import { createProject, enter, example, recover, home, save, autosave } from './projects.js';
 import { state } from './session.js';
 import { $, btn, ic, pop, tip, dlg, promptText, modal, esc } from './dom.js';
 function art() {
@@ -80,6 +82,7 @@ function menus(j, el) {
       ['proposal', '导入外部修改…'],
       null,
       ['rename', '重命名'],
+      ['game', '游戏版本', state.p.gameVersion ?? '未设置'],
       ['save', '保存工程文件', 'Ctrl S'],
       ['saveas', '另存为…'],
       ['export', '导出…'],
@@ -114,7 +117,7 @@ function menus(j, el) {
     [
       ['help', '操作与快捷键'],
       ['about', '关于 RSNote'],
-      ['patch', '外部助手与命令行'],
+      ['patch', '命令行与 Skill'],
     ],
   ][j];
   const rect = el.getBoundingClientRect();
@@ -148,8 +151,19 @@ function act(action, el) {
   )
     return tip('请先采用或放弃当前试改');
   switch (a) {
+    case 'game':
+      pause();
+      return versionDialog(
+        state.p,
+        async (version) => {
+          await loadBank(version);
+          update('游戏版本', () => (state.p.gameVersion = version));
+          tip('Java ' + version + ' · ' + Object.keys(D.bank ?? {}).length + ' 个原版音色');
+        },
+        false,
+      );
     case 'new':
-      return enter(blank());
+      return createProject(blank());
     case 'demo':
     case 'sketch':
       return enter(sketch(), {
@@ -408,14 +422,12 @@ function act(action, el) {
       $('#file').accept = '.rsnp';
       return $('#file').click();
     case 'patch':
-      return modal(
-        '外部助手与命令行',
-        '<p>保存工程后，外部助手可用随附的 rsnote.py 读取工程，并生成可试听的修改。脚本需要 Python 3。</p><pre>python rsnote.py demo.rsn\npython rsnote.py demo.rsn --track 2 --start 616 --end 715 --shift -1 --out flute.rsnp</pre><p>将 .rsnp 文件拖回原工程，或选「文件 → 导入外部修改」。编辑器会验证版本，等待你试听并决定是否采用。</p>',
-      );
+      return assistantDialog();
     case 'about':
       return modal(
-        'RSNote 1.1',
-        '本地桌面版 · Java 26.1.2 音符盒。草稿自动保存，关闭前会写盘。底座显示代表方块。',
+        'RSNote 1.2',
+        (D.bank ? '本地原版采样' : '内置合成试听 · 示意方块') +
+          ' · Java 26.1.2 音符盒。草稿自动保存，关闭前会写盘。',
       );
     case 'help':
       return modal(

@@ -1,9 +1,10 @@
-import { nativeTheme, app, BrowserWindow, ipcMain, dialog, Menu, session } from 'electron';
+import { shell, nativeTheme, app, BrowserWindow, ipcMain, dialog, Menu, session } from 'electron';
 import { join, extname } from 'node:path';
-import { readFile } from 'node:fs/promises';
+
 import { pathToFileURL } from 'node:url';
 import { Drafts, atomic, serialize, hash } from './storage.js';
-import { voices } from '../domain/catalog.js';
+import { assets, mediaAt } from './minecraft.js';
+import { readSkill, manageSkill } from './skills.js';
 app.setName('RSNote');
 if (process.platform === 'win32') app.setAppUserModelId('RSNote.Desktop');
 const root = app.getAppPath(),
@@ -30,24 +31,10 @@ function handle(channel, fn) {
     return task;
   });
 }
-handle('media', async () => {
-  const path = join(app.isPackaged ? profile : join(root, '.local'), 'media.json');
-  try {
-    const data = JSON.parse(await readFile(path, 'utf8'));
-    if (
-      voices.some(
-        ({ id }, i) =>
-          Object.keys(data.bank)[i] !== id ||
-          data.blocks[i].length !== 2 ||
-          data.blocks[i].some((v) => !/^data:image\/png;base64,[\w+/=]+$/.test(v)),
-      )
-    )
-      throw Error();
-    return data;
-  } catch {
-    throw Error('请先生成本地素材包，路径为 ' + path);
-  }
-});
+handle('skill', (target, action) => manageSkill(readSkill(root), target, action));
+const legacy = app.isPackaged ? profile : join(root, '.local');
+handle('media', (game) => mediaAt(profile, legacy, game));
+handle('assets', (action, id) => assets(profile, action, id, legacy));
 handle('draft', (data) => drafts.write(data));
 handle('recent', () => drafts.recent());
 handle('read', (id) => drafts.read(id));
@@ -106,7 +93,7 @@ ipcMain.on('theme', (event, mode) => {
 function createWindow() {
   win = new BrowserWindow({
     ...(app.isPackaged && process.platform === 'win32'
-      ? { icon: join(process.resourcesPath, 'RSNote.ico') }
+      ? { icon: join(process.resourcesPath, 'RSNote.png') }
       : {}),
     width: 1440,
     height: 900,
@@ -128,7 +115,9 @@ function createWindow() {
   });
   win.webContents.on('did-start-loading', () => (ready = false));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url !== page) e.preventDefault();
+  });
   win.on('close', (e) => {
     if (!ready || win.webContents.isCrashed() || !win.webContents.getURL()) return;
     if (closing) {
@@ -174,6 +163,24 @@ else {
         : null,
     );
     session.defaultSession.setPermissionRequestHandler((_, __, cb) => cb(false));
+    if (app.isPackaged && process.platform === 'win32') {
+      const link = join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs/RSNote.lnk');
+      try {
+        const current = shell.readShortcutLink(link);
+        if (
+          current.target.toLowerCase() === process.execPath.toLowerCase() &&
+          current.appUserModelId !== 'RSNote.Desktop'
+        ) {
+          shell.writeShortcutLink(link, 'update', {
+            appUserModelId: 'RSNote.Desktop',
+            icon: join(process.resourcesPath, 'RSNote-' + app.getVersion() + '.ico'),
+            iconIndex: 0,
+          });
+        }
+      } catch {
+        /* Portable builds need no shortcut. */
+      }
+    }
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());

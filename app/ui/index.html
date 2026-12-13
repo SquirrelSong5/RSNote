@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="studio.css" />
     <link rel="stylesheet" href="blocks.css" />
     <link rel="stylesheet" href="window.css" />
+    <link rel="stylesheet" href="choices.css" />
   </head>
   <body>
     <main id="home">
@@ -24,7 +25,21 @@
           <h3>最近工程</h3>
           <div id="recent"></div>
         </div>
-        <div class="bottomline">红石音乐编辑器 <span>桌面版 1.1</span></div>
+        <div class="bottomline">
+          <button data-a="patch">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <rect x="2" y="4" width="20" height="16" rx="3" />
+              <path d="m6 9 3 3-3 3m5 0h6" /></svg
+            >命令行与 Skill</button
+          ><span>桌面版 1.2</span>
+        </div>
       </section>
       <section class="feature">
         <canvas id="landscape"></canvas>
@@ -34,7 +49,7 @@
             <h2>天龙八部之宿敌</h2>
             <p>许嵩　 ·　16 条音轨　 ·　6,694 个音符</p>
           </div>
-          <button class="white" data-a="sample">打开副本　↗</button>
+          <button class="white" data-a="sample">打开副本</button>
         </div>
       </section>
     </main>
