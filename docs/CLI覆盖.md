@@ -51,7 +51,7 @@
 | 自由方块与离线世界副本 | `structure schema/inspect/edit/export/world-read/world-write`。CLI 探针覆盖从空白开始、相对坐标、移动清除、带类型 NBT、跨负坐标区块、世界覆盖预览与指纹、授权、写入回读及原世界逐区文件不变。独立 CLI 复用同一探针；源码 CLI 另跑蓝图、实录时序和布局库复用。见[自由结构](命令行.md#自由结构与离线世界副本) |
 | 保存工程布线选项 | `build configure 工程.rsn --routing group --support bricks --layout snake --width 48 --out 新.rsn`，至少一项，可指定 `--revision` |
 | 工程播放方案和覆盖 | `build sound` 返回保存的方案与覆盖、实际分配及诊断。用 `build configure --sound-scheme` 保存方案，`--track` 和 `--notes` 指定目标，`--sound-route` 设置或清除覆盖。工程建造命令可临时覆盖，原谱和输出用 `build listen --source score\|output --out`。时序命令接受临时方案。 |
-| 播放方案桌面交互 | 轨头、音符与多选菜单的焦点和定位、滚动到诊断位置、即时扬声器切换、历史撤销按钮是桌面操作。CLI 用音符 ID 与轨号定址，诊断返回位置，试听可写 WAV，配置副本可回退到原文件，原位批量 edit 可用 undo。 |
+| 创作模式与原地试听 | 新建工程和工具栏的模式对应 `build configure --sound-scheme`，本地对比对应 `build listen --source`。 轨头、音符与多选菜单的焦点和定位、滚动到诊断位置、即时扬声器切换、历史撤销按钮是桌面操作。CLI 用音符 ID 与轨号定址，诊断返回位置，试听可写 WAV，配置副本可回退到原文件，原位批量 edit 可用 undo。 |
 | 校验、诊断、清单和差异 | `build check/diagnose/plan/diff`，`validate` 同 check，`generate` 同 plan。`build supports` 列出可用支撑方块。检查 `valid`、`issues`、实际 `layout` 和 `lanes` |
 | 材料、分层、调音 | `build materials/layers/tune`，可导出 CSV，后两者支持 `--layer Y` |
 | 三维预览、空间试听 | `build preview --out 预览.html`，`build listen --at X,Y,Z --radius 48 --out 试听.wav`，`play`、`spatial` 同 listen。给出 `--out` 时试听只写文件 |

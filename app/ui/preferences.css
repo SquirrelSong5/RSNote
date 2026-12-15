@@ -63,7 +63,7 @@ dialog:has(#preferences) {
 }
 #pref-path {
   padding: 8px 10px;
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   background: var(--well);
   flex: 1;
   overflow-wrap: anywhere;
@@ -87,7 +87,7 @@ dialog:has(#preferences) {
 .pref-line.version {
   margin-top: 18px;
   padding: 13px 15px;
-  border-radius: 8px;
+  border-radius: var(--radius-panel);
   border: 1px solid var(--edge);
 }
 #settings.ready {

@@ -35,7 +35,6 @@ dialog:has(#adapt) .dfoot > button {
 #ad-actions button {
   height: 38px;
   padding: 0 14px;
-  border-radius: 7px;
 }
 #ad-actions button[aria-pressed='true'] {
   position: relative;
@@ -176,7 +175,7 @@ dialog:has(#adapt) output {
   white-space: nowrap;
   background: var(--well);
   border: var(--rule);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 #adapt .ad-input button {
   width: 30px;
@@ -273,7 +272,6 @@ dialog:has(#adapt) output {
   min-height: 64px;
   padding: 10px 12px;
   border: var(--rule);
-  border-radius: 7px;
   white-space: normal;
   background: light-dark(#e9e9e9, #2c2c2c);
   transition: background-color 120ms ease-out;
@@ -315,7 +313,7 @@ dialog:has(#adapt) output {
   align-items: center;
   gap: 5px;
   padding: 4px 7px;
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   color: var(--fg);
   background: light-dark(#dcdcdc, #414141);
   white-space: nowrap;

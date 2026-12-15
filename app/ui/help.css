@@ -57,7 +57,7 @@ dialog:has(.operation-help, .about-note) .dbody {
   background: light-dark(var(--light-surface), #373737);
   border: 1px solid var(--edge);
   border-bottom-width: 2px;
-  border-radius: 5px;
+  border-radius: var(--radius-control);
 }
 .about-brand {
   display: flex;

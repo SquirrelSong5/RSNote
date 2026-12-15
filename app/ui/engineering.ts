@@ -206,8 +206,8 @@ function template(q: Project, range: [number, number]) {
   </section>`;
 }
 
-export function engineering(listen?: 'source' | 'output') {
-  if (!state.p || (dlg.open && !dlg.querySelector('.playback-panel'))) return;
+export function engineering() {
+  if (!state.p || dlg.open) return;
   pause();
   const q: Project = state.p,
     range = state.range;
@@ -230,13 +230,12 @@ export function engineering(listen?: 'source' | 'output') {
     activeLane: HTMLElement,
     panel = 'materials',
     page = 0;
-  let returnedToScore = false;
   const initial = buildSettings(q, { start: range?.[0], end: range?.[1] });
   const radio = (id:string, value:string) => root.querySelector<HTMLInputElement>(`#eng-${id} input[value="${value}"]`);
   const original = radio('listen','source'), result = radio('listen','output');
   const legacy = legacyAssets(q) ? 'legacy' : 'vanilla';
   let draftRange = q.buildRange ?? (q.samples?.some(sample => sample.layer) ? 'vanilla' : undefined);
-  let draftSoundMode = q.buildSoundMode ?? 'legacy', preferSource = listen === 'source';
+  let draftSoundMode = q.buildSoundMode ?? 'legacy', preferSource = false;
   let draftScheme = q.buildSoundScheme;
   const scheme = el('scheme');
   const legacyChoices = el('legacy-range');
@@ -481,7 +480,6 @@ export function engineering(listen?: 'source' | 'output') {
   }
   el('locate').onclick = () => toScore(selection);
   function toScore(b:Partial<Block>) {
-    returnedToScore = true;
     locatePlaybackNote(b.r, b.t, b.noteId);
   }
   function inLayer(b: Partial<Point>) {
@@ -1056,8 +1054,6 @@ export function engineering(listen?: 'source' | 'output') {
       show.close();
       scene.close();
       root.remove();
-      if (listen && !returnedToScore)
-        document.querySelector<HTMLElement>('[data-a=playback-plan]')?.focus({ preventScroll: true });
     },
     { once: true },
   );
@@ -1065,5 +1061,4 @@ export function engineering(listen?: 'source' | 'output') {
   const pending = activeDownload(q.gameVersion);
   if (pending) void followDownload(q.gameVersion, pending);
   el('canvas').focus();
-  if (listen === 'source' && !original.disabled || listen === 'output' && !result.disabled) toggle();
 }

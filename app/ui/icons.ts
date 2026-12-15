@@ -21,6 +21,7 @@ export const icons: Record<string, string> = {
   redo: 'M20 10H9a5 5 0 1 0 0 10h4m2-15 5 5-5 5',
   play: 'M6 4v16l13-8Z',
   speaker: 'M3 9h4l5-4v14l-5-4H3zM16 9a4.5 4.5 0 0 1 0 6M19 6a8.5 8.5 0 0 1 0 12',
+  stop: 'M5 5h14v14H5z',
   pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
   back: 'M5 5v14m13-13L8 12l10 6Z',
   loop: 'M4 12V9q0-3 3-3h12l-3-3m3 3-3 3m4 3v3q0 3-3 3H5l3 3m-3-3 3-3',

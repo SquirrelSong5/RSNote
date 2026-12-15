@@ -1,3 +1,4 @@
+import { playbackButton } from './playback-display.ts';
 import { focusButton } from './roll-tracks.ts';
 import { zoomMin } from './time-zoom.ts';
 import { ink } from './workspace.js';
@@ -66,6 +67,7 @@ function tools() {
     btn('loop', ic('loop'), '循环选区 · L', on(state.loop), false, !!state.loop, '循环选区') +
     '<output id="clock"></output>' +
     monitor() +
+    playbackButton() +
     '<i></i>' +
     editingTools +
     '</div>' +

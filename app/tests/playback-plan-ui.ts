@@ -31,11 +31,34 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('#entries [data-a=open]').waitFor();
   await page.setInputFiles('#file', imported);
-  const entry = page.getByRole('button', { name: '播放方案', exact: true });
+  const entry = page.locator('#transport [data-a=playback-plan]');
   async function open() {
     await entry.click();
     await page.locator('dialog[open] #playback-scheme').waitFor();
   }
+  await page.click('[data-a=brush]');
+  await page.locator('#brush-menu .brush-option').nth(1).locator('.tone').hover();
+  await page.waitForTimeout(200);
+  await shot('voice-hover');
+  for (const item of [0, 1]) {
+    const row = page.locator('#brush-menu .brush-option').nth(item);
+    await row.locator('.tone').hover();
+    await page.waitForTimeout(180);
+    assert.ok(await row.evaluate(el => {
+      const tone = el.querySelector('.tone');
+      const speaker = el.querySelector('.icon-btn').getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return getComputedStyle(tone).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+        getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+        Math.abs(speaker.top + speaker.height / 2 - box.top - box.height / 2) < 1 &&
+        box.right - speaker.right >= 5;
+    }));
+  }
+  assert.ok(await page.locator('#keep').evaluate(el => {
+    const r = el.getBoundingClientRect(), parent = el.parentElement.getBoundingClientRect();
+    return Math.abs(r.top+r.height/2-parent.top-parent.height/2)<1;
+  }));
+  await page.keyboard.press('Escape');
   await entry.focus();
   await page.keyboard.press('Enter');
   await page.locator('#playback-scheme').waitFor();
@@ -53,7 +76,7 @@ try {
     await page.keyboard.press('Escape');
     await page.locator('dialog').waitFor({ state: 'hidden' });
   };
-  const shot = async (name: string) => {
+  async function shot(name: string) {
     await page.evaluate(async () => {
       await document.fonts.ready;
       await Promise.allSettled(document.querySelector('dialog').getAnimations({ subtree: true })
@@ -64,11 +87,30 @@ try {
   };
   await page.evaluate(() => document.documentElement.dataset.theme = 'light');
   await shot('writing-light-desktop');
-  await page.click('#playback-source');
-  await page.locator('#eng-play[aria-label=暂停]').waitFor();
-  assert.equal(await page.isChecked('#eng-listen input[value=source]'), true);
+  assert.equal(await page.locator('#playback-scheme option').count(),5);
+  assert.equal(await page.isVisible('#playback-notes'), false);
+  assert.equal(await page.isVisible('.playback-controls'), false);
+  await page.evaluate(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    (window as any).starts = 0;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer?.length) (window as any).starts++;
+      return start.apply(this, args);
+    };
+  });
+  for (const mode of ['source','output']) {
+    await page.evaluate(() => { (window as any).starts = 0; });
+    await page.click('#playback-' + mode);
+    await page.waitForFunction(() => (window as any).starts > 0);
+    assert.equal(await page.isVisible('#engineering'), false);
+    assert.equal(await page.getAttribute('#playback-' + mode,'aria-pressed'), 'true');
+  }
+  await shot('inline-preview');
+  await page.click('#playback-output');
+  assert.equal(await page.getAttribute('#playback-output','aria-pressed'), 'false');
   await close();
   await open();
+  await page.click('#playback-details .disclosure-toggle');
   await page.click('#playback-next');
   assert.match(await page.innerText('#playback-notes'), /头颅发声[^\n]*\n[^\n]*上方占 1 格/);
   await page.getByRole('listitem').filter({ hasText: '18 刻' }).getByRole('button', { name: '定位' }).click();
@@ -113,6 +155,11 @@ try {
   await shot('custom-dark-narrow');
   assert.equal(await page.locator('.playback-panel').evaluate(e => e.scrollWidth <= e.clientWidth), true);
   await page.click('#playback-output');
+  assert.equal(await page.isVisible('#engineering'), false);
+  assert.equal(await page.getAttribute('#playback-output','aria-pressed'), 'true');
+  await close();
+  await page.click('[data-a=engineering]');
+  await page.click('#eng-play');
   await page.locator('#eng-play[aria-label=暂停]').waitFor();
   assert.equal(await page.isChecked('#eng-listen input[value=output]'), true);
   assert.match(await page.innerText('#eng-detail-summary'), /原声 15 · 借底座 1 · 头颅 2/);

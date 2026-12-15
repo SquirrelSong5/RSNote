@@ -1,13 +1,15 @@
 import type { Cue } from '../domain/cues.ts';
 import { isNote, recordingPitch, type NoteBlock } from './engineering-data.ts';
-import type { Trigger } from '../domain/sound-plan.ts';
+import type { SoundEvent, Trigger } from '../domain/sound-plan.ts';
 import { midi } from '../domain/pitch.ts';
 import { pickBuffer } from './sample-bank.ts';
 import { bytes } from '../domain/score.js';
 import type { Sample } from '../domain/samples.ts';
 import { boundRecording } from '../domain/circuit-sound.ts';
 import { recordingRequest, selectRecording } from '../domain/recording-layers.ts';
-type Playback = NoteBlock | Trigger;
+// A writing preview has the assigned sound but no physical position.
+type Assigned = Pick<SoundEvent, 'i' | 'k' | 't'> & { sound: SoundEvent };
+type Playback = NoteBlock | Trigger | Assigned;
 
 // Both the cursor and the scheduling horizon use the same audio clock.
 export function player(
@@ -77,7 +79,7 @@ export function player(
     const source = ctx.createBufferSource(),
       gain = ctx.createGain(),
       pan = ctx.createStereoPanner();
-    const mix = 'a' in b ? { gain: b.a / 0.33, pan: 0 } : sound(b);
+    const mix = 'a' in b ? { gain: b.a / 0.33, pan: 0 } : 'x' in b ? sound(b) : { gain: 1, pan: 0 };
     const key = midi(b.k, b.i);
     // A shared base uses one recording for all its keys. The score and heads
     // can choose the closest recording separately for every note.
@@ -182,7 +184,7 @@ export function player(
   }
   async function preview(b: Playback) {
     stop();
-    if (!b || !('a' in b || isNote(b))) return;
+    if (!b || !('a' in b || ('x' in b && isNote(b)))) return;
     const id = token;
     try {
       await ctx.resume();

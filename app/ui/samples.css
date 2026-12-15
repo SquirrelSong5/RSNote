@@ -38,7 +38,7 @@ dialog:has(#brush-menu) .dhead b {
   display: flex;
   align-items: center;
   background: var(--well);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
 }
 .brush-option .tone {
   flex: 1;
@@ -187,7 +187,7 @@ dialog:has(#samples) {
   margin: 8px 0;
   background: var(--well);
   padding: 8px 12px;
-  border-radius: 5px;
+  border-radius: var(--radius-control);
 }
 .sample-file small {
   user-select: text;

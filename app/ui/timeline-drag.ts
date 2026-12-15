@@ -98,7 +98,7 @@ class TimelineDrag {
     this.guide.style.cssText =
       'position:fixed;pointer-events:none;z-index:100;width:1px;background:#e79229';
     this.badge.style.cssText =
-      'position:fixed;pointer-events:none;z-index:101;padding:3px 7px;border-radius:4px;color:white;background:#222e;font-size:12px';
+      'position:fixed;pointer-events:none;z-index:101;padding:3px 7px;border-radius:var(--radius-control);color:white;background:#222e;font-size:12px';
     document.body.append(this.guide, this.badge);
     this.bindNodes();
   }

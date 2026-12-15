@@ -76,7 +76,7 @@ dialog:has(#project-list) {
   align-items: center;
   gap: 9px;
   white-space: nowrap;
-  border-radius: 9px;
+  border-radius: var(--radius-panel);
   box-shadow: 0 5px 25px #0003;
   border: 1px solid light-dark(#0002, #fff3);
   background: light-dark(var(--light-surface), #2a2a2a);

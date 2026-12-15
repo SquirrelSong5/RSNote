@@ -617,7 +617,7 @@ function produce(item: Step, haveAnchors: boolean) {
     (shortcut || compare || currentPlan
       ? '<div class="guide-extra">' + shortcut + compare + currentPlan + '</div>'
       : '') +
-    '<footer>' +
+    '<div class="guide-actions">' +
     (history.length ? keyButton('back', '返回') : '') +
     (item.done
       ? next
@@ -627,7 +627,7 @@ function produce(item: Step, haveAnchors: boolean) {
     keyButton('directory', '任务目录') +
     '<span class="guide-fill"></span>' +
     keyButton('close', '退出 <kbd>Esc</kbd>') +
-    '</footer>'
+    '</div>'
   );
 }
 function directory() {
@@ -658,16 +658,16 @@ function directory() {
     .join('');
   const resume = saved.resume && lessons.find((l) => l.id === saved.resume.lesson);
   return (
-    '<header><div><div class="guide-meta">帮助 · 新手引导</div><h2 id="onboarding-title">我想…</h2><p>每项都可以单独练习，点击亮起的真实控件继续。</p></div>' +
+    '<div class="guide-heading"><h2 id="onboarding-title">新手引导</h2>' +
     keyButton('close', '退出 <kbd>Esc</kbd>') +
-    '</header>' +
+    '</div>' +
     '<div class="guide-directory">' +
     buttons +
-    '</div><footer>' +
+    '</div><div class="guide-actions">' +
     (resume ? keyButton('resume', '继续 · ' + esc(resume.label), 'white') : '') +
     '<span class="guide-fill"></span>' +
     keyButton('receipt', '查看交付说明') +
-    '</footer>'
+    '</div>'
   );
 }
 function paint() {
@@ -685,10 +685,10 @@ function paint() {
       : mode === 'receipt'
         ? '<h2 id="onboarding-title">交付说明</h2><div class="guide-copy">' +
           deliveryHelp(saved.receipt) +
-          '</div><footer>' +
+          '</div><div class="guide-actions">' +
           keyButton('directory', '任务目录') +
           keyButton('close', '退出 <kbd>Esc</kbd>') +
-          '</footer>'
+          '</div>'
         : produce(item, rects.length > 0);
   if (content !== lastContent) {
     panel.innerHTML = content;

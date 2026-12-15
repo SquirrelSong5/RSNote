@@ -1,16 +1,16 @@
-﻿#onboarding-offer {margin:10px 0;padding:7px 10px;border:1px solid var(--edge);border-radius:5px;color:var(--fg);background:var(--surface)}
+﻿#onboarding-offer {margin:10px 0;padding:7px 10px;border:1px solid var(--edge);color:var(--fg);background:var(--surface)}
 #onboarding-layer:popover-open {position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:visible;background:transparent;color:var(--fg);pointer-events:none}
 #onboarding-layer::backdrop {pointer-events:none}
 #onboarding-layer .guide-mask {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #onboarding-layer .guide-shade {fill:#090909;fill-opacity:.68;pointer-events:visibleFill}
 #onboarding-layer .guide-outline {fill:none;stroke:light-dark(#644221,#f3d6a4);stroke-width:2;pointer-events:none}
 #onboarding-layer .guide-pointer {fill:light-dark(#f4f3ef,#272727);stroke:var(--edge);stroke-width:1;pointer-events:none}
-#onboarding-panel {--guide-surface:light-dark(#f4f3ef,#272727);position:absolute;box-sizing:border-box;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 20px);overflow:auto;margin:0;padding:13px 14px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--guide-surface);color:var(--fg);box-shadow:0 12px 32px #0007;pointer-events:auto;font-size:13px;line-height:1.5}
+#onboarding-panel {--guide-surface:light-dark(#f4f3ef,#272727);position:absolute;box-sizing:border-box;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 20px);overflow:auto;margin:0;padding:13px 14px 10px;border:1px solid var(--edge);border-radius:var(--radius-panel);background:var(--guide-surface);color:var(--fg);box-shadow:0 12px 32px #0007;pointer-events:auto;font-size:13px;line-height:1.5}
 #onboarding-panel.guide-wide {width:min(440px,calc(100vw - 20px))}
 #onboarding-panel h2 {margin:4px 0 6px;font-size:18px;line-height:1.25}
 #onboarding-panel p {margin:0 0 6px;color:var(--fg)}
-#onboarding-panel :is(code,kbd) {font:12px var(--mono);background:var(--bed);color:var(--fg);border-radius:3px;padding:1px 4px;overflow-wrap:anywhere}
-#onboarding-panel pre {white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 var(--mono);background:var(--bed);padding:8px;border-radius:4px;margin:8px 0}
+#onboarding-panel :is(code,kbd) {font:12px var(--mono);background:var(--bed);color:var(--fg);border-radius:var(--radius-control);padding:1px 4px;overflow-wrap:anywhere}
+#onboarding-panel pre {white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 var(--mono);background:var(--bed);padding:8px;margin:8px 0}
 #onboarding-panel ol {padding-left:20px}
 #onboarding-panel .guide-meta {display:flex;justify-content:space-between;color:var(--lo);font-size:12px;gap:9px}
 #onboarding-panel .guide-status {margin-top:7px;color:var(--lo)}
@@ -20,7 +20,7 @@
 #onboarding-panel details[open]>summary svg {transform:rotate(180deg)}
 #onboarding-panel details p {margin-top:5px}
 #onboarding-panel .guide-bands {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0}
-#onboarding-panel .guide-bands div {display:flex;align-items:center;gap:8px;padding:6px;border:1px solid var(--edge);border-radius:4px;background:var(--panel)}
+#onboarding-panel .guide-bands div {display:flex;align-items:center;gap:8px;padding:6px;border:1px solid var(--edge);border-radius:var(--radius-control);background:var(--panel)}
 #onboarding-panel .guide-bands b,#onboarding-panel .guide-bands small {display:block}
 #onboarding-panel .guide-bands small {white-space:nowrap;color:var(--lo)}
 #onboarding-panel .guide-block {flex:0 0 54px;width:54px;height:49px;stroke:light-dark(#442f23,#f2d7b7);stroke-width:1.5;stroke-linejoin:round}
@@ -35,19 +35,19 @@
 #onboarding-panel .guide-glowstone-specks {fill:#f6d484;stroke:#79461f;stroke-width:.85}
 #onboarding-panel .guide-extra {display:flex;gap:6px;align-items:center;margin:5px 0}
 #onboarding-panel .guide-link {color:var(--lo);text-decoration:underline;text-underline-offset:3px}
-#onboarding-panel footer,#onboarding-panel header {display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-height:0;padding:0;background:transparent;border:0;color:var(--fg)}
-#onboarding-panel footer {padding-top:6px;margin-top:8px;border-top:1px solid var(--edge)}
+#onboarding-panel .guide-actions,#onboarding-panel .guide-heading {display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-height:0;padding:0;background:transparent;border:0;color:var(--fg)}
+#onboarding-panel .guide-actions {padding-top:6px;margin-top:8px;border-top:1px solid var(--edge)}
 #onboarding-panel .guide-fill {flex:1}
 #onboarding-panel button {padding:4px 6px;height:auto;min-height:26px}
 #onboarding-panel[data-mode=directory] {width:min(850px,calc(100vw - 20px));padding:16px}
-#onboarding-panel[data-mode=directory] header {justify-content:space-between;align-items:flex-start}
-#onboarding-panel[data-mode=directory] h2 {font-size:25px}
-#onboarding-panel .guide-directory {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px}
-#onboarding-panel .guide-directory h3 {font-size:14px;margin:0 0 6px}
-#onboarding-panel .guide-directory button {display:block;text-align:left;margin:0 0 5px;width:100%;border:1px solid var(--edge);border-radius:5px;padding:6px 8px;background:var(--surface)}
+#onboarding-panel[data-mode=directory] .guide-heading {justify-content:space-between;margin-bottom:16px;gap:8px}
+#onboarding-panel[data-mode=directory] h2 {font-size:19px;margin:0}
+#onboarding-panel .guide-directory {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:6px}
+#onboarding-panel .guide-directory h3 {font-size:13px;color:var(--lo);margin:0 0 8px;font-weight:500}
+#onboarding-panel .guide-directory button {display:block;text-align:left;margin:0 0 5px;width:100%;border:1px solid var(--edge);padding:6px 8px;background:var(--surface)}
 #onboarding-panel .guide-directory button:hover {background:var(--onbg)}
 #onboarding-panel .guide-directory button span {display:block;color:var(--lo);font-size:12px}
 #onboarding-panel .guide-done {color:var(--lo);margin-left:7px}
-@media(max-width:680px){
+@media(max-width:740px){
   #onboarding-panel .guide-directory {grid-template-columns:1fr}
 }

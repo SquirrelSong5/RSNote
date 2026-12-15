@@ -14,7 +14,7 @@ import { D } from './media.js';
 import { guideProject } from './onboarding.ts';
 import { uid, clamp, all } from '../domain/score.js';
 export function createProject(q) {
-  versionDialog(q, (gameVersion, name) => enter({ ...q, name, gameVersion }));
+  versionDialog(q, (gameVersion, name, buildSoundScheme) => enter({ ...q, name, gameVersion, buildSoundScheme }));
 }
 async function enter(q, view = {}, dirty = false) {
   stopShowcase();

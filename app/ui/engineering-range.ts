@@ -214,7 +214,7 @@ export function rangeSummary(plan: CircuitPlan, q: CircuitProject & { cues?: { t
 }
 
 // Cache only for one immutable preview plan. A version change invalidates the bank.
-export function outputBank(q:CircuitProject,plan:CircuitPlan,vanilla = false) {
+export function outputBank(q:CircuitProject,plan:Pick<CircuitPlan,'gameVersion'|'sounds'|'range'|'pureVanilla'>,vanilla = false) {
   let cached: Promise<AudioBuffer[]>;
   return () => {
     if (vanilla) return cached ??= window.desktop.media(plan.gameVersion).then(media => decodeBank([], media));

@@ -58,7 +58,7 @@
 #studio #lower #roll .keyboard button.pkey[data-midi].outside-key {opacity:.58}
 #studio #grid .tile .tone-label{display:inline-block;padding:0 0 0 2px;transform-origin:left center;transform:scaleX(var(--ratio));font:500 11px/1 Consolas,monospace}
 #studio #grid .tile.compact .tone-label{display:none}
-#piano-tag,#draft-note{position:absolute;pointer-events:none;z-index:7;box-sizing:border-box;border-radius:2px}
+#piano-tag,#draft-note{position:absolute;pointer-events:none;z-index:7;box-sizing:border-box;border-radius:var(--radius-control)}
 #piano-tag{background:var(--fg);color:var(--bed);height:var(--keyH);padding:0 7px;font:600 12px/var(--keyH) Consolas,monospace;white-space:nowrap;box-shadow:0 1px 4px #0004}
 #draft-note{box-shadow:0 0 0 1px #111,0 0 0 2px white}
 #grid{touch-action:none}
@@ -83,8 +83,8 @@
 
 
 #studio #transport .viewBox{width:170px;height:30px;padding:0 12px;border-right:1px solid var(--edge)}
-#studio #transport .switch.views{height:30px;background:var(--bed);padding:1px;gap:1px;border-radius:4px}
-#studio #transport .views button{height:28px;font-size:12px;gap:5px;padding:0 8px;border-radius:3px}
+#studio #transport .switch.views{height:30px;background:var(--bed);padding:1px;gap:1px;}
+#studio #transport .views button{height:28px;font-size:12px;gap:5px;padding:0 8px;}
 #studio #transport .views button svg{width:15px;height:15px}
 #studio #transport .views button.on{background:light-dark(#f5f5f5,#515151);box-shadow:inset 0 0 0 1px var(--edge);color:var(--fg)}
 #studio #transport .views button:focus-visible{outline-color:var(--fg)}
@@ -103,7 +103,7 @@
 #studio .ruler .rail .track-summary{height:100%;padding:0 8px;align-items:center;display:flex;justify-content:space-between}
 .track-summary>span{font-size:12px;color:var(--fg)}
 .track-summary small{font:11px var(--mono);color:var(--lo);margin-left:5px}
-#studio .track-summary button{height:26px;width:28px;justify-content:center;padding:0;color:var(--lo);border-radius:4px}
+#studio .track-summary button{height:26px;width:28px;justify-content:center;padding:0;color:var(--lo);}
 #studio .track-summary button:is(:hover,.on){background:var(--onbg);color:var(--fg)}
 #studio #trackList .group-rail button[data-a^="groupplus"]{width:26px;padding:0;justify-content:center;flex:none}
 #studio:not(.overview-mode) #trackList .tr.lane:not(.focused) :is(.instrument,.chord-line,.rail .name b){filter:grayscale(1)}
@@ -118,7 +118,7 @@
 #studio.overview-mode #transport .paint [data-a=brush]{filter:grayscale(1)}
 #studio:not(.overview-mode) #grid .tile:not(.ink-track):not(.ghost){background:light-dark(#aeaeae,#d2d2d2);box-shadow:inset 0 0 0 1px #3333}
 #studio:not(.overview-mode) #grid .tile:not(.ink-track).sounding{outline:1px solid var(--fg)}
-#new-marker{position:fixed;z-index:120;width:154px;height:25px;padding:2px 6px;font-size:12px;background:var(--bed);color:var(--fg);border:1px solid var(--fg);border-radius:3px;outline:none}
+#new-marker{position:fixed;z-index:120;width:154px;height:25px;padding:2px 6px;font-size:12px;background:var(--bed);color:var(--fg);border:1px solid var(--fg);outline:none}
 
 #studio #trackList .tr.lane .clip.move-range{background:color-mix(in srgb,var(--tc) 26%,var(--bed));opacity:1;--left-edge:0px;--right-edge:0px;box-shadow:inset 0 2px var(--fg),inset 0 -2px var(--fg),inset var(--left-edge) 0 var(--fg),inset var(--right-edge) 0 var(--fg)}
 #studio #trackList .tr.lane .clip.move-range.first-edge{--left-edge:2px}

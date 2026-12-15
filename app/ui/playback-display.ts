@@ -6,11 +6,11 @@ import { btn, ic } from './dom.js';
 import { state } from './session.js';
 
 export const schemes: Record<SoundScheme, [string, string]> = {
-  vanilla: ['纯原版', '只用游戏原声。超出音色的 25 档调音或需要实录的音符会提示冲突。'],
-  auto: ['自动混合', '先保留能用的原版声音，再借空闲底座，最后按需补头颅。'],
-  'no-heads': ['禁用头颅', '保留可用原声，其余借空闲底座。需要时使用资源包。'],
-  heads: ['全部头颅', '各次触发都由头颅发声，使用独立声音事件和资源包。'],
-  custom: ['自定义', '音符指定优先，其次是轨道指定，最后按自动混合分配。'],
+  vanilla: ['纯原版', '只用游戏自带的声音，无需资源包。每种乐器可写 25 个音高。'],
+  auto: ['自动混合', '优先用原声，超出音域时借用其他底座，仍不够再用头颅。'],
+  'no-heads': ['禁用头颅', '只用底座扩展音域。扩展时需要资源包，音符盒上方留空。'],
+  heads: ['全部头颅', '每个音符盒上放一个头颅，使用资源包播放指定声音。'],
+  custom: ['自定义', '单独指定音轨或音符的发声方式，其余自动分配。'],
 };
 export const routeLabel: Record<SoundRoute, string> = {
   auto: '自动分配', vanilla: '游戏原声', base: '资源包底座', head: '头颅发声',
@@ -22,11 +22,16 @@ export function schemeOptions(legacy = '沿用旧方案') {
   return option('', legacy) + soundSchemes.map(s => option(s, schemes[s][0])).join('');
 }
 
+export function creationModeOptions() {
+  return soundSchemes.map(s => option(s, schemes[s][0])).join('');
+}
+
 export function playbackButton() {
   const scheme: SoundScheme | undefined = state.p.buildSoundScheme;
-  return btn({ 'data-a': 'playback-plan', 'aria-haspopup': 'dialog' }, ic('wave', 15) + '播放方案',
-    (scheme ? schemes[scheme][0] : '沿用旧方案') + ' · 选择工程输出与试听',
-    '', !!state.trial, undefined, '播放方案');
+  const name = scheme ? schemes[scheme][0] : '旧工程方案';
+  return btn({ 'data-a': 'playback-plan', 'aria-haspopup': 'dialog' },
+    '<span class="mode-label">创作模式</span>' + name + ic('down', 14),
+    '切换创作模式，对比原谱和游戏效果', '', !!state.trial, undefined, '创作模式 · ' + name);
 }
 
 export function allocationDisplay(event: SoundEvent) {

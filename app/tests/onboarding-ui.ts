@@ -97,18 +97,40 @@ try {
     );
     await page.screenshot({ path: join(evidence, name + '.png'), animations: 'disabled' });
   };
+  const verifyDirectory = async () => {
+    assert.ok(await page.locator('#onboarding-panel').evaluate(panel => {
+      const header=panel.querySelector('.guide-heading').getBoundingClientRect();
+      const title=panel.querySelector('h2').getBoundingClientRect();
+      const exit=panel.querySelector('[data-guide=close]').getBoundingClientRect();
+      const first=panel.querySelector('.guide-directory h3').getBoundingClientRect();
+      return first.top >= Math.max(header.bottom,title.bottom,exit.bottom) + 6 &&
+        panel.scrollWidth <= panel.clientWidth;
+    }));
+  };
   const menu = async (lesson: string) => {
     await click('#menus [data-a="menu:3"]');
     await click('#popup [data-a=onboarding]');
     await stage('directory');
+    await verifyDirectory();
+    if (page.viewportSize()?.width >= 1000) await shot('目录宽窗');
     await click(guide + ' [data-guide="lesson:' + lesson + '"]');
   };
   console.log('首次入口与实际写音');
   await click('#onboarding-offer');
   await click('#game [data-choice="26.1.2"]');
+  assert.equal(await page.inputValue('#new-mode'), 'auto');
+  assert.equal(await page.locator('#new-mode option').count(), 5);
+  await shot('00-新建创作模式');
+  assert.ok(await page.evaluate(() => Math.abs(document.querySelector('#new-name').getBoundingClientRect().left -
+    document.querySelector('#new-mode').getBoundingClientRect().left) < 1));
+  for (const mode of ['heads','vanilla','custom','auto','no-heads']) {
+    await page.selectOption('#new-mode', mode);
+    assert.ok((await page.innerText('#new-mode-hint')).length > 5);
+  }
   await page.locator('#offline').check();
   await click('dialog [type=submit]');
   await stage('0');
+  assert.match(await page.innerText('#transport [data-a=playback-plan]'), /禁用头颅/);
   await shot('01-真实琴键');
   await page.keyboard.press('Enter');
   await stage('1');
@@ -225,6 +247,7 @@ try {
     return box.x >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
   });
   assert.equal(safe, true);
+  await verifyDirectory();
   await shot('09-窄窗任务目录');
   await click(guide + ' [data-guide="lesson:health"]');
   await stage('0');
@@ -455,19 +478,14 @@ try {
     await page.locator('#playback-source').waitFor();
     await page.locator('#playback-output').waitFor();
     await shot('18-写音播放方案');
-    await click('#playback-source');
-    await page
-      .locator('#engineering #eng-listen input[value=source]:checked')
-      .waitFor({ state: 'attached' });
+    for (const side of ['source','output']) {
+      await click('#playback-' + side);
+      await page.locator('#playback-' + side + '[aria-pressed=true]').waitFor();
+      assert.equal(await page.isVisible('#engineering'), false);
+      assert.equal(await page.isVisible('#playback-scheme'), true);
+    }
     await page.keyboard.press('Escape');
-    await page.locator('#engineering').waitFor({ state: 'hidden' });
-    await click('[data-a=playback-plan]');
-    await click('#playback-output');
-    await page
-      .locator('#engineering #eng-listen input[value=output]:checked')
-      .waitFor({ state: 'attached' });
-    await page.keyboard.press('Escape');
-    await page.locator('#engineering').waitFor({ state: 'hidden' });
+    await page.locator('.playback-panel').waitFor({ state: 'hidden' });
     await menu('build');
     await click('#structure-launch [data-a=engineering]');
     await stage('choose');

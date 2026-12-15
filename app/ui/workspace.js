@@ -18,7 +18,6 @@ import { curr, findClip } from './history.js';
 import { trackNotes, clamp, fmt, base, all } from '../domain/score.js';
 import { syncRollDrag, rollDrag } from './roll-drag.ts';
 import { drawResizeHint } from './articulation.js';
-import { playbackButton } from './playback-display.ts';
 const currentNotes = () => trackNotes(curr());
 const gridX = () => $('#ruler')?.getBoundingClientRect().left ?? rail();
 const viewWidth = () => Math.max(1, $('#workspace').clientWidth - rail() - 8);
@@ -88,7 +87,6 @@ function render(reset = false) {
     btn('redo', ic('redo'), '重做 · Ctrl Shift Z', '', !state.future.length || !!state.trial);
   showSaveStatus();
   $('#structure-launch').innerHTML =
-    playbackButton() +
     btn('engineering', '在结构编辑器中打开', '三维预览与结构导出', 'light', !!state.trial);
   prepareZoom();
   $('#transport').innerHTML = tools();

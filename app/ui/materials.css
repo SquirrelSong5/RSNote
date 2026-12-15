@@ -46,7 +46,6 @@ dialog:has(#score-import) {
   gap: 4px;
   padding: 8px 12px;
   margin: 0;
-  border-radius: 6px;
   min-width: 0;
 }
 #score-import label.choice-row:hover {
@@ -84,7 +83,7 @@ dialog:has(#score-import) {
   height: 40px;
   color: var(--subtle);
   background: var(--well);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   margin-top: 10px;
   overflow: hidden;
 }

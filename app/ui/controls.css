@@ -8,7 +8,7 @@
   color: light-dark(#2a2a2a, #f6f6f6);
   border: 1px solid light-dark(#0002, #ffffff22);
   padding: 7px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-panel);
   box-shadow: 0 4px 15px #0003;
   max-width: min(300px, 80vw);
   display: flex;
@@ -109,7 +109,7 @@
   z-index: 3;
   width: 306px;
   padding: 18px 20px;
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
   border: 1px solid light-dark(#d4d4d4, #424244);
   background: light-dark(var(--light-popover), #242426);
   box-shadow: 0 10px 38px #0003;

@@ -65,7 +65,7 @@
   padding: 0 10px;
   cursor: grab;
   touch-action: none;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   box-shadow: inset 3px 0 var(--color);
   background: color-mix(in srgb, var(--color) 23%, transparent);
 }
@@ -241,7 +241,7 @@ dialog:has(.layer-form) {
   margin: 0;
   width: 326px;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-panel);
   border: 1px solid var(--edge);
   background: light-dark(var(--light-popover), #292929);
   color: inherit;

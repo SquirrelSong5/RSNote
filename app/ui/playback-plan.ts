@@ -5,9 +5,10 @@ import { btn, dlg, esc, ic, modal, onModalClose } from './dom.js';
 import { update } from './history.js';
 import { state } from './session.js';
 import { targets } from './selection.js';
-import { allocationDisplay, option, pitchIssue, routeLabel, schemeOptions, schemes, sourceLabel } from './playback-display.ts';
+import { allocationDisplay, option, pitchIssue, routeLabel, creationModeOptions, schemeOptions, schemes, sourceLabel } from './playback-display.ts';
 import { locatePlaybackNote } from './playback-locate.ts';
-import { bindDisclosures, disclosure } from './disclosure.ts';
+import { modePreview } from './mode-preview.ts';
+import { bindDisclosures, disclosure, setExpanded } from './disclosure.ts';
 
 type Note = ReturnType<typeof targets>[number]['n'];
 type Row = { n: Note; j: number };
@@ -26,30 +27,33 @@ export function playbackPlan(scope?: 'track' | 'selection') {
     `<label>${title}<select id="playback-${kind}" aria-label="${title}">${option('', inherit)}${
       soundRoutes.map(v => option(v, v === 'auto' ? automatic : routeLabel[v])).join('')
     }${option('mixed', '多种指定')}</select></label>`;
-  modal('播放方案', `<section class="playback-panel">
-    <label>工程输出<select id="playback-scheme" aria-label="工程播放方案">${schemeOptions()}</select></label>
+  modal('创作模式', `<section class="playback-panel">
+    <label class="mode-choice">发声方式<select id="playback-scheme" aria-label="创作模式">${project.buildSoundScheme ? creationModeOptions() : schemeOptions()}</select></label>
     <p id="playback-help"></p>
-    <div class="btn-row">
-      ${btn({ id: 'playback-source' }, ic('play', 14) + '试听原谱', '打开结构编辑器并播放原谱', '', false, undefined, '试听原谱')}
-      ${btn({ id: 'playback-output' }, ic('play', 14) + '试听输出', '按当前结构与选区试听实际分配', '', false, undefined, '试听输出')}
+    <div id="playback-audition">
+      ${btn({ id: 'playback-source' }, '试听原谱')}
+      ${btn({ id: 'playback-output' }, '试听游戏效果')}
     </div>
+    <p id="preview-message" role="status"></p>
     <p id="playback-summary" aria-live="polite"></p>
-    ${disclosure('playback-issues', '问题与提示', '<ul></ul>')}
+    ${disclosure('playback-issues', '需要留意', '<ul></ul>')}
+    ${disclosure('playback-details', '音符明细', `
     <div class="playback-controls">
-      <label>检查音轨<select id="playback-current-track" aria-label="检查音轨">${project.tracks.map((t, j) =>
+      <label>音轨<select id="playback-current-track" aria-label="检查音轨">${project.tracks.map((t, j) =>
         option(String(j), esc(t.name))).join('')}</select></label>
-      ${routeControl('track-route', '音轨指定', '跟随工程', '自动分配')}
-      ${routeControl('note-route', '所选音符指定', '跟随音轨', '自动分配（跳过音轨）')}
+      ${routeControl('track-route', '整轨', '跟随工程', '自动分配')}
+      ${routeControl('note-route', '所选音符', '跟随音轨', '自动分配（跳过音轨）')}
     </div>
     <p id="playback-inheritance"></p>
     <label id="playback-filter" hidden><input id="playback-selected" type="checkbox">只看所选音符</label>
     <ul id="playback-notes" aria-label="音符实际分配"></ul>
     <div class="btn-row" id="playback-pages">
       ${btn({ id: 'playback-prev' }, '上一页')}<output></output>${btn({ id: 'playback-next' }, '下一页')}
-    </div>
+    </div>`)}
   </section>`);
   const panel = dlg.querySelector('.playback-panel') as HTMLElement;
   bindDisclosures(panel);
+  const stop = modePreview(panel);
   const el = <T extends HTMLElement = HTMLElement>(id: string) => panel.querySelector<T>('#playback-' + id);
   const scheme = el<HTMLSelectElement>('scheme');
   const trackPicker = el<HTMLSelectElement>('current-track');
@@ -60,6 +64,7 @@ export function playbackPlan(scope?: 'track' | 'selection') {
   for (const select of [trackRoute, noteRoute])
     select.querySelector<HTMLOptionElement>('option[value=mixed]').disabled = true;
   onModalClose(() => {
+    stop();
     if (!handoff && state.p === project) {
       if (launch instanceof HTMLElement && launch.isConnected) launch.focus({ preventScroll: true });
       else document.querySelector<HTMLElement>('[data-a=playback-plan]')?.focus({ preventScroll: true });
@@ -86,6 +91,7 @@ export function playbackPlan(scope?: 'track' | 'selection') {
     list.append(item);
   }
   function draw() {
+    stop();
     const current = project.buildSoundScheme;
     const track = project.tracks[r];
     const map = trackSounds(project);
@@ -93,14 +99,21 @@ export function playbackPlan(scope?: 'track' | 'selection') {
     scheme.value = current ?? '';
     trackPicker.value = String(r);
     trackPicker.disabled = onlySelected;
-    el('help').textContent = (current ? schemes[current][1] : '沿用工程原有设置。') +
-      ' 「原版 25 档／自由写音」控制卷帘允许写入的音高。';
-    el('summary').textContent = stats
-      ? ['全曲起音预估', stats.vanilla && `原声 ${stats.vanilla}`, stats.bases && `借底座 ${stats.bases}`,
+    const hasNotes = project.tracks.some(tr => tr.clips.some(c => c.ns.length));
+    const hasAudio = hasNotes || !!project.cues?.length;
+    el('help').textContent = current ? schemes[current][1] : '保持原工程的音域和音色设置。';
+    el('audition').hidden = !hasAudio;
+    el('summary').textContent = !hasAudio ? '写下第一个音后，就可以对比原谱和游戏效果。'
+      : stats ? [stats.vanilla && `原声 ${stats.vanilla}`, stats.bases && `借底座 ${stats.bases}`,
         stats.heads && `头颅 ${stats.heads}`, stats.unassigned && `未分配 ${stats.unassigned}`,
         (stats.bases || stats.heads || current !== 'vanilla' && project.cues?.length) && '需资源包']
-        .filter(Boolean).join(' · ')
-      : '全曲起音预估沿用旧方案。打开结构编辑器可核对实际输出。';
+        .filter(Boolean).join(' · ') : '';
+    const custom = current === 'custom';
+    el('details').hidden = !custom && !hasNotes;
+    el('audition').setAttribute('aria-label', state.range ? '试听选区' : '试听全曲');
+    el('details').querySelector('strong').textContent = custom ? '音轨与音符设置' : '音符明细';
+    trackRoute.parentElement.hidden = !custom;
+    noteRoute.parentElement.hidden = !custom || !selected.length;
     const issues = map.issues.filter(issue => issue.level !== 'info');
     issueBox.hidden = !issues.length;
     el('issues-summary').textContent = String(issues.length) + ' 项';
@@ -123,7 +136,7 @@ export function playbackPlan(scope?: 'track' | 'selection') {
     noteRoute.disabled = current !== 'custom' || !selected.length;
     el('inheritance').textContent = current === 'custom'
       ? selected.length ? `已选 ${selected.length} 音` : state.range ? '可先在选区工具栏选择轨道与音符。' : ''
-      : '自定义可为音轨与所选音符分别指定发声方式。';
+      : '';
     el('inheritance').hidden = !el('inheritance').textContent;
     el('filter').hidden = !selected.length;
     filter.checked = onlySelected;
@@ -151,6 +164,7 @@ export function playbackPlan(scope?: 'track' | 'selection') {
     el<HTMLButtonElement>('next').disabled = page + 1 >= pages;
   }
   scheme.onchange = () => {
+    setExpanded(el('details'), scheme.value === 'custom');
     update('更改工程播放方案', () => setSoundScheme(project, (scheme.value || null) as SoundScheme | null));
     draw();
   };
@@ -167,15 +181,8 @@ export function playbackPlan(scope?: 'track' | 'selection') {
   filter.onchange = () => { onlySelected = filter.checked; page = 0; draw(); };
   el('prev').onclick = () => { page--; draw(); };
   el('next').onclick = () => { page++; draw(); };
-  for (const mode of ['source', 'output'] as const) {
-    el(mode).onclick = async () => {
-      const { engineering } = await import('./engineering.ts');
-      if (state.p !== project || !panel.isConnected || !dlg.open) return;
-      handoff = true;
-      engineering(mode);
-    };
-  }
   draw();
+  setExpanded(el('details'), !!scope || project.buildSoundScheme === 'custom');
   (scope === 'track' && !trackRoute.disabled ? trackRoute :
     scope === 'selection' && !noteRoute.disabled ? noteRoute : scheme).focus();
 }
