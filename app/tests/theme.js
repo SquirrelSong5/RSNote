@@ -1,16 +1,14 @@
-import { _electron } from 'playwright-core';
-import { mkdtempSync, mkdirSync, copyFileSync } from 'node:fs';
+import { launchElectron, useTestMedia } from './headless.ts';
+import { mkdtempSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import assert from 'node:assert/strict';
 mkdirSync('test-output/shots', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/theme-'));
-copyFileSync('.local/media.json', join(dir, 'media.json'));
+useTestMedia(dir);
 const executablePath = process.argv[2];
-const options = executablePath
-  ? { executablePath, args: ['--user-data-dir=' + dir] }
-  : { args: ['.', '--user-data-dir=' + dir] };
+const options = { executablePath, profile: dir };
 const errors = [];
-const app = await _electron.launch(options);
+const app = await launchElectron(options);
 try {
   const p = await app.firstWindow();
   p.setDefaultTimeout(4500);
@@ -28,7 +26,8 @@ try {
   await p.click('[data-a=sample]');
   await p.waitForSelector('#grid');
   await shot('浅色编辑器');
-  await p.click('[data-a=add]');
+  await p.locator('[data-a^="groupplus:"]').first().click();
+  await p.click('#popup [data-a^="inGroup:"]');
   await shot('浅色音色');
   await p.keyboard.press('Escape');
   await p.click('header .theme-switch');
@@ -40,7 +39,7 @@ try {
 } finally {
   await app.close();
 }
-const reopened = await _electron.launch(options);
+const reopened = await launchElectron(options);
 try {
   const p = await reopened.firstWindow();
   await p.waitForSelector('[data-a=sample]');

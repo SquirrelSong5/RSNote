@@ -1,5 +1,6 @@
 import { voices } from './catalog.js';
 import {
+  midi, keyFor,
   track,
   clip,
   note,
@@ -14,12 +15,13 @@ import {
   spanOf,
 } from './score.js';
 import { validate } from './validate.js';
+import { setSoundRoute, setSoundScheme } from './sound-scheme.ts';
 
 export const operations = {
-  project: 'name bpm meter origin shift gameVersion',
+  project: 'name bpm meter origin shift gameVersion buildSoundScheme',
   view: 'range loop guide focus cursor writing beat pro z scroll',
-  'track.add': 'name voice',
-  'track.set': 'track name voice mute solo aux group',
+  'track.add': 'name voice soundRoute',
+  'track.set': 'track name voice mute solo aux group soundRoute',
   'track.copy': 'track name',
   'track.move': 'track to',
   'track.delete': 'track',
@@ -29,8 +31,8 @@ export const operations = {
   'clip.move': 'track clip shift to',
   'clip.copy': 'track clip shift to',
   'clip.delete': 'track clip',
-  'note.add': 'track t k voice a tail',
-  'note.set': 'track ids start end shift transpose voice a tail',
+  'note.add': 'track t k midi voice a tail articulation soundRoute',
+  'note.set': 'track ids start end shift transpose voice a tail articulation soundRoute',
   'note.copy': 'track ids start end shift transpose to',
   'note.delete': 'track ids start end',
   'mark.add': 't name',
@@ -68,13 +70,13 @@ function append(tr, n) {
       tr.clips.push(c);
     }
   }
-  requireValue(!c.ns.some((m) => m.t === n.t && m.k === n.k), '同轨同刻同音高已占用');
+  requireValue(!c.ns.some((m) => m.t === n.t && midi(m.k,m.i) === midi(n.k,n.i)), '同轨同刻同音高已占用');
   c.ns.push(n);
   if (n.tail) duration(tr, c, n, n.tail);
 }
 function duration(tr, c, n, tail) {
   requireValue(tail === null || validTail(tail), '时长模式无效');
-  requireValue(!tail || tail.ticks <= roomFor(tr, c, n), '时长超出片段可用空间');
+  requireValue(!tail || tail.ticks <= roomFor(tr, c, n, tail.kind === 'recording'), '时长超出片段可用空间');
   commitTail(c, n, tail);
 }
 function mutate({ project: p, view }, o) {
@@ -88,7 +90,11 @@ function mutate({ project: p, view }, o) {
   const shift = o.shift ?? 0,
     dk = o.transpose ?? 0;
   requireValue(Number.isInteger(shift) && Number.isInteger(dk));
-  if (op === 'project') return assign(p, o, operations.project);
+  if (op === 'project') {
+    assign(p, o, 'name bpm meter origin shift gameVersion');
+    if (Object.hasOwn(o, 'buildSoundScheme')) setSoundScheme(p, o.buildSoundScheme);
+    return;
+  }
   if (op === 'view') {
     for (let [k, v] of Object.entries(o)) {
       if (k === 'op') continue;
@@ -124,11 +130,14 @@ function mutate({ project: p, view }, o) {
     return;
   }
   if (op === 'track.add') {
-    p.tracks.push(track(o.name ?? '新轨道', i ?? 0));
+    const added = track(o.name ?? '新轨道', i ?? 0);
+    if (Object.hasOwn(o, 'soundRoute')) setSoundRoute(added, o.soundRoute);
+    p.tracks.push(added);
     return;
   }
   if (op === 'track.set') {
     assign(tr, o, 'name mute solo aux');
+    if (Object.hasOwn(o, 'soundRoute')) setSoundRoute(tr, o.soundRoute);
     if (o.group !== undefined) {
       delete tr.aux;
       if (o.group === null) delete tr.group;
@@ -172,7 +181,7 @@ function mutate({ project: p, view }, o) {
     requireValue(c, '找不到片段');
     if (op === 'clip.split') {
       requireValue(Number.isInteger(o.at) && c.a < o.at && o.at < c.b);
-      tr.clips.push(splitGesture(c, o.at));
+      tr.clips.push(splitGesture(c, o.at, p.samples, p.buildSoundScheme, tr.soundRoute));
       return;
     }
     if (op === 'clip.trim') {
@@ -192,8 +201,12 @@ function mutate({ project: p, view }, o) {
     return;
   }
   if (op === 'note.add') {
-    const n = note(o.t, i ?? tr.i, o.k, o.a);
+    requireValue((o.midi===undefined)!==(o.k===undefined),'请指定 k 或 midi 其中一项');
+    requireValue(o.midi===undefined||Number.isInteger(o.midi)&&o.midi>=0&&o.midi<=127,'MIDI 音高须在 0–127');
+    const n = note(o.t, i ?? tr.i, o.k ?? keyFor(o.midi,i??tr.i), o.a);
     if (o.tail !== undefined && o.tail !== null) n.tail = o.tail;
+    if (o.articulation !== undefined && o.articulation !== null) n.articulation = o.articulation;
+    if (Object.hasOwn(o, 'soundRoute')) setSoundRoute(n, o.soundRoute);
     append(tr, n);
     return;
   }
@@ -236,6 +249,9 @@ function mutate({ project: p, view }, o) {
   for (const [c, n] of pairs) {
     if (o.a !== undefined) n.a = o.a;
     if (o.tail !== undefined) duration(tr, c, n, o.tail);
+    if (o.articulation === null) delete n.articulation;
+    else if (o.articulation !== undefined) n.articulation = o.articulation;
+    if (Object.hasOwn(o, 'soundRoute')) setSoundRoute(n, o.soundRoute);
   }
 }
 // Operate only on a private snapshot. No changes are written on partial failure.

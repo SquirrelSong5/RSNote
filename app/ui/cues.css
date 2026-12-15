@@ -4,7 +4,7 @@
   scrollbar-width: thin;
 }
 .cue-row {
-  --cue: light-dark(#006858, #80dec7);
+  --cue: var(--tool-accent);
 }
 .cue-row.effect {
   --cue: light-dark(#6043a1, #c5adff);

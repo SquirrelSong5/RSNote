@@ -1,3 +1,8 @@
+import {toggleOverview,addMenu,newGroup,addTo,newMark} from './track-controls.ts';
+import { toggleVisibility, toggleFocus } from './roll-tracks.ts';
+import { toggleRange } from './roll-pitch.ts';
+import { fitCommand, selectionMenu } from './adapt-context.ts';
+import { trackMenu, trackMenuKey } from './track-menu.ts';
 import { aboutDialog, shortcutsDialog } from './help.ts';
 import { editKey } from './edit-keys.ts';
 import { alignRange } from '../domain/range-selection.js';
@@ -6,12 +11,11 @@ import { settings, locateProject } from './preferences.js';
 import { D } from './media.js';
 import { versionDialog } from './versions.js';
 import { assistantDialog } from './assistant.ts';
-import { startTrial, adjust, finishTrial } from './trial.js';
+import { startTrial, adjust, finishTrial, pickProposalOps } from './trial.js';
 import { durationDialog } from './articulation.js';
 import { soundPicker } from './picker.js';
-import { clearDrop } from './palette.js';
 import { brushMenu } from './brush-menu.ts';
-import { viewWidth, chooseTrack, render, changeView, ink } from './workspace.js';
+import { viewWidth, render, changeView, ink } from './workspace.js';
 import { prepareZoom } from './time-zoom.ts';
 import { selectRange, pickClips, shiftClips, del, split, moveNotes } from './selection.js';
 import { loadBank, pause, toggle, refreshAudio, mix, preview, seek } from './audio.js';
@@ -26,6 +30,7 @@ import { state } from './session.js';
 import { $, btn, ic, pop, tip, dlg, promptText, modal, esc } from './dom.js';
 import { drawLandscape } from './landscape.js';
 import { stopShowcase } from './showcase.js';
+import { guideDirectory, setupOnboarding } from './onboarding.ts';
 $('#entries').innerHTML = [
   ['new', 'plus', '新建工程', 'Ctrl N'],
   ['import', 'import', '导入素材', '音频 / MIDI / NBS'],
@@ -37,6 +42,7 @@ $('#entries').innerHTML = [
   .join('');
 const referenceCommand = ['reference', '原曲与歌词…'];
 export function referenceMenu(trigger, x, y) {
+  if (!state.p?.ref || state.trial) return;
   pop(
     x,
     y,
@@ -44,8 +50,6 @@ export function referenceMenu(trigger, x, y) {
       referenceCommand,
       null,
       ['stems', '分离声部'],
-      ['adapt:1', '原曲练习'],
-      ['adapt:2', '辅助扒谱'],
     ],
     trigger,
   );
@@ -84,6 +88,8 @@ function menus(j, el) {
       ['trial', '试改所选', '', !state.sel.length && !state.selected.length],
       ['mark', '添加标记', 'M'],
       ['origin', '将播放位置设为第一拍'],
+      null,
+      fitCommand,
     ],
     [
       ['write', '写音'],
@@ -96,13 +102,14 @@ function menus(j, el) {
       ['collapse', state.collapsed ? '显示参考区与特效' : '折叠参考区与特效'],
     ],
     [
+      ['onboarding', '我想… · 新手引导'],
       ['help', '操作与快捷键'],
       ['about', '关于 RSNote'],
       ['patch', '命令行与 Skill'],
     ],
   ][j];
   const rect = el.getBoundingClientRect();
-  pop(rect.x, rect.bottom + 5, items);
+  pop(rect.x, rect.bottom + 5, items, el);
 }
 function act(action, el) {
   if (!$('#home').hidden) stopShowcase();
@@ -115,6 +122,7 @@ function act(action, el) {
       'mode',
       'early',
       'late',
+      'trialops',
       'pitchup',
       'pitchdown',
       'before',
@@ -133,19 +141,35 @@ function act(action, el) {
     ].includes(a)
   )
     return tip('请先采用或放弃当前试改');
+  if(state.gallery&&state.writing&&['brush','pencil','pointer','del','dup','split','selectrange','rollRange','isolate'].includes(a))return tip('先选择音轨')
   switch (a) {
+    case 'overview':return toggleOverview();
+    case 'groupplus':return addMenu(r,el);
+    case 'inGroup':return addTo(r);
+    case 'below':return newGroup(r);
+    case 'visibility':
+      return toggleVisibility(r);
+    case 'rollRange':
+      return toggleRange();
+    case 'isolate':
+      return toggleFocus();
     case 'engineering':
       return import('./engineering.ts').then((m) => m.engineering());
+    case 'playback-plan':
+    case 'playback-track':
+    case 'playback-selection':
+      return import('./playback-plan.ts').then(({ playbackPlan }) =>
+        playbackPlan(a === 'playback-track' ? 'track' : a === 'playback-selection' ? 'selection' : undefined));
     case 'referenceOptions': {
       const rect = el.getBoundingClientRect();
       return referenceMenu(el, rect.x, rect.bottom);
     }
     case 'stems':
       return import('./stems.ts').then((m) => m.stemsDialog());
-    case 'optimize':
-      return import('./optimize.ts').then((m) => m.optimizeDialog());
+    case 'selectionOptions':
+      return selectionMenu(el);
     case 'adapt':
-      return import('./adapt.ts').then((m) => m.adaptDialog(undefined, r));
+      return import('./adapt.ts').then((m) => m.adaptDialog(b));
     case 'samples':
       return import('./samples.ts').then((m) => m.samplesDialog());
     case 'cues':
@@ -168,7 +192,7 @@ function act(action, el) {
         false,
       );
     case 'new':
-      return createProject(blank());
+      return createProject({ ...blank(), buildRange: 'vanilla' });
     case 'sample': {
       const z = clamp(Math.floor((innerWidth - 310) / 120), 7, 24);
       return enter({ ...sampleProject(), gameVersion: '26.1.2' }, { z });
@@ -257,9 +281,7 @@ function act(action, el) {
       state.pro = !state.pro;
       break;
     case 'mark':
-      return promptText('添加标记 · ' + fmt(b ? r : state.cursor), '', (name) =>
-        update('添加标记', () => state.p.marks.push({ t: b ? r : Math.round(state.cursor), name })),
-      );
+      return newMark(b!==undefined ? r : Math.round(state.cursor));
     case 'markname':
       return promptText('标记名称', state.p.marks[r].name, (n) =>
         update('重命名标记', () => (state.p.marks[r].name = n)),
@@ -310,6 +332,7 @@ function act(action, el) {
       return scale(state.z * (a === 'more' ? 1.35 : 0.74));
     case 'fit':
       state.writing = false;
+      state.gallery = true;
       state.selected = [];
       state.sel = [];
       prepareZoom(true);
@@ -338,17 +361,8 @@ function act(action, el) {
       return soundPicker('instrument', r);
     case 'brush':
       return brushMenu();
-    case 'options': {
-      const rect = el.getBoundingClientRect();
-      chooseTrack(r);
-      render();
-      return pop(rect.x, rect.bottom, [
-        ['trackname', '重命名音轨'],
-        ['instrument:' + r, '更换整轨音色'],
-        ['group', '新建分组…'],
-        ['droptrack', '删除音轨', '', state.p.tracks.length === 1],
-      ]);
-    }
+    case 'options':
+      return trackMenu(r, el, 'more');
     case 'add':
       return soundPicker(a);
     case 'trackname':
@@ -396,12 +410,16 @@ function act(action, el) {
     }
     case 'duration':
       return durationDialog();
+    case 'recording':
+      return import('./recording-note.ts').then(({ recordingDialog }) => recordingDialog());
     case 'del':
       return del();
     case 'split':
       return split(b ? r : Math.round(state.cursor));
     case 'trial':
       return startTrial();
+    case 'trialops':
+      return pickProposalOps();
     case 'pitchup':
     case 'pitchdown':
       return adjust(0, state.trial.v, a === 'pitchup' ? 1 : -1);
@@ -436,6 +454,8 @@ function act(action, el) {
       return aboutDialog(state.p.gameVersion);
     case 'help':
       return shortcutsDialog();
+    case 'onboarding':
+      return guideDirectory();
   }
   render();
   autosave();
@@ -450,11 +470,6 @@ document.addEventListener('click', (e) => {
   act(b.dataset.a, b);
 });
 document.addEventListener('change', (e) => {
-  if (e.target.id === 'ghost') {
-    state.guide = +e.target.value;
-    render();
-    autosave();
-  }
   if (e.target.id === 'file') {
     const files = Array.from(e.target.files);
     e.target.value = '';
@@ -484,19 +499,11 @@ document.addEventListener('keydown', (e) => {
     return act(k === 'o' ? 'open' : 'new');
   }
   if ($('#studio').hidden) return;
+  if (trackMenuKey(e)) return;
   if (
     (k === 'enter' || k === ' ') &&
-    e.target.closest('[data-a="brush"], .ruler [data-a="mark"], .reference button')
+    e.target.closest('[data-a="brush"], [data-a="isolate"], .ruler [data-a="overview"], .reference button, #trackList .rail button, #transport button, #structure-launch button, [data-a="selectionOptions"], [data-a="adapt:health"], #menus button')
   ) return;
-  if (state.drag?.kind === 'resizeNote') {
-    e.preventDefault();
-    if (k === 'escape') {
-      state.drag = null;
-      clearDrop();
-      render();
-    }
-    return;
-  }
   if (k === 'escape' && !$('#popup').hidden) {
     $('#popup').hidden = true;
     return;
@@ -541,6 +548,7 @@ document.addEventListener('keydown', (e) => {
     if (!e.repeat && !state.drag) act({ k: 'split', l: 'loop', m: 'mark' }[k]);
     return;
   }
+  if(state.gallery&&state.writing&&(mod&&['a','x','c','v','d','k'].includes(k)||['delete','backspace','p','v','d'].includes(k))){e.preventDefault();return tip('先选择音轨')}
   if (editKey(e, k, mod)) return;
   let action = mod
     ? { z: e.shiftKey ? 'redo' : 'undo', y: 'redo', d: 'dup' }[k]
@@ -570,6 +578,7 @@ document.ondrop = (e) => {
   e.preventDefault();
   if (!dlg.open) importFile(Array.from(e.dataTransfer.files));
 };
+setupOnboarding(act);
 home();
 
 export { act };

@@ -1,9 +1,15 @@
-import { act, referenceMenu } from './actions.js';
-import { moveNotes, del, targets } from './selection.js';
+import {wireClipHover} from './clip-range.ts';
+import {wireKeys,beginPlace} from './piano-input.ts';
+import {wireControls} from './track-controls.ts';
+import { selectRail } from './roll-tracks.ts';
+import { closeParts, hoverParts, ambiguousTarget } from './roll-overview.ts';
+import { fitCommand, healthCommand } from './adapt-context.ts';
+import { referenceMenu } from './actions.js';
+import { trackMenu } from './track-menu.ts';
+import { del, targets } from './selection.js';
 import { update } from './history.js';
 import { autosave } from './projects.js';
 import { playing, listenNote, seek } from './audio.js';
-import { startResize, resizeNote, endResize } from './articulation.js';
 import { clamp, fmt } from '../domain/score.js';
 import {
   viewWidth,
@@ -17,15 +23,20 @@ import {
 } from './workspace.js';
 import { state } from './session.js';
 import { clearDrop, locate, writeAt, hoverTone } from './palette.js';
-import { tickAt, scale } from './timeline.js';
+import { tickAt, scale, x } from './timeline.js';
 import { noteTarget } from './roll-overview.ts';
 import { editorWheel } from './editor-wheel.ts';
-import { dlg, $, $$, pop } from './dom.js';
+import { dlg, $, pop } from './dom.js';
 import { beginBox, moveBox, finishBox } from './box-selection.ts';
 import { beginDrag, dragging, moveDrag, finishDrag, cancelDrag } from './timeline-drag.ts';
+import { beginRollDrag, cancelRollDrag, rollDrag, wireRollDrag } from './roll-drag.ts';
+wireClipHover();
+wireKeys();
+wireControls();
+wireRollDrag();
 let lastDown = {};
 function pointer(e, clickOnly = false) {
-  if (dragging() || e.button !== 0 || dlg.open || $('#studio').hidden) return;
+  if (dragging() || rollDrag() || e.button !== 0 || dlg.open || $('#studio').hidden) return;
   const el = e.target,
     t = tickAt(e),
     r = el.closest('[data-r]'),
@@ -74,7 +85,11 @@ function pointer(e, clickOnly = false) {
   if (el.closest('#grid')) {
     if (nEl) {
       let id = nEl.dataset.n;
-      if (!clickOnly && el.closest('.durationEdge') && !e.shiftKey) return startResize(e, id);
+      const switched = state.focus !== +nEl.dataset.track;
+      chooseTrack(+nEl.dataset.track);
+      state.sel = [];
+      if (switched) autosave();
+      if (!switched && !clickOnly && el.closest('.durationEdge') && !e.shiftKey) return beginRollDrag(e, id);
       if (e.shiftKey) {
         state.selected = state.selected.includes(id)
           ? state.selected.filter((v) => v !== id)
@@ -85,13 +100,13 @@ function pointer(e, clickOnly = false) {
       if (!state.selected.includes(id)) state.selected = [id];
       let n = currentNotes().find((n) => n.id === id);
       if (!playing) listenNote(n, +nEl.dataset.span);
-      render();
-      if (!clickOnly) state.drag = { kind: 'notes', t, y: e.clientY };
+      render(switched);
+      if (!clickOnly && !switched) beginRollDrag(e);
       return;
     }
     if (state.tool === 'pen' && !e.shiftKey) {
       const h = locate(e, ink());
-      if (h) writeAt(h.t, h.k, h.i);
+      if (h) clickOnly ? writeAt(h.t, h.k, h.i) : beginPlace(e);
       return;
     }
     if (!clickOnly) beginBox(e);
@@ -100,9 +115,7 @@ function pointer(e, clickOnly = false) {
   if (!r) return;
   let j = +r.dataset.r;
   if (state.writing) {
-    chooseTrack(j);
-    render();
-    autosave();
+    selectRail(e,j);
     return;
   }
   const stamp = performance.now(),
@@ -116,7 +129,13 @@ function pointer(e, clickOnly = false) {
   if (clipEl) {
     const id = clipEl.dataset.id,
       edge = el.dataset.edge;
+    if(e.shiftKey&&!edge&&!e.ctrlKey&&!e.metaKey&&!clickOnly){
+      lastDown={};
+      beginDrag(e,{id,j,single:true});
+      return;
+    }
     if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      state.gallery=false;
       state.edit = null;
       state.selected = [];
       state.sel = state.sel.includes(id) ? state.sel.filter((v) => v !== id) : [...state.sel, id];
@@ -159,8 +178,12 @@ function describeAt(e){
   return el.closest('[data-tip]')?.dataset.tip||'';
 }
 document.addEventListener('pointermove', (e) => {
+  if (rollDrag()) return;
   if (!state.drag) {
-    if (!dlg.open && state.writing && e.target.closest('#grid') && !state.trial)
+    if (e.target.closest('#roll-parts')) return;
+    if (!dlg.open && !state.trial && e.target.closest('#grid')) hoverParts(e.target.closest('#grid'),e);
+    else closeParts();
+    if (!dlg.open && !state.gallery && state.writing && e.target.closest('#grid') && !state.trial)
       hoverTone(e, ink());
     else {
       if ($('#dropHint') || $('#ghostCell') || $('.overKey')) clearDrop();
@@ -175,7 +198,6 @@ document.addEventListener('pointermove', (e) => {
   if (dragging()) return moveDrag(e);
   let d = state.drag,
     dt = tickAt(e) - d.t;
-  if (d.kind === 'resizeNote') return resizeNote(e, d);
   if (d.kind === 'nav') {
     if (!(e.buttons & 1)) return;
     state.scroll = clamp(
@@ -192,20 +214,10 @@ document.addEventListener('pointermove', (e) => {
     state.selected = [];
     render();
   }
-  if (d.kind === 'notes')
-    $$('.tile.chosen').forEach(
-      (n) =>
-        (n.style.transform =
-          'translate(' +
-          dt * state.z +
-          'px,' +
-          Math.round((e.clientY - d.y) / state.rowH) * state.rowH +
-          'px)'),
-    );
   if (d.kind === 'box') moveBox(e, d);
 });
 document.addEventListener('pointerup', (e) => {
-  if (!state.drag) return;
+  if (!state.drag || rollDrag()) return;
   if (dragging()) {
     if (finishDrag(e)) lastDown = {};
     return;
@@ -222,8 +234,6 @@ document.addEventListener('pointerup', (e) => {
     return;
   }
   switch (d.kind) {
-    case 'resizeNote':
-      return endResize(e, d);
     case 'mark':
       if (dt) update('移动标记', () => (state.p.marks[d.m].t = t));
       else seek(state.p.marks[d.m].t);
@@ -239,15 +249,10 @@ document.addEventListener('pointerup', (e) => {
         render();
       }
       break;
-    case 'notes': {
-      let dk = Math.round((d.y - e.clientY) / state.rowH);
-      if (dt || dk) moveNotes(dt, dk);
-      render();
-      break;
-    }
   }
 });
 document.addEventListener('pointercancel', (e) => {
+  if (cancelRollDrag(e)) return;
   if (dragging()) return cancelDrag(e);
   state.drag = null;
   clearDrop();
@@ -257,7 +262,7 @@ document.addEventListener('pointercancel', (e) => {
 document.addEventListener('contextmenu', (e) => {
   if ($('#studio').hidden || dlg.open || !e.target.closest('#workspace')) return;
   e.preventDefault();
-  if (state.trial) return;
+  if (state.trial || rollDrag()) return;
   const el = e.target,
     t = tickAt(e),
     r = el.closest('[data-r]'),
@@ -267,7 +272,15 @@ document.addEventListener('contextmenu', (e) => {
   const reference = el.closest('.reference');
   if (reference) return referenceMenu(reference.querySelector('.options'), e.clientX, e.clientY);
   if (n) {
+    const switched = state.focus !== +n.dataset.track;
+    chooseTrack(+n.dataset.track);
+    state.sel = [];
     state.selected = [n.dataset.n];
+    if (switched || ambiguousTarget(el.closest('#grid'),e)) {
+      render(true);
+      autosave();
+      return;
+    }
     return del();
   }
   if (m)
@@ -275,15 +288,19 @@ document.addEventListener('contextmenu', (e) => {
       ['markname:' + m.dataset.mark, '重命名标记'],
       ['markdel:' + m.dataset.mark, '删除标记'],
     ]);
-  if (el.closest('#ruler'))
+  if (el.closest('#ruler,[aria-label="标记"] .labels'))
     return pop(e.clientX, e.clientY, [
       ['mark:' + t, '添加标记'],
       ['origin:' + t, '设为第一拍'],
       ['loop', '循环选区', 'L', !state.range],
+      null,
+      fitCommand,
     ]);
-  if (r && (state.writing || el.closest('.rail'))) return act('options:' + r.dataset.r, r);
+  if (r && (state.writing || el.closest('.rail'))) return trackMenu(+r.dataset.r, r, 'context');
   if (r) {
-    if (+r.dataset.r !== state.focus) chooseTrack(+r.dataset.r);
+    // Right-clicking another member of a multi-track selection must keep the group.
+    if (c && state.sel.includes(c.dataset.id)) state.focus = +r.dataset.r;
+    else if (+r.dataset.r !== state.focus) chooseTrack(+r.dataset.r);
     if (c && !state.range && !state.sel.includes(c.dataset.id)) {
       state.sel = [c.dataset.id];
       state.selected = [];
@@ -295,6 +312,7 @@ document.addEventListener('contextmenu', (e) => {
       [
         ['selectrange', '选择范围内的轨道与音符', '', !state.range],
         ['trial', '试改所选', '', !targets().length],
+        healthCommand,
         null,
         c && ['split:' + t, '在这里拆分'],
         ['dup', '复制片段', 'Ctrl D', !state.sel.length],

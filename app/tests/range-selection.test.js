@@ -42,13 +42,13 @@ test('batch changes preserve source and tails', () => {
   assert.deepEqual(p, before);
   assert.ok(q);
   const a = q.tracks[0].clips[0].ns[1];
-  assert.deepEqual([a.t, a.k, a.a, a.i, a.tail.ticks], [10, 13, 0.5, 2, 12]);
+  assert.deepEqual([a.t, a.k, a.a, a.i, a.tail.ticks], [10, 1, 0.5, 2, 12]);
   assert.deepEqual(q.tracks[0].clips[0].ns[0], before.tracks[0].clips[0].ns[0]);
 });
 test('bounds reject atomically', () => {
   const p = project(),
     before = structuredClone(p);
-  for (const c of [{ d: -9 }, { d: 360000 }, { k: 20 }, { v: 999 }, { d: NaN }])
+  for (const c of [{ d: -9 }, { d: 360000 }, { k: 62 }, { v: 999 }, { d: NaN }])
     assert.equal(trialTransform(p, ['long'], c), null);
   assert.deepEqual(p, before);
 });

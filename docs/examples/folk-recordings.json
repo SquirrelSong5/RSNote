@@ -1,0 +1,14 @@
+[
+  {"id":"harp","root":62,"file":"guzheng/D4-pluck-soft.wav","name":"古筝","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"pluck","velocity":[0,0.5],"source":"自录古筝 D4 轻拨，取次 1"}},
+  {"id":"harp","root":62,"file":"guzheng/D4-pluck-strong.wav","name":"古筝","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"pluck","velocity":[0.5,1],"source":"自录古筝 D4 重拨，取次 2"}},
+  {"id":"harp","root":74,"file":"guzheng/D5-pluck.wav","name":"古筝","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"pluck","velocity":[0,1],"source":"自录古筝 D5 单拨，取次 3"}},
+  {"id":"flute","root":67,"file":"dizi/G4-sustain.wav","name":"笛子","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"natural","velocity":[0,1],"source":"自录贴笛膜的竹笛 G4 单音，取次 1"}},
+  {"id":"flute","root":74,"file":"dizi/D5-tongued.wav","name":"笛子","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"tongued","velocity":[0,1],"durationMs":[180,220],"source":"自录竹笛 D5 短吐音，取次 2"}},
+  {"id":"flute","root":74,"file":"dizi/D5-held.wav","name":"笛子","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"tongued","velocity":[0,1],"durationMs":[900,1100],"source":"自录竹笛 D5 同样吐音起音后持音，取次 3"}},
+  {"id":"pling","root":62,"file":"erhu/D4-bowed.wav","name":"二胡","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"natural","velocity":[0,1],"source":"自录二胡 D4 单弓，取次 1"}},
+  {"id":"pling","root":69,"file":"erhu/A4-bowed.wav","name":"二胡","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"natural","velocity":[0,1],"source":"自录二胡 A4 单弓，取次 2"}},
+  {"id":"pling","root":69,"file":"erhu/A4-vibrato.wav","name":"二胡","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"vibrato","velocity":[0,1],"source":"自录二胡 A4 揉弦，取次 3"}},
+  {"id":"guitar","root":45,"file":"pipa/A2-pluck.wav","name":"琵琶","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"pluck","velocity":[0,1],"source":"自录琵琶 A2 单弹，取次 1"}},
+  {"id":"guitar","root":64,"file":"pipa/E4-pluck.wav","name":"琵琶","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"pluck","velocity":[0,1],"source":"自录琵琶 E4 单弹，取次 2"}},
+  {"id":"guitar","root":64,"file":"pipa/E4-tremolo.wav","name":"琵琶","license":"自有录音，仅在本人授权范围内使用","layer":{"articulation":"tremolo","velocity":[0,1],"source":"自录琵琶 E4 五指轮，取次 3"}}
+]

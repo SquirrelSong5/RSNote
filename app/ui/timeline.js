@@ -1,3 +1,6 @@
+import { trackColor } from './roll-tracks.ts';
+import { lightParts } from './roll-overview.ts';
+import { lightBases } from './track-bases.ts';
 import { cueRows, bindCues } from './cues.ts';
 import { listHeader, referenceHead } from './tracks.js';
 import { peaks, audioRef, playing } from './audio.js';
@@ -7,7 +10,7 @@ import { changeZoom, rulerStep } from './time-zoom.ts';
 import { $, btn, ic, $$, esc } from './dom.js';
 import { timelineLength as length } from './history.js';
 import { mountEffects } from './effects.ts';
-import { timeGrid } from './timeline-layout.ts';
+import { barNumbers, metadata, timeGrid } from './timeline-layout.ts';
 import { gridX, viewWidth, render, renderViewport } from './workspace.js';
 import { state } from './session.js';
 const rail = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--rail'));
@@ -24,13 +27,13 @@ function overview() {
   const span = viewWidth() / state.z;
   const events = state.p.stage ?? [];
   const hasAudio =
-    state.p.ref || state.p.cues?.length || state.p.tracks.some((tr) => tr.clips.length);
+    state.p.ref || state.p.show?.layers.length || state.p.cues?.length || state.p.tracks.some((tr) => tr.clips.length);
   const end = events.reduce((last, e) => Math.max(last, e.t + 1), hasAudio ? length() : 0);
   state.total = Math.max(150, end + 10, state.scroll / state.z + span);
   const f = w / state.total;
   $('#window').style.cssText =
     'width:' + Math.min(w, span * f) + 'px;left:' + (state.scroll / state.z) * f + 'px';
-  const key = [cv, w, state.total, state.p, state.p.revision, state.p.tracks, state.focus, state.trial?.d, state.trial?.k, end];
+  const key = [cv, w, state.total, state.p, state.p.revision, state.p.tracks, state.focus, state.gallery, state.trial?.d, state.trial?.k, end];
   if (key.every((v, i) => overviewCache?.[i] === v)) return;
   overviewCache = key;
   cv.width = w;
@@ -38,12 +41,12 @@ function overview() {
   const bands = Math.max(1, Math.min(12, state.p.tracks.length)),
     h = 22 / bands;
   for (const [i, r] of state.p.tracks.entries()) {
-    g.globalAlpha = i === state.focus ? 1 : 0.63;
+    g.globalAlpha = state.gallery || i === state.focus ? 1 : 0.52;
     for (const c of r.clips) {
       const spans = clipSpans(c);
       for (const n of c.ns)
         if (vis(c, n)) {
-          g.fillStyle = tint(n.i);
+          g.fillStyle = trackColor(i);
           g.fillRect(
             n.t * f,
             2 + (i % bands) * h + (bands === 1 ? (24 - n.k) * 0.72 : 0),
@@ -86,19 +89,9 @@ function head() {
   const c = $('#clock');
   if (c) c.textContent = fmt(state.cursor);
   $$('.headLine').forEach((el) => (el.style.left = x(state.cursor) + 'px'));
-  const pulse = playing ? Math.floor(state.cursor) : -1;
   const grid = $('#grid');
-  if (grid && grid.dataset.pulse !== String(pulse)) {
-    grid.dataset.pulse = pulse;
-    $$('.sounding').forEach((n) => n.classList.remove('sounding'));
-    if (playing)
-      for (const tile of $$('#grid [data-n]')) {
-        const delta = pulse - Number(tile.dataset.tick);
-        if (delta < 0 || delta >= +tile.dataset.span || delta % Number(tile.dataset.step)) continue;
-        tile.classList.add('sounding');
-        $('[data-a="hear:' + tile.dataset.key + '"]')?.classList.add('sounding');
-      }
-  }
+  if (grid) lightParts(grid);
+  lightBases();
   const b = $('[data-a="play"]');
   if (b && b.dataset.play !== String(playing)) {
     b.dataset.play = playing;
@@ -142,7 +135,7 @@ function referenceRow(lines) {
   return (
     '<div class="tr lane reference">' +
     referenceHead() +
-    '<div class="strip wave" id="refwave" data-tip="单击定位 · 左右拖动对齐原曲 · 右键更换原曲">' +
+    '<div class="strip wave" id="refwave" data-tip="单击定位 · 左右拖动对齐原曲 · 右键更换原曲或分离声部">' +
     '<i class="reference-span" aria-hidden="true" style="' +
     bar(state.p.shift, audioRef.duration * 10) +
     '"></i>' +
@@ -209,7 +202,7 @@ function axis() {
   const width = viewWidth();
   const step = rulerStep(state.z);
   const lines = timeGrid(step, width, x);
-  let ticks = '';
+  let ticks = barNumbers(width, x);
   const firstTick = Math.ceil(state.scroll / state.z / step);
   for (let i = 0; i <= Math.ceil(width / 68); i++) {
     const t = (firstTick + i) * step;
@@ -219,7 +212,7 @@ function axis() {
   $('#axis').innerHTML =
     '<div class="tr ruler"><div class="rail">' +
     listHeader() +
-    '</div><div class="strip" id="ruler" style="background-position:' +
+    '</div><div class="strip" id="ruler" data-tip="拖动选择时间段 · 右键添加标记或整曲变速与移调" style="background-position:' +
     -state.scroll +
     'px bottom;--steps:' +
     (step * state.z) / 5 +
@@ -231,7 +224,7 @@ function axis() {
     selBox() +
     '</div></div>' +
     (state.p.marks.length
-      ? '<div class="tr" role="group" aria-label="标记"><div class="rail meta"></div><div class="strip labels">' +
+      ? '<div class="tr" role="group" aria-label="标记" data-tip="双击空白处添加标记">' + metadata('标记', state.p.marks.length) + '<div class="strip labels">' +
         lines +
         eventLabels('flag', width) +
         selBox() +
@@ -239,7 +232,7 @@ function axis() {
       : '') +
     (!state.collapsed && state.p.ref ? referenceRow(lines) : '') +
     (!state.collapsed && state.p.lyrics.length
-      ? '<div class="tr" role="group" aria-label="同步歌词"><div class="rail meta"></div><div class="strip labels">' +
+      ? '<div class="tr" role="group" aria-label="同步歌词">' + metadata('同步歌词', state.p.lyrics.length) + '<div class="strip labels">' +
         '<i class="reference-span" aria-hidden="true" style="' +
         bar(state.p.lyrics[0][0], state.p.lyrics.at(-1)[0] + 50 - state.p.lyrics[0][0]) +
         '"></i>' +
@@ -313,7 +306,7 @@ export function graphic(c, r, selected, clips, width, dx = 0) {
     fmt(c.b) +
     '　' +
     ns.length +
-    ' 个音符 · 双击编辑">' +
+    ' 个音符 · 拖动整轨，Shift 拖单段，双击编辑">' +
     '<svg style="position:relative;left:' + offset + 'px;width:' + visible + 'px" viewBox="' + offset + ' 0 ' +
     visible +
     ' 27" preserveAspectRatio="none">' +
@@ -357,9 +350,14 @@ function arrange(lines) {
 function scale(v, anchor, navTick) {
   if (changeZoom(v, anchor, navTick)) renderViewport();
 }
-function pan(dx) {
+export function scrollTime(dx) {
   state.followPlayhead = false;
+  const previous = state.scroll;
   state.scroll = clamp(state.scroll + dx, 0, Math.max(length() + 80, 1800) * state.z);
+  return state.scroll !== previous;
+}
+function pan(dx) {
+  scrollTime(dx);
   renderViewport();
 }
 

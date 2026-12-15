@@ -14,16 +14,6 @@ dialog:has(#stems) {
   line-height: 1.6;
 }
 #stems[inert] output,
-#stems:has(#stem-stop:enabled, #stem-notes:not(:empty)) output {
+#stems:has(#stem-stop:enabled) output {
   color: var(--tool-accent);
-}
-#stem-notes:not(:empty) {
-  max-height: 180px;
-  overflow: auto;
-  white-space: pre-wrap;
-  background: var(--well);
-  line-height: 1.8;
-  border-radius: 6px;
-  padding: 10px 14px;
-  margin-top: 10px;
 }

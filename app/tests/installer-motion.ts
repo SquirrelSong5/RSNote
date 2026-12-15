@@ -1,11 +1,12 @@
-// Run from app with node tests/installer-motion.ts on Windows x64.
+// Run from app with node tests/installer-motion.ts on a disposable GitHub-hosted Windows x64 runner.
 // Only compiles the WPF preview. No NSIS process or installed application is launched.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import manifest from '../package.json' with { type: 'json' };
-
+import { requireHostedDesktop } from './isolated.ts';
+requireHostedDesktop('WPF motion');
 const folder = mkdtempSync(join(tmpdir(), 'rsnote-motion-'));
 console.log(folder);
 const framework = join(process.env.WINDIR!, 'Microsoft.NET/Framework64/v4.0.30319');
@@ -28,9 +29,9 @@ execFileSync(
     resolve('installer/Wizard.cs'),
     resolve('tests/installer-motion.cs'),
   ],
-  { stdio: 'inherit' },
+  { windowsHide: true, stdio: 'inherit' },
 );
-execFileSync(preview, ['unused', 'D:\\创作工具\\RSNote', manifest.version, folder], {
+execFileSync(preview, ['unused', join(folder, 'target'), manifest.version, folder], {
   windowsHide: true,
   timeout: 20000,
 });

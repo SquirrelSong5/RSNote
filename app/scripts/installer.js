@@ -39,7 +39,7 @@ function windows() {
       '/resource:' + join(work, 'welcome.bmp') + ',welcome.bmp',
       resolve('installer/Wizard.cs'),
     ],
-    { stdio: 'inherit' },
+    { windowsHide: true, stdio: 'inherit' },
   );
   const entries = readdirSync(src, { recursive: true });
   if (
@@ -73,7 +73,7 @@ function windows() {
       '/DFILES=' + list,
       resolve('installer/windows.nsi'),
     ],
-    { stdio: 'inherit' },
+    { windowsHide: true, stdio: 'inherit' },
   );
 }
 try {

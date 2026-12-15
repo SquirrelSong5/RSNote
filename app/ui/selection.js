@@ -134,7 +134,7 @@ function split(t) {
   if (!items.length) return tip('请在选中片段内定位播放头');
   update('拆分片段', () => {
     for (let { c, r } of items) {
-      const b = splitGesture(c, t);
+      const b = splitGesture(c, t, state.p.samples, state.p.buildSoundScheme, r.soundRoute);
       r.clips.push(b);
       state.sel.push(b.id);
     }
@@ -166,7 +166,7 @@ function del() {
 }
 function moveNotes(dt, dk) {
   const q = snap();
-  if (!modify(q, state.selected, dt, dk)) return tip('音符越界或冲突');
+  if (!modify(q, state.selected, dt, dk)) return tip('时间或音高越界，或目标位置已有音符');
   update('移动音符', () => (state.p.tracks = q.tracks));
   let n = targets()[0]?.n;
   if (n) preview(n.i, n.k);

@@ -2,7 +2,7 @@ import { skillPaths } from '../native/skill-files.ts';
 import { compile } from './compile.ts';
 import { notices } from './notices.js';
 import { buildIcons } from './icons.js';
-import { buildSync } from 'esbuild';
+import { bundleDesktop } from './bundle-desktop.ts';
 import { buildCli } from './build-cli.js';
 import {
   cpSync,
@@ -41,24 +41,8 @@ writeFileSync(
 );
 for (const item of [...skillPaths, 'rsnote.py'])
   cpSync(item, join(folder, item), { recursive: true });
-buildSync({
-  entryPoints: ['native/minecraft.js'],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  outfile: join(folder, 'native/minecraft.js'),
-});
-buildSync({
-  entryPoints: ['native/samples.ts'],
-  bundle: true,
-  platform: 'node',
-  format: 'esm',
-  banner: {
-    js: "import { createRequire as rsCreateRequire } from 'node:module'; const require = rsCreateRequire(import.meta.url);",
-  },
-  outfile: join(folder, 'native/samples.js'),
-});
-execFileSync(process.execPath, ['--check', join(folder, 'native/samples.js')]);
+await bundleDesktop(folder);
+execFileSync(process.execPath, ['--check', join(folder, 'native/samples.js')], { windowsHide: true });
 notices(folder);
 if (mac) {
   for (const name of ['LICENSE', 'LICENSES.chromium.html'])
@@ -113,7 +97,7 @@ if (mac) {
     version,
     '--set-product-version',
     version,
-  ]);
+  ], { windowsHide: true });
 }
 console.log(target);
 if (process.argv.includes('--local')) {

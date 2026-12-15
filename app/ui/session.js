@@ -1,6 +1,7 @@
 const state = {
   p: undefined,
   focus: 0,
+  gallery: false,
   sel: [],
   edit: null,
   selected: [],

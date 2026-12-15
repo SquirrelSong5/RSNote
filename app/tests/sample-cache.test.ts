@@ -6,9 +6,14 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { decode, pcm } from '../cli/audio.js';
 import { publicSounds, sourceLimit } from '../domain/samples.ts';
+import type { PublicSound } from '../domain/sample-catalog.ts';
+import { cacheSample } from '../native/sample-cache.ts';
+import { makePublicInstrument } from '../native/public-instrument.ts';
 import { sampleProject } from '../domain/sample.js';
 import { makeSample, sampleStatus } from '../native/samples.ts';
 import { hash, serialize } from '../native/storage.js';
+import { selectRecording } from '../domain/recording-layers.ts';
+import { voices } from '../domain/catalog.js';
 
 const raw = pcm(
   Float32Array.from({ length: 4000 }, (_, i) => Math.sin(i / 12) * 0.1),
@@ -17,8 +22,9 @@ const raw = pcm(
 const original = raw.toString('base64');
 async function setup(t: TestContext) {
   const profile = await mkdtemp(join(tmpdir(), 'rsnote-public-'));
-  const item = {
+  const item: PublicSound = {
     ...publicSounds[0],
+    zones: undefined,
     key: 'test-sound',
     file: 'note.wav',
     source: 'https://raw.githubusercontent.com/fixture/sounds/' + '1'.repeat(40) + '/note.wav',
@@ -43,6 +49,35 @@ async function setup(t: TestContext) {
   const state = async () => (await sampleStatus(profile))[item.key].state;
   return { profile, item, calls, load, state, serve: (data: Buffer | null) => (response = data) };
 }
+
+test('an interrupted instrument reuses complete roots and retries missing ones', async (t) => {
+  const { item, profile, calls, state, load, serve } = await setup(t);
+  const legacy = await load();
+  const other = Buffer.from(raw);
+  other[60] ^= 1;
+  const source = item.source.replace('note.wav', 'other.wav');
+  item.zones = [
+    { root: 60, source: item.source, sha256: item.sha256 },
+    { root: 64, source, sha256: hash(other) },
+  ];
+  serve(null);
+  assert.equal(await state(), 'outdated');
+  await assert.rejects(cacheSample(profile, item.key), /offline/);
+  assert.equal((await load()).original, legacy.original);
+  serve(other);
+  await cacheSample(profile, item.key);
+  serve(null);
+  assert.equal(await state(), 'ready');
+  const bank = await makePublicInstrument({ id: 'harp', key: item.key }, profile);
+  assert.deepEqual(
+    bank.map((s) => s.root),
+    [60, 64],
+  );
+  assert.equal(bank[0].original, legacy.original);
+  assert.equal(bank[1].source, source);
+  assert.equal(bank[1].sha256, hash(Buffer.from(bank[1].ogg, 'base64')));
+  assert.deepEqual(calls, [item.source, source, source]);
+});
 
 test('one download for concurrent slots, offline CLI restart in a different project', async (t) => {
   const { profile, item, calls, load, state } = await setup(t);
@@ -85,6 +120,7 @@ test('one download for concurrent slots, offline CLI restart in a different proj
   `,
     ],
     {
+      windowsHide: true,
       cwd: join(import.meta.dirname, '..'),
       env: { ...process.env, RSNOTE_PROFILE: profile, FIXTURE: JSON.stringify(item) },
     },
@@ -93,7 +129,7 @@ test('one download for concurrent slots, offline CLI restart in a different proj
   // Vorbis assigns a fresh stream serial number on each transcode.
   const [{ ogg, ...sample }] = saved.samples;
   const { ogg: before, ...metadata } = first;
-  assert.deepEqual(sample, { ...metadata, id: 'flute' });
+  assert.deepEqual(sample, JSON.parse(JSON.stringify({ ...metadata, id: 'flute' })));
   assert.deepEqual(
     await decode(Buffer.from(ogg, 'base64')),
     await decode(Buffer.from(before, 'base64')),
@@ -160,4 +196,73 @@ test('source and digest revisions invalidate independently, rollback remains off
   item.source = 'https://example.org/not-approved';
   await assert.rejects(load(), /来源/);
   assert.equal(calls.length, 3);
+});
+
+test('selected layers keep their original bytes and select by exact pitch offline', async (t) => {
+  const { profile, item, calls, serve } = await setup(t);
+  item.revision = '1'.repeat(40);
+  const second = Buffer.from(raw);
+  second[62] ^= 1;
+  const secondSource = item.source.replace('note.wav', 'forte.wav');
+  const otherSource = item.source.replace('note.wav', 'other.wav');
+  item.zones = [
+    {
+      root: 60,
+      source: item.source,
+      sha256: hash(raw),
+      bytes: raw.length,
+      layer: { articulation: 'natural', source: item.source, velocity: [0, 0.5] },
+    },
+    {
+      root: 60,
+      source: secondSource,
+      sha256: hash(second),
+      bytes: second.length,
+      layer: {
+        articulation: 'staccato',
+        source: secondSource,
+        velocity: [0, 1],
+        durationMs: [100, 300],
+      },
+    },
+    {
+      root: 62,
+      source: otherSource,
+      sha256: hash(second),
+      bytes: second.length,
+      layer: { articulation: 'natural', source: otherSource, velocity: [0, 1] },
+    },
+  ];
+  const onlyNatural = { key: item.key, roots: '60', articulation: 'natural' };
+  assert.equal((await cacheSample(profile, onlyNatural)).state, 'partial');
+  assert.deepEqual((await sampleStatus(profile))[item.key].cached, [hash(raw)]);
+  serve(second);
+  await cacheSample(profile, { key: item.key, roots: '60', articulation: 'staccato' });
+  serve(null);
+  await assert.rejects(
+    makePublicInstrument({ id: 'harp', ...onlyNatural, roots: '61' }, profile),
+    /缺少实录/,
+  );
+  const bank = await makePublicInstrument({ id: 'harp', key: item.key, roots: '60' }, profile);
+  assert.deepEqual(calls, [item.source, secondSource]);
+  assert.deepEqual(
+    bank.map((s) => s.original),
+    [original, second.toString('base64')],
+  );
+  assert.equal(bank[0].recordedDurationMs, 125);
+  const harp = voices.findIndex((voice) => voice.id === 'harp');
+  assert.equal(
+    selectRecording(bank, harp, { pitch: 60, velocity: 0.25 }).sample?.sha256,
+    hash(raw),
+  );
+  assert.equal(
+    selectRecording(bank, harp, {
+      pitch: 60,
+      velocity: 0.75,
+      articulation: 'staccato',
+      durationMs: 200,
+    }).sample?.sha256,
+    hash(second),
+  );
+  assert.equal(selectRecording(bank, harp, { pitch: 61, velocity: 0.25 }).kind, 'missing');
 });

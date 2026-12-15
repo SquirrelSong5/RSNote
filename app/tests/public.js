@@ -1,7 +1,9 @@
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import { resolve, join } from 'node:path';
 import { mkdtempSync, mkdirSync, readFileSync, existsSync, copyFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { requireHostedDesktop } from './isolated.ts';
+requireHostedDesktop('Packaged Electron');
 mkdirSync('test-output/shots', { recursive: true });
 const profile = mkdtempSync(resolve('test-output/public-'));
 const mac = process.platform === 'darwin';
@@ -9,7 +11,7 @@ const executablePath = resolve(
   process.env.RSNOTE_DIST || (mac ? 'release/RSNote.app' : 'release/RSNote-win-x64'),
   mac ? 'Contents/MacOS/RSNote' : 'RSNote.exe',
 );
-const app = await _electron.launch({ executablePath, args: ['--user-data-dir=' + profile] });
+const app = await launchElectron({ executablePath, profile });
 try {
   const page = await app.firstWindow();
   const errors = [];

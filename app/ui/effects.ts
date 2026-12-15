@@ -12,6 +12,7 @@ import { state } from './session.js';
 import { update } from './history.js';
 import { pause, playing } from './audio.js';
 import { shareLaneHeight } from './timeline-layout.ts';
+import { effectsHidden, layerControls, mountLayers } from './show-lanes.ts';
 
 const describe = (e: StageEvent) => e.t + ' 刻 · ' + stageKinds[e.kind] + ' · 强度 ' + e.level;
 const tick = (t: number) => clamp(Math.round(t), 0, 359999);
@@ -41,6 +42,10 @@ export function mountEffects(
   x: (t: number) => number,
   width: number,
 ) {
+  if (effectsHidden(axis)) {
+    shareLaneHeight(axis);
+    return;
+  }
   const source = state.p.stage;
   const events = ordered.get(source) ?? readStage(source);
   if (source) ordered.set(source, events);
@@ -48,15 +53,17 @@ export function mountEffects(
   const disabled = !!state.trial;
   const row = document.createElement('div');
   row.className = 'tr effects';
+  row.classList.toggle('fx-compact', !events.length && !state.p.show?.layers.length);
   row.role = 'group';
   row.ariaLabel = '特效';
-  row.innerHTML = `<div class="rail"><span class="instrument">${ic('stage', 18)}</span>
-    <b>特效</b><span class="fx-count">${events.length || ''}</span>
+  row.innerHTML = `<div class="rail"><span class="instrument" aria-hidden="true">${ic('stage', 18)}</span>
+    ${layerControls(events.length + (state.p.show?.layers.length ?? 0))}
     ${btn({ 'data-fx-add': '' }, ic('plus', 16), '在播放头添加特效', 'icon-btn', disabled)}
     ${btn('stage', ic('more', 16), '舞台网格、版本与导出', 'options', disabled)}</div>
     <div class="strip fx-strip" data-tip="点击空白添加特效 · 拖动事件移拍">${lines}${overlay}
     ${events.length ? '' : '<span class="fx-empty">点击添加特效</span>'}</div>`;
   axis.insertBefore(row, axis.querySelector('.cue-stack'));
+  mountLayers(row, lines, overlay, x, width, state.p.show);
   shareLaneHeight(axis);
   const strip = row.querySelector<HTMLElement>('.fx-strip')!;
   const capacity = Math.floor(strip.clientHeight / 22);

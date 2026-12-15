@@ -30,7 +30,7 @@ rsnote export "trial.rsn" --track 1 --start 0 --end 24 --mix score --audible --o
 rsnote inspect "trial.rsn" --track 1 --start 0 --end 24 --json
 ```
 
-保留原件即可回退。不采用就从 lead.rsn 重新开分支，不叠加试验。采纳建议才用 `rsnote apply "lead.rsn" --proposal "color.rsnp" --revision REV --out "chosen.rsn"`。版本已变则重读、重新对齐再生成建议或候选，不能只改版本号。未经要求不原位写入。已获授权原位编辑的历史只有一份 .bak，回退前验证工程身份和内容，优先另存恢复版。
+保留原件即可回退。不采用就从 lead.rsn 重新开分支，不叠加试验。采纳建议才用 `rsnote apply "lead.rsn" --proposal "color.rsnp" --revision REV --out "chosen.rsn"`。版本已变则重读、重新对齐再生成建议，不能只改版本号。未经要求不原位写入。已获授权原位编辑的历史只有一份 .bak，回退前验证工程身份和内容，优先另存恢复版。
 
 ## 复核红石和材料
 
@@ -41,7 +41,7 @@ rsnote build materials "trial.rsn" --start 0 --end 24 --mode full --json
 rsnote build materials "trial.rsn" --start 0 --end 24 --mode natural --json
 ```
 
-按工程当前静音、独奏筛选后，只数 a>0 的触发。full 含自动补音，natural 用自然音作成本对照。核对同版本、同区间和相同布线的 hits、materials.note_block、各底座、中继器、红石线、blockCount 和 size。检查 valid 和 issues，不能只看进程退出码。局部试算不代表整首，交付前去掉起止参数复查全曲，按实际可用方块与场地判断。`optimize --blocks` 约束的是音符盒，不能代替总材料表。超预算先试听去掉装饰、缩减重触发或调整布线的版本，保护用户指定声部。程序校验不能替代游戏内测试。
+按工程当前静音、独奏筛选后，只数 a>0 的触发。full 含自动补音，natural 用自然音作成本对照。核对同版本、同区间和相同布线的 hits、materials.note_block、各底座、中继器、红石线、blockCount 和 size。检查 valid 和 issues，不能只看进程退出码。局部试算不代表整首，交付前去掉起止参数复查全曲，按实际可用方块与场地判断。默认按完整触发交付。用料或场地受限时列出实际用量与尺寸，请创作者决定是否调整，未经确认不要删音或取消延音。程序校验不能替代游戏内测试。
 
 可选只读脚本需 Node.js 24+ 和 PATH 中可信的 rsnote，在可信目录运行。无 Node 就用上面命令和 inspect。替换两个绝对路径，--lead 指工程轨号，--build 追加 full 材料检查。空区间或无法布线时先去掉 --build 查触发，再单独查 build 错误。
 
@@ -51,9 +51,9 @@ node "<技能目录>/scripts/check_score.ts" "<制作目录>/trial.rsn" --lead 1
 
 - audibleHits、peakTicks 与 gaps 看实发密度。gaps 每项为前起音、后起音、相距刻数，不含首尾。间距不等于静音。auxPercent 只计 aux 标记，与听感响度无直接比例。
 - sameVoiceKeyExamples 按“刻/音色索引/k”列出重复次数。oneTickPairs 和 polyphonicTicks 可定位装饰、补音或重叠，不自动判错。没有命中也需听异色同音和八度。
-- lead 的 visibleNotes 是谱面可见音，独立于静音。largestOnsetDeltas 的 sourceTick 是 source.time，deltaMs 为当前减来源，正数表示更晚。改速、移拍或复制后不能全归咎于量化。sourceMidi、currentMidi 只比较可配对的标称旋律音，guide 来源是候选。outsideCurrentVoice 看原调是否越界，changedPitch 看实际变化。鼓键、未知音色和自定义采样须另查。
+- lead 的 visibleNotes 是谱面可见音，独立于静音。largestOnsetDeltas 的 sourceTick 是 source.time，deltaMs 为当前减来源，正数表示更晚。改速、移拍或复制后不能全归咎于量化。sourceMidi、currentMidi 只比较可配对的标称旋律音，旧工程的 guide 来源仅作参考。outsideCurrentVoice 看原调是否越界，changedPitch 看实际变化。鼓键、未知音色和自定义采样须另查。
 - build.matches 仅对照触发数。检查材料和有效性后，再决定能否交付。
 
 ## 可复现的小例
 
-项目内 `app/tests/transcribe.test.ts` 的三行 MIDI 例中，首音跨变速点持续 5 刻，原键 45 到 harp 变成 57。下一音 72 本就在 flute 音区，按乐句一起升到 84。说明只看“越界 1 音”会漏掉另一次移调。另一个双音录音从第 10 刻开始分析，候选位于工程第 10 和 20 刻。把第 10 刻再加一次会导致错位。这些数值只用于复现，不能当验收阈值。
+项目内 `app/tests/transcribe.test.ts` 的三行 MIDI 例中，首音跨变速点持续 5 刻，原键 45 到 harp 变成 57。下一音 72 本就在 flute 音区，按乐句一起升到 84。说明只看“越界 1 音”会漏掉另一次移调。外部转谱时，若片段从第 10 刻开始，片段内相对第 0 刻对应工程第 10 刻。已按工程计时的音符不要再加一次偏移。这些数值只用于复现，不能当验收阈值。

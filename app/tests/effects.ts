@@ -1,4 +1,4 @@
-﻿import { _electron } from 'playwright-core';
+﻿import { launchElectron } from './headless.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -24,7 +24,7 @@ const envelope = {
   view: { z: 16, writing: false },
 };
 await new Drafts(join(profile, 'drafts')).write(envelope);
-const app = await _electron.launch({ args: [dir, '--user-data-dir=' + profile] });
+const app = await launchElectron({ source: dir, profile });
 try {
   const p = await app.firstWindow();
   p.setDefaultTimeout(5000);
@@ -333,8 +333,10 @@ try {
     const url = './timeline.js';
     (await import(url)).scale(16, 0);
   });
-  const start = await p.locator('#grid [data-tick="6"]').first().boundingBox();
-  const end = await p.locator('#grid [data-tick="8"]').first().boundingBox();
+  const firstNote = p.locator('#grid .ink-track[data-tick="6"]');
+  await firstNote.evaluate((note) => note.scrollIntoView({block:'center'}));
+  const start = await firstNote.boundingBox();
+  const end = await p.locator('#grid .ink-track[data-tick="8"]').boundingBox();
   await p.keyboard.down('Control');
   await p.mouse.move(start.x + 5, start.y + 5);
   await p.mouse.down();

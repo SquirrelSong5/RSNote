@@ -1,11 +1,10 @@
 // Run from app/ with node tests/voice-slots.ts. Keep both user data and legacy
 // media outside the real app so the restart has neither cache nor original WAV.
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import { buildSync } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -73,16 +72,16 @@ const errors: string[] = [];
 async function session(reopen: boolean) {
   const profile = join(dir, reopen ? 'offline' : 'edit');
   mkdirSync(profile);
-  const real = 'test-output/real-assets/versions/26.1.2.json';
-  if (!reopen && existsSync(real)) {
+  const real = process.env.RSNOTE_TEST_VERSIONS;
+  if (!reopen && real) {
     mkdirSync(join(profile, 'versions'));
-    copyFileSync(real, join(profile, 'versions', '26.1.2.json'));
+    copyFileSync(join(real, '26.1.2.json'), join(profile, 'versions', '26.1.2.json'));
   }
   writeFileSync(
     join(profile, 'preferences.json'),
     JSON.stringify({ auto: false, directory: profile }),
   );
-  const app = await _electron.launch({ args: [dir, '--user-data-dir=' + profile] });
+  const app = await launchElectron({ source: dir, profile });
   try {
     assert.equal(await app.evaluate(({ app }) => app.getPath('userData')), profile);
     await app.evaluate(({ dialog }, filePath) => {
@@ -211,7 +210,7 @@ async function session(reopen: boolean) {
     assert.equal(await p.locator('#grid [data-n]').first().getAttribute('data-voice-name'), name);
     for (const r of [0, 1, 2])
       assert.ok(
-        (await p.innerText('[data-a="instrument:' + r + '"]')).includes(
+        (await p.innerText('#trackList [data-r="' + r + '"] .voice')).includes(
           r === 2 ? voices[control].name : name,
         ),
       );
@@ -232,7 +231,8 @@ async function session(reopen: boolean) {
       await p.click('[data-preview="' + i + '"]');
       assert.deepEqual(await started(1), [sample]);
       await close();
-      await p.click('#axis [data-a=add]');
+      await p.locator('[data-a^="groupplus:"]').first().click();
+      await p.click('#popup [data-a^="inGroup:"]');
       assert.ok((await p.innerText('[data-sound="' + i + '"]')).includes(name));
       await p.click('[data-sound="' + i + '"]');
       await p.click('dialog button[type=submit]');
@@ -274,6 +274,7 @@ buildSync({
 });
 const run = (...args: string[]) =>
   execFileSync(process.execPath, [cli, ...args], {
+    windowsHide: true,
     encoding: 'utf8',
     env: { ...process.env, HOME: dir, USERPROFILE: dir, RSNOTE_PROFILE: join(dir, 'cli-profile') },
   });

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import { compile } from '../scripts/compile.ts';
 import { blank, uid } from '../domain/score.js';
 import { serialize } from '../native/storage.js';
@@ -25,15 +25,16 @@ writeFileSync(
   JSON.stringify({ type: 'module', main: 'native/main.js' }),
 );
 compile(dir);
-const app = await _electron.launch({ args: [dir, '--user-data-dir=' + profile] });
+const app = await launchElectron({ source: dir, profile });
 try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(6000);
   const alerts: string[] = [],
     errors: string[] = [];
-  page.on('dialog', async (d) => {
+  let dismissed = Promise.resolve();
+  page.on('dialog', (d) => {
     alerts.push(d.message());
-    await d.dismiss();
+    dismissed = d.dismiss();
   });
   page.on('pageerror', (e) => errors.push(e.message));
   await app.evaluate(({ dialog }) => {
@@ -66,6 +67,9 @@ try {
   const flush = async () => {
     // The main process queues preferences behind save, including its native dialog and bind.
     await page.evaluate(() => (window.desktop as any).preferences('get'));
+    await dismissed;
+    // Let the renderer finish its save continuation after a modal alert.
+    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => done())));
   };
   const save = async (dialogs: number, key = 'Control+s') => {
     if (key === 'save' || key === 'saveas') await menu(key);
@@ -93,6 +97,7 @@ try {
   assert.equal(score(b).name, '仅改副本');
   assert.equal(bytes(a), savedA);
   await press('Control+z');
+  await page.locator('#toast').filter({ hasText: '撤销' }).waitFor();
   await save(1, 'Meta+s');
   assert.equal(score(b).name, '另存副本');
   await edit('取消后继续');

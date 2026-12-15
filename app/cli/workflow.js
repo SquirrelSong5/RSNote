@@ -1,5 +1,5 @@
 import { importData } from './materials.ts';
-import { budgetSettings } from '../domain/optimize.ts';
+import { buildSettings } from '../domain/build-settings.ts';
 import { registerProject } from '../native/library.js';
 import releases from '../domain/releases.json' with { type: 'json' };
 import { join, extname, resolve } from 'node:path';
@@ -7,13 +7,15 @@ import { homedir } from 'node:os';
 import { statSync, readFileSync, writeFileSync } from 'node:fs';
 import { assets, mediaAt } from '../native/minecraft.js';
 import { serialize, hash, atomic, Drafts } from '../native/storage.js';
-import { blank, uid, triggers, heard, modify, vis } from '../domain/score.js';
+import { midi, blank, uid, triggers, heard, modify, vis } from '../domain/score.js';
 import { sampleProject } from '../domain/sample.js';
 import { writeMidi, writeNbs } from '../domain/codecs.js';
 import { edit, operations } from '../domain/edit.js';
 import { checkProposal } from '../domain/proposal.js';
+import { applyProposal } from '../domain/proposal-ops.ts';
+import { propose as proposeV2, audition, choiceOf, usesV2, pairedWav } from './proposal.ts';
 import { validate } from '../domain/validate.js';
-import { render, play } from './audio.js';
+import { render, renderMix, play, pcm } from './audio.js';
 
 export const profile =
   process.env.RSNOTE_PROFILE ||
@@ -25,7 +27,8 @@ export const profile =
   );
 const reads = ['track', 'start', 'end', 'revision'],
   save = ['revision', 'out', 'in-place', 'dry-run'],
-  audio = [...reads, 'audible', 'mix', 'proposal'];
+  pick = ['only', 'tracks', 'accept-start', 'accept-end'],
+  audio = [...reads, 'audible', 'mix', 'proposal', 'side', ...pick];
 export const commands = {
   doctor: [0],
   schema: [0],
@@ -34,13 +37,13 @@ export const commands = {
   recover: [1, 'out', 'dry-run'],
   new: [0, 'game', 'template', 'name', 'out', 'dry-run'],
   edit: [1, 'ops', ...save],
-  apply: [1, 'proposal', ...save],
+  apply: [1, 'proposal', ...pick, ...save],
   undo: [1, ...save],
   redo: [1, ...save],
   import: [1, 'game', 'into', 'lyrics', 'audio', 'shift', 'parts', 'fit', 'voice', 'track', ...save],
   inspect: [1, ...reads, 'full'],
-  triggers: [1, ...reads, 'audible', 'proposal'],
-  propose: [1, ...reads, 'out', 'shift', 'voice', 'dry-run'],
+  triggers: [1, ...reads, 'audible', 'proposal', 'side', ...pick],
+  propose: [1, ...reads, 'tracks', 'ops', 'out', 'shift', 'transpose', 'voice', 'dry-run'],
   export: [1, ...audio, 'out', 'dry-run'],
   play: [1, ...audio, 'loops'],
 };
@@ -60,19 +63,24 @@ const parse = (b) => JSON.parse(b.toString('utf8').replace(/^\uFEFF/, ''));
 export function readDoc(path) {
   if (!/\.(rsn|bak)$/i.test(path)) throw Error('需要 .rsn 或 .bak 工程');
   const raw = load(path, 128);
-  return { doc: validate(parse(raw)), expected: hash(raw) };
+  const source = parse(raw);
+  return { doc: validate(source), expected: hash(raw), source };
 }
 function summary({ project: p, view }, start = 0, end = Infinity, r) {
-  const { routing, support, layout, width } = budgetSettings(p);
+  const { routing, support, layout, width } = buildSettings(p);
   const notes = (t) =>
     t.clips.flatMap((c) => c.ns.filter((n) => vis(c, n) && n.t >= start && n.t < end));
   return {
     project: p.name,
     gameVersion: p.gameVersion ?? null,
+    buildRange:p.buildRange??null,
+    buildSoundScheme: p.buildSoundScheme ?? null,
     buildRouting: routing,
     buildSupport: support,
-    buildLayout: layout,
-    buildWidth: width,
+    buildLayout: p.buildSpatial ? 'spatial' : p.buildRule ? 'custom' : layout,
+    ...(p.buildSpatial ? { buildSpatial: p.buildSpatial } : {}),
+    ...(p.buildRule ? { buildRule: p.buildRule } : {}),
+    buildWidth: p.buildRule?.width ?? width,
     revision: p.revision,
     bpm: p.bpm,
     meter: p.meter,
@@ -92,10 +100,11 @@ function summary({ project: p, view }, start = 0, end = Infinity, r) {
       solo: t.solo,
       aux: t.aux,
       group: t.group,
+      soundRoute: t.soundRoute,
       notes: notes(t).length,
       clips: t.clips.map((c, k) => ({ index: k + 1, id: c.id, start: c.a, end: c.b })),
     })),
-    notes: r ? notes(p.tracks[r - 1]) : undefined,
+    notes: r ? notes(p.tracks[r - 1]).map(n=>({...n,midi:midi(n.k,n.i)})) : undefined,
   };
 }
 export function writeNew(path, data, dry) {
@@ -126,7 +135,7 @@ export async function workflow(cmd, args, v) {
         },
       ],
       units:
-        '1 tick = 0.1s, 1-based track/clip/index, [start,end), k=0..24, a=0..1. tail: null | {kind: hold/fade/repeat, ticks: 2..6000, step (repeat only)}',
+        '1 tick = 0.1s, 1-based track/clip/index, [start,end), midi=0..127 or signed k=midi-54-12*octave (vanilla k=0..24), a=0..1. tail: null | {kind: hold/fade/repeat, ticks: 2..6000, step (repeat only)} | {kind: recording, ticks: 1..6000}. articulation: a recording technique, legacy, or null to clear. buildSoundScheme: vanilla | auto | no-heads | heads | custom | null (legacy). soundRoute: auto | vanilla | base | head | null (inherit), active in custom.',
     };
   if (cmd === 'assets') return assets(profile, ...args);
   const drafts = new Drafts(join(profile, 'drafts'));
@@ -138,7 +147,7 @@ export async function workflow(cmd, args, v) {
     ? readDoc(source)
     : { doc: { format: 'RSNote-prototype-1', project: blank(), view: {} } };
   let p = doc.project;
-  const dry = !!v['dry-run'],
+  let dry = !!v['dry-run'],
     out = v.out,
     r = number(v.track),
     start = number(v.start, 0),
@@ -150,6 +159,21 @@ export async function workflow(cmd, args, v) {
   if (start < 0 || start > 360000 || (end !== undefined && (end <= start || end > 360000)))
     throw Error('无效起止范围');
   if (cmd === 'inspect') return v.full ? doc : summary(doc, start, end, r);
+  if (cmd === 'propose' && usesV2(v)) {
+    if ((!dry && !out) || (out !== undefined && !/\.rsnp$/i.test(out)))
+      throw Error('需要 --out 新文件.rsnp 或 --dry-run');
+    const opsText =
+      v.ops === undefined ? null : (v.ops === '-' ? readFileSync(0) : load(v.ops)).toString('utf8');
+    const made = proposeV2(doc, v, opsText, r, start, end);
+    return {
+      revision: p.revision,
+      tracks: made.proposal.tracks,
+      range: made.proposal.range,
+      window: made.window,
+      ...made.summary,
+      ...writeNew(out, JSON.stringify(made.proposal), dry),
+    };
+  }
   if (cmd === 'propose') {
     const shift = number(v.shift, 0);
     if (
@@ -179,28 +203,49 @@ export async function workflow(cmd, args, v) {
       ...writeNew(out, JSON.stringify(patch), dry),
     };
   }
-  if (cmd === 'apply' || v.proposal !== undefined) {
+  let heardWindow, applied;
+  if (v.proposal === undefined && ['side', 'only', 'tracks', 'accept-start', 'accept-end'].some((k) => v[k] !== undefined))
+    throw Error('--side、--only、--tracks、--accept-start、--accept-end 需要 --proposal');
+  if (cmd === 'apply' && !v.proposal) throw Error('需要 --proposal 建议.rsnp');
+  if (cmd === 'apply') {
     const patch = parse(load(v.proposal));
-    const checked = checkProposal(patch, p);
-    if (!modify(p, patch.ids, patch.shift, 0, checked.v)) throw Error('试改冲突');
+    const res = applyProposal(doc, patch, choiceOf(v));
+    applied = { merged: res.merged, ...res.summary };
+    doc = res.doc;
+    p = doc.project;
+  } else if (v.proposal !== undefined) {
+    const heard = audition(doc, parse(load(v.proposal)), v);
+    p = heard.project;
+    start = heard.start;
+    end = heard.end;
+    heardWindow = heard;
   }
   if (['play', 'export', 'triggers'].includes(cmd)) {
-    const ns = [];
-    for (const n of triggers(p))
-      if (
-        n.t >= start &&
-        (end === undefined || n.t < end) &&
-        (!r || r === n.r + 1) &&
-        (!(v.audible || cmd === 'play') || heard(n.r, p))
-      )
-        ns.push(n);
-    ns.sort((a, b) => a.t - b.t);
-    if (cmd === 'triggers') return ns;
     const ext = cmd === 'play' ? '.wav' : extname(out ?? '').toLowerCase();
+    const collect = (q) => {
+      const list = [];
+      for (const n of triggers(q, { recordings: ext === '.wav' }))
+        if (
+          n.t >= start &&
+          (end === undefined || n.t < end) &&
+          (!r || r === n.r + 1) &&
+          (!(v.audible || cmd === 'play') || heard(n.r, q))
+        )
+          list.push(n);
+      return list.sort((a, b) => a.t - b.t);
+    };
+    const ns = collect(p);
+    // A proposal comparison may legitimately be silent on one or both sides.
+    const paired = heardWindow && ext === '.wav';
+    if (cmd === 'triggers')
+      return heardWindow
+        ? { side: heardWindow.side, start, end, window: heardWindow.window, hits: ns }
+        : ns;
     if (!['.wav', '.mid', '.midi', '.nbs'].includes(ext))
       throw Error('请用 --out 指定 WAV、MIDI 或 NBS');
     if (v.mix && ext !== '.wav') throw Error('仅 WAV 支持 --mix');
     if (
+      !paired &&
       !ns.length &&
       (!v.mix || v.mix === 'score') &&
       !(
@@ -211,26 +256,43 @@ export async function workflow(cmd, args, v) {
     )
       throw Error('范围内没有可用音符');
     for (const n of ns) n.t -= start;
-    const data =
-      ext === '.wav'
+    const warnings = [];
+    let gain;
+    const media = ext === '.wav' ? await mediaAt(profile, profile, p.gameVersion) : null;
+    let data = paired
+      ? await pairedWav(
+          async (which) => {
+            const q = heardWindow[which],
+              list = which === heardWindow.side ? ns : collect(q);
+            if (list !== ns) for (const n of list) n.t -= start;
+            return renderMix(list, r ? { ...q, cues: [] } : q, media, start, end, v.mix, warnings);
+          },
+          heardWindow.side,
+          end - start,
+          pcm,
+        ).then((x) => ((gain = x.gain), x.data))
+      : ext === '.wav'
         ? await render(
             ns,
             r ? { ...p, cues: [] } : p,
-            await mediaAt(profile, profile, p.gameVersion),
+            media,
             start,
             end,
             v.mix,
+            warnings,
           )
         : ext === '.nbs'
           ? writeNbs(ns, p)
           : writeMidi(ns, p);
+    const side = heardWindow ? { side: heardWindow.side, start, end, ...(gain && { gain }) } : {};
     if (cmd === 'play') {
       play(data, number(v.loops, 1));
-      return { played: true, hits: ns.length };
+      return { played: true, hits: ns.length, ...side, ...(warnings.length && { warnings }) };
     }
-    return { hits: ns.length, ...writeNew(out, data, dry) };
+    return { hits: ns.length, ...side, ...writeNew(out, data, dry), ...(warnings.length && { warnings }) };
   }
   if (cmd === 'new') {
+    if(v.template!=='sample') p.buildRange='vanilla';
     if (v.template === 'sample') {
       doc.project = sampleProject();
     } else if (v.template !== undefined && v.template !== 'blank')
@@ -282,5 +344,6 @@ export async function workflow(cmd, args, v) {
     project: doc.project.name,
     revision: doc.project.revision,
     tracks: doc.project.tracks.length,
+    ...(applied && { applied }),
   };
 }

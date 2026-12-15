@@ -21,6 +21,7 @@ if (!process.env.RSNOTE_SKILL_CHILD)
     exercise(homedir());
   `;
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      windowsHide: true,
       env: {
         USERPROFILE: home,
         HOME: home,

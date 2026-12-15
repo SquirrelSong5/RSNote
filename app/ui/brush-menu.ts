@@ -59,7 +59,7 @@ export function brushMenu() {
   footer.insertAdjacentHTML(
     'afterbegin',
     btn('samples', '修改方块声音（全工程）…') +
-      '<div class="fill"></div><label><input type="checkbox" role="switch" id="keep" checked> 保留调音次数，允许随音色变化八度</label>',
+      '<div class="fill"></div><label><input type="checkbox" role="switch" id="keep"> 保留调音次数，允许随音色变化八度</label>',
   );
   const choices = Array.from(menu.querySelectorAll<HTMLButtonElement>('[data-voice]'));
 

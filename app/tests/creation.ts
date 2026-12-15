@@ -1,6 +1,6 @@
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import { resolve, join } from 'node:path';
-import { mkdtempSync, existsSync, cpSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, cpSync, mkdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { unzipSync } from 'fflate';
 import { pcm } from '../cli/audio.js';
@@ -8,12 +8,12 @@ import { readPack } from '../native/samples.ts';
 
 mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/creation-'));
-const cached = 'test-output/real-assets/versions';
-if (existsSync(cached)) cpSync(cached, join(dir, 'versions'), { recursive: true });
+const cached = process.env.RSNOTE_TEST_VERSIONS;
+if (cached) cpSync(cached, join(dir, 'versions'), { recursive: true });
 const exe = process.argv[2];
-const app = await _electron.launch({
+const app = await launchElectron({
   executablePath: exe,
-  args: [...(exe ? [] : ['.']), '--user-data-dir=' + dir],
+  profile: dir,
 });
 try {
   const page = await app.firstWindow();
@@ -39,7 +39,8 @@ try {
     '帮助',
   ]);
   const addTrack = async (button: '#manageSounds' | '#add-cue') => {
-    await page.click('#axis [data-a=add]');
+    await page.locator('[data-a^="groupplus:"]').first().click();
+    await page.click('#popup [data-a^="inGroup:"]');
     await page.click(button);
     await page.waitForSelector(button === '#manageSounds' ? '#samples' : '#cue-editor');
   };
@@ -140,9 +141,10 @@ try {
   assert.equal(await page.locator('#axis .cue-clip').count(), 3);
   await page.waitForTimeout(220);
   await page.screenshot({ path: 'test-output/creation-cues.png', scale: 'css' });
+  assert.equal(await page.locator('#structure-launch button').count(), 1);
   await page.click('#structure-launch [data-a=engineering]');
   await page.waitForSelector('#eng-canvas');
-  if (existsSync(cached))
+  if (cached)
     await page.waitForFunction(() =>
       document.querySelector('#eng-texture')?.textContent.includes('原版材质 · 26.1.2'),
     );
@@ -184,16 +186,14 @@ try {
   });
   for (const [item, entry, panel] of [
     ['stage', '.effects [data-a=stage]', '#stage'],
-    ['adapt', '#edit-tools [data-a="adapt:0"]', '#ad-tab0[aria-pressed=true]'],
-    ['health', 'footer [data-a="adapt:3"]', '#ad-tab3[aria-pressed=true]'],
+    ['adapt', '#popup [data-a="adapt:fit"]', '#ad-apply'],
+    ['health', 'footer [data-a="adapt:health"]', '#ad-scope'],
     ['stems', '#popup [data-a=stems]', '#stems'],
-    ['practice', '#popup [data-a="adapt:1"]', '#ad-tab1[aria-pressed=true]'],
-    ['analysis', '#popup [data-a="adapt:2"]', '#ad-tab2[aria-pressed=true]'],
-    ['optimize', '#structure-launch [data-a=optimize]', '#optimize'],
     ['community', '#popup [data-a=community]', '.community'],
   ]) {
     if (item === 'community') await page.click('[data-a="menu:0"]');
-    if (['stems', 'practice', 'analysis'].includes(item)) await page.click('.reference .options');
+    if (item === 'adapt') await page.click('[data-a="menu:1"]');
+    if (item === 'stems') await page.click('.reference .options');
     await page.click(entry);
     await page.waitForSelector('dialog[open] ' + panel);
     if (item === 'stage') {
@@ -208,10 +208,7 @@ try {
     }
     await page.screenshot({ path: 'test-output/creation-' + item + '.png', scale: 'css' });
     console.log(item, (await page.locator('dialog').innerText()).slice(0, 38));
-    if (item === 'adapt') {
-      await page.click('#ad-tab4');
-      assert.equal(await page.getAttribute('#ad-tab4', 'aria-pressed'), 'true');
-    }
+    if (item === 'adapt') assert.equal(await page.locator('#adapt nav').count(), 0);
     await page.keyboard.press('Escape');
   }
   await page.click('[data-a="menu:3"]');

@@ -4,6 +4,7 @@ import { zipSync } from 'fflate';
 import { validate } from '../domain/validate.js';
 import { serialize } from '../native/storage.js';
 import { uid } from '../domain/score.js';
+import type { ShowOutput } from '../domain/show-pack.ts';
 import {
   editStage,
   readStage,
@@ -24,7 +25,8 @@ rsnote stage edit 工程.rsn --add --kind light --tick 10 --level 8 --out 新.rs
 rsnote stage edit 工程.rsn --set 序号 [--tick 刻] [--kind 类型] [--level 强度] --out 新.rsn
 rsnote stage edit 工程.rsn --remove 序号 --out 新.rsn
 rsnote stage edit 工程.rsn --events 时间轴.json --out 新.rsn
-rsnote stage export 工程.rsn [--game 26.1.2] --out 演出.zip
+rsnote stage export 工程.rsn [--game 26.1.2] [--show 配置.json] [--allow-functions] (--dry-run | --out 演出.zip)
+--show 显式加入演出图层，配置示例 {"version":1,"seat":"前排","lyrics":[4,5,0]}。外部函数需另加 --allow-functions。
 序号从 1 开始，按时间排序。整轨替换示例 [{"t":0,"kind":"pulse","level":15}]
 light 灯光 / spark 火花 / note 音符 / pulse 红石脉冲。刻 0–359999，强度 1–15。
 可用 --revision 锁定源版本，写入命令可用 --dry-run 代替 --out。只写新文件。
@@ -32,10 +34,26 @@ light 灯光 / spark 火花 / note 音符 / pulse 红石脉冲。刻 0–359999�
 ${stageVersions.join(' ')}`;
 
 async function load(path: string, limit: number): Promise<unknown> {
-  const info = await stat(path);
+  const info = await stat(path).catch((error) => {
+    if (error.code === 'ENOENT') throw Error('找不到输入文件 ' + path);
+    throw error;
+  });
   if (!info.isFile() || info.size > limit * 1048576)
-    throw Error('输入须为文件且不超过 ' + limit + ' MiB');
-  return JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''));
+    throw Error(path + ' 须为文件且不超过 ' + limit + ' MiB');
+  const data = await readFile(path, 'utf8');
+  try {
+    return JSON.parse(data.replace(/^\uFEFF/, ''));
+  } catch (error) {
+    throw Error(path + ' 的 JSON 无效 · ' + error.message);
+  }
+}
+export async function readShowOutput(path: string | undefined, allowFunctions: boolean | undefined) {
+  const show = path === undefined ? undefined : (await load(path, 1) as ShowOutput);
+  if (show?.calls?.length && !allowFunctions)
+    throw Error('请核对外部函数并显式指定 --allow-functions');
+  if (!show?.calls?.length && allowFunctions)
+    throw Error('--allow-functions 需要 --show 中的 calls');
+  return show;
 }
 function number(value: string) {
   if (!/^\d+$/.test(value) || !Number.isSafeInteger(+value)) throw Error('请输入非负整数');
@@ -56,6 +74,8 @@ export async function run(args: string[]): Promise<StageResult> {
     options: {
       revision: { type: 'string' },
       game: { type: 'string' },
+      show: { type: 'string' },
+      'allow-functions': { type: 'boolean' },
       out: { type: 'string' },
       events: { type: 'string' },
       set: { type: 'string' },
@@ -72,7 +92,7 @@ export async function run(args: string[]): Promise<StageResult> {
   const [cmd, path] = positionals;
   const allowed = new Map([
     ['list', []],
-    ['export', [...write, 'game']],
+    ['export', [...write, 'game', 'show', 'allow-functions']],
     ['edit', [...write, ...actions, ...fields]],
   ]);
   if (positionals.length !== 2 || !allowed.has(cmd) || !/\.rsn$/i.test(path))
@@ -97,7 +117,8 @@ export async function run(args: string[]): Promise<StageResult> {
     q: StageProject = doc.project;
   if (v.revision !== undefined && v.revision !== q.revision) throw Error('源工程版本已变化');
   if (cmd === 'export') {
-    const { files, ...info } = stagePack(q, v.game);
+    const show = await readShowOutput(v.show, v['allow-functions']);
+    const { files, ...info } = stagePack(q, v.game, { show });
     if (v.out) await writeFile(v.out, zipSync(files), { flag: 'wx' });
     return { ...info, revision: q.revision, out: v.out ?? null };
   }

@@ -1,20 +1,18 @@
 import { disclosure, bindDisclosures } from './disclosure.ts';
-import { voiceName } from './instruments.js';
 import { state } from './session.js';
 import { dlg, modal, tip, esc, ic } from './dom.js';
-import { update, length } from './history.js';
-import { chooseTrack, revealTrack } from './workspace.js';
+import { update } from './history.js';
+import { chooseTrack, revealTrack, viewWidth } from './workspace.js';
+import { groupName } from './groups.js';
+import { noteLabel, revealNote } from './roll-pitch.ts';
 import { autosave } from './projects.js';
-import { audioRef, ctx, decodeRef, pause, seek, preview, audition } from './audio.js';
-import { fmt, voice, trackNotes, pitch, clamp } from '../domain/score.js';
+import { audioRef, decodeRef, pause, seek, audition } from './audio.js';
+import { fmt, trackNotes, clamp } from '../domain/score.js';
 import { validate } from '../domain/validate.js';
 import { adaptScore, health, precise, scaleView, suggest } from '../domain/adapt.ts';
-import { analyze, segment, transform, wave } from '../domain/adapt-audio.ts';
-import { guideTrack, promptFor } from '../domain/adapt-guide.ts';
+import { transform, wave } from '../domain/adapt-audio.ts';
 
-import type { Score, ScoreTrack, View } from '../domain/adapt.ts';
-import type { Analysis } from '../domain/adapt-audio.ts';
-import type { Candidates } from '../domain/adapt-guide.ts';
+import type { Score, View } from '../domain/adapt.ts';
 const action = (id: string, text: string, cls = 'light') =>
   `<button type="button" class="${cls}" id="ad-${id}">${text}</button>`;
 function number(
@@ -35,14 +33,9 @@ const check = (id: string, text: string, hint: string, on = false) =>
 function controls(prefix, max) {
   return `<div class="ad-fields">${number(prefix + 'speed', '播放速度', 1, 0.5, 2, '倍', 'any')}${number(prefix + 'pitch', '整体移调', 0, -max, max, '半音')}</div>`;
 }
-function layout(p: Score, report: ReturnType<typeof health>, start: number, end: number) {
-  const tabs = ['整曲适配', '原曲练习', '辅助扒谱', '音乐体检', 'AI 辅助'];
+function layout(p: Score, report: ReturnType<typeof health>) {
   const ref = p.ref ? esc(p.ref.name) : '未导入原曲';
-  const changes = Object.entries(report.counts)
-    .map(([k, n]) => `<span>${k} <b>${n}</b></span>`)
-    .join('');
   return `<div id="adapt">
-    <nav aria-label="音乐工具">${tabs.map((s, i) => action('tab' + i, s, '')).join('')}</nav>
     <div class="ad-row ad-source">
       <strong id="ad-scope"></strong>
       <span id="ad-file">${ic('wave', 16)}<span title="${ref}">${p.ref ? '原曲 · ' : ''}${ref}</span></span>
@@ -62,93 +55,153 @@ function layout(p: Score, report: ReturnType<typeof health>, start: number, end:
             <label><input id="ad-grid" type="radio" name="onset">按当前刻位</label>
           </div>
         </div>
+        ${check('preserve', '保留完整音域', '只应用指定的移调，不自动折回原版音域。', true)}
         ${check('phrases', '按乐句调整音高', '', true)}
         <div class="control-fold" id="ad-pause"><div><div class="ad-setting">
           <div><strong>分句间隔</strong><small id="ad-gap-hint"></small></div>${number('gap', '分句间隔', 8, 1, 100, '刻')}
         </div></div></div>
         ${report.imported ? check('original', '使用导入时的音高', '有原始音高的音符会忽略之后的手动调音。') : ''}
-        <p>移调跳过鼓组，重合的音符都会保留。变速时，长音、片段、歌词、标记和节拍一起调整。</p>`,
+        <p>移调跳过鼓组，重合的音符都会保留。变速时，长音、片段、歌词、标记、节拍、舞台事件和独立音频起点一起调整。</p>`,
       )}
       ${disclosure('ad-diagnostics', '查看改动', '<div id="ad-metrics"></div>')}
       <div id="ad-actions">${action('before', ic('speaker', 14) + '适配前')}${action('hear', ic('speaker', 14) + '适配后')}${action('apply', '应用整曲适配', 'white')}</div>
     </section>
-    <div id="ad-bounds" hidden>
-      <div class="ad-row">${action('previous', '上一段')}${action('next', '下一段')}${action('loop', ic('loop') + '设为循环')}</div>
-      ${disclosure('ad-range', '设置起止时间', `<div class="ad-fields">${number('start', '起点', start, 0, 359999, '刻')}${number('end', '终点', end, 1, 360000, '刻')}</div>`)}
-    </div>
-    <section hidden>
-      ${p.ref ? controls('ref', 12) : '<p>通过「导入素材」添加音频后即可变速练习。当前可设置乐谱循环。</p>'}
-      <div class="ad-row" id="ad-practice">${action('originalListen', ic('speaker', 14) + '原速原调')}${action('listen', ic('loop') + '循环听调整后', 'white')}<span id="ad-duration"></span></div>
-      <div class="ad-row ad-actions" id="ad-replacement">
-        <div><strong>替换整首原曲</strong><p>只改音频，起点、乐谱和歌词不变 · 24 kHz 单声道 · 可撤销</p></div>
-        ${action('replace', '应用到整首原曲')}
-      </div>
-    </section>
-    <section hidden>
-      <div class="ad-row" ${p.ref ? '' : 'hidden'}>${action('analyze', '分析选段', 'white')}${action('raw', ic('loop') + '循环听原曲')}</div>
-      <div class="ad-row"><p id="ad-result">${p.ref ? '在本机估算速度、旋律与和弦，选段最长 5 分钟。' : '通过「导入素材」添加音频后即可分析，或前往「AI 辅助」粘贴参考音。'}</p>
-      ${action('bpm', '用这个速度更新节拍')}</div>
-    </section>
-    <section hidden>
-      <div class="ad-row ad-health">${changes || `<strong>${report.notes ? '未发现明显问题' : '暂无音符，添加音符后即可检查'}</strong>`}</div>
-      ${report.notes ? `<p>共触发 ${report.hits} 次 · 最密的一刻触发 ${report.peak} 次（${fmt(report.peakAt)}）</p>` : ''}
-      ${report.issues.length ? `<p>按距光标 ${fmt(state.cursor)} 由近到远 · 含静音轨 · 最多 100 处</p>` : ''}
-      <div id="ad-issues">${report.issues.map(({ type, t, track }, i) => action('issue' + i, `<span>${fmt(t)}</span><span>${track ? '轨 ' + track + ' · ' + esc(p.tracks[track - 1].name) : '全曲'}</span><b>${type}</b><span>定位</span>`, '')).join('')}</div>
-    </section>
-    <section hidden>
-      <div class="ad-row">${action('copy', ic('copy') + '复制给助手的提示')}<p>把提示发给外部助手，再把回复粘贴到下方。本页不会自动发送。</p></div>
-      ${disclosure('ad-request', '查看复制内容', '<textarea id="ad-prompt" readonly aria-label="给助手的片段提示"></textarea>')}
-      <label for="ad-answer">粘贴助手返回的 JSON</label>
-      <textarea id="ad-answer" placeholder='{"notes":[{"t":0,"midi":60,"a":0.6}]}' aria-label="助手返回的参考音"></textarea>
-      ${action('parse', '预览助手建议', 'white')}
-    </section>
-    <div id="ad-guide" hidden>
-      <div class="ad-fields"><div id="ad-mode-field" class="ad-field">声部<div class="segmented" role="radiogroup" aria-label="声部"><label><input type="radio" name="part" id="ad-mode" checked>主旋律</label><label><input type="radio" name="part" id="ad-chords">和弦</label></div></div>
-      <label class="ad-field">参考音色<select id="ad-voice">${voice.map((_, i) => `<option value="${i}">${esc(voiceName(i))}</option>`).join('')}</select></label>
-      ${number('threshold', '最低可信度', 0.6, 0, 1, '', 0.01)}</div>
-      <p>可信度从 0 到 1。只保留达到下限的音，未标注时按 1 计算。</p><div id="ad-roll"></div>
-      <div class="ad-row"><p id="ad-caption"></p>${action('write', '确认写入新轨', 'white')}</div>
-    </div>
     <output role="status"></output>
   </div>`;
 }
 
-export function adaptDialog(
-  source?: {
-    analysis: Analysis;
-    start: number;
-    end: number;
-    label: string;
-  },
-  initialTab = 0,
-) {
+type HealthIssue = ReturnType<typeof health>['issues'][number];
+
+function healthTrackName(p: Score, track: number) {
+  const { name } = p.tracks[track - 1];
+  return p.tracks.some((other, index) => index !== track - 1 && other.name === name)
+    ? `${name}（轨 ${track}）` : name;
+}
+
+function healthCopy({ detail, track, tracks, noteId }: HealthIssue, p: Score) {
+  const label = (n: { k: number; i: number }) => noteLabel(n.k, n.i);
+  const seconds = (ticks: number) => (ticks / 10).toFixed(1);
+  switch (detail.kind) {
+    case 'leap':
+      return [
+        `${seconds(detail.to.t - detail.from.t)} 秒内从 ${label(detail.from)} ${detail.semitones > 0 ? '向上' : '向下'}跳到 ${label(detail.to)}，超过一个八度`,
+        '听感提醒 · 如果是有意安排的大跳，可以忽略。',
+      ];
+    case 'overlap':
+      return [`同一轨有两个 ${label(detail.note)} 同时起音`, '如果是重复写入，可以定位后核对这两个音。'];
+    case 'tail':
+      return [
+        `${label(detail.note)} 的长音只保留了 ${seconds(detail.actualTicks)} 秒，原设 ${seconds(detail.requestedTicks)} 秒`,
+        '如果想听到完整长音，检查片段末端和后面的同键音。',
+      ];
+    case 'silent':
+      return [`${label(detail.note)} 的力度为 0，播放时听不到`, '如果这个音应该响，可以调高力度。'];
+    case 'timing':
+      return [
+        `${label(detail.note)} 的原起音比格线${detail.offsetMs < 0 ? '早' : '晚'} ${+Math.abs(detail.offsetMs).toFixed(1)} 毫秒`,
+        '节奏提醒 · 定位后可以试听这一拍。',
+      ];
+    case 'density': {
+      const otherTracks = tracks.filter((r) => r !== track);
+      const names = otherTracks.slice(0, 3).map((r) => healthTrackName(p, r)).join('、');
+      const suffix = otherTracks.length > 3 ? `等 ${otherTracks.length} 轨` : '';
+      const anchor = detail.triggers.find((hit) => hit.id === noteId);
+      const pitches = [...new Set([label(anchor), ...detail.triggers.filter((hit) => hit.track === track).map(label)])];
+      return [
+        `同一刻触发 ${detail.count} 次，定位轨有 ${pitches.slice(0, 3).join('、')}${pitches.length > 3 ? ' 等音' : ''}`,
+        `听感提醒 · 可以试听这一刻是否太密，触发数含延音。${names ? `同时触发的轨还有 ${names}${suffix}。` : ''}`,
+      ];
+    }
+  }
+}
+
+function healthDialog(p: Score, report: ReturnType<typeof health>, scope: string) {
+  const revision = p.revision;
+  const { issues, counts, notes } = report;
+  issues.sort((a, b) => Math.abs(a.t - state.cursor) - Math.abs(b.t - state.cursor));
+  const problems = (counts['同轨同键重合'] ?? 0) + (counts['长音截断'] ?? 0) + (counts['零力度'] ?? 0);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const reminders = total - problems;
+  const summary = total
+    ? [problems && `${problems} 处问题`, reminders && `${reminders} 条提醒`].filter(Boolean).join('，')
+    : notes ? '音乐体检未发现问题' : '还没有可检查的音符';
+  const rows = issues.map((issue, i) => {
+    const { t, track } = issue;
+    const tr = p.tracks[track - 1];
+    const [description, hint] = healthCopy(issue, p);
+    const name = healthTrackName(p, track);
+    return `<li>${action('issue' + i, `
+      <span class="health-where"><strong>${esc(name)}</strong><span class="health-time"><span aria-hidden="true">·</span> <time>${fmt(t)}</time></span>${tr.mute ? '<small>静音</small>' : ''}</span>
+      <span class="health-copy">${esc(description)}</span>
+      <span class="health-hint">${esc(hint)}</span>
+      <span class="health-locate">${ic('arrow', 14)}定位</span>`, 'health-row')}</li>`;
+  }).join('');
+  modal('音乐体检', `<div id="adapt" class="health-dialog">
+    <div class="health-summary"><strong>${summary}</strong>
+      <div id="ad-scope">${scope}，含静音轨和折叠组</div>
+      ${notes && !total ? '<div>建造音域和材料可在结构编辑器检查。</div>' : ''}
+      ${total > issues.length ? `<div>仅列出 ${issues.length} 条，还有 ${total - issues.length} 条未显示。</div>` : ''}
+    </div>
+    ${rows ? `<ul id="ad-issues" aria-label="检查结果">${rows}</ul>` : ''}
+  </div>`);
+  dlg.querySelector('.dfoot').remove();
+  const buttons = (dlg as HTMLDialogElement).querySelectorAll<HTMLButtonElement>('#ad-issues button');
+  buttons.forEach((button, i) => {
+    button.onclick = () => {
+      if (p !== state.p || p.revision !== revision) return tip('工程已变化，请重新检查');
+      const { track, noteId, t, detail } = issues[i];
+      const tr = p.tracks[track - 1];
+      const ids = [noteId];
+      if (detail.kind === 'leap') ids.push(detail.from.id);
+      if (detail.kind === 'overlap') ids.push(detail.other.id);
+      if (detail.kind === 'density') {
+        for (const hit of detail.triggers)
+          if (hit.track === track && !ids.includes(hit.id)) ids.push(hit.id);
+      }
+      const clips = tr.clips.filter((c) => c.ns.some((n) => ids.includes(n.id)));
+      chooseTrack(track - 1);
+      state.folded.delete(groupName(tr));
+      state.selected = state.writing ? ids : [];
+      state.sel = state.writing ? [] : clips.map((c) => c.id);
+      state.edit = null;
+      state.range = null;
+      dlg.close();
+      const width = viewWidth();
+      const previousX = detail.kind === 'leap' ? detail.from.t * state.z : t * state.z;
+      const targetX = t * state.z;
+      const left = Math.min(previousX, targetX), right = Math.max(previousX, targetX);
+      state.scroll = Math.max(0, right - left + 32 < width ? (left + right - width) / 2 : targetX - width / 2);
+      seek(t);
+      revealTrack();
+      revealNote(ids);
+      document.querySelector<HTMLButtonElement>('[data-a="adapt:health"]')?.focus({ preventScroll: true });
+      autosave();
+    };
+  });
+  (dlg as HTMLDialogElement).querySelector<HTMLButtonElement>('[data-a="dismiss"]')?.focus({ preventScroll: true });
+}
+
+export function adaptDialog(tool: 'fit' | 'health') {
   if (!state.p || state.trial) return tip('请先打开工程并结束试改');
   pause();
   const p = state.p,
     revision = p.revision,
     report = health(p);
-  const start = clamp(Math.floor(state.cursor), 0, 359999);
-  const [a, b] = state.range ??
-    state.loop ?? [
-      start,
-      Math.min(360000, length() > start + 1 ? Math.min(start + 300, length()) : start + 300),
-    ];
-  report.issues.sort((x, y) => Math.abs(x.t - state.cursor) - Math.abs(y.t - state.cursor));
-  modal('音乐适配与辅助扒谱', layout(p, report, a, b));
+  const scope = `全曲 · ${p.tracks.length} 轨 · ${report.notes} 音`;
+  if (tool === 'health') return healthDialog(p, report, scope);
+  if (tool !== 'fit') return;
+  modal('整曲变速与移调', layout(p, report));
   const root = dlg.querySelector('#adapt'),
     form = root.closest('form'),
     get = (id) => form.querySelector('#ad-' + id);
+  get('scope').textContent = scope;
+  get('file').hidden = !p.ref;
   const actions = get('actions');
   const previews = [get('before'), get('hear')];
-  const idle = () => (tab === 0 ? '从 ' + fmt(state.cursor) + ' 试听乐谱 · 最多 15 秒' : '');
+  const idle = () => '从 ' + fmt(state.cursor) + ' 试听乐谱 · 最多 15 秒';
   const status = root.querySelector('output');
   const active = () => root.isConnected && dlg.open && p === state.p && p.revision === revision;
-  let tab = 0,
-    analysis: Analysis,
-    answer: Candidates,
-    guide: ScoreTrack,
-    player: { stop(): void },
-    timer: ReturnType<typeof setTimeout>;
+  let player: { stop(): void }, timer: ReturnType<typeof setTimeout>;
   const stop = () => {
     clearTimeout(timer);
     if (player) status.textContent = idle();
@@ -180,7 +233,6 @@ export function adaptDialog(
     };
   }
   get('diagnostics-summary').setAttribute('aria-live', 'polite');
-  get('request-summary').textContent = '节拍、音符与分析候选';
   dlg.addEventListener('close', stop, { once: true });
   function bind(id: string, fn: () => void | Promise<void>) {
     get(id).onclick = async () => {
@@ -220,19 +272,13 @@ export function adaptDialog(
       );
     return el.valueAsNumber;
   }
-  function bounds(): [number, number] {
-    const start = value('start'),
-      end = value('end');
-    if (start >= end) throw Error('终点须晚于起点');
-    return [start, end];
-  }
   const options = () => ({
     speed: value('speed'),
     shift: value('pitch'),
-    gap: get('phrases').checked ? value('gap') : 8,
+    gap: !get('preserve').checked&&get('phrases').checked ? value('gap') : 8,
     original: get('original')?.checked,
     exact: get('exact').checked,
-    phrases: get('phrases').checked,
+    phrases: get('preserve').checked?'preserve' as const:get('phrases').checked,
   });
   const audio = () => {
     if (!audioRef || !p.ref) throw Error('请先导入参考音频');
@@ -306,7 +352,7 @@ export function adaptDialog(
     get('error').textContent = '';
     get('options-summary').textContent = [
       get('exact').checked ? '按原节奏' : '按当前刻位',
-      get('phrases').checked ? '按乐句调整' : '逐个音调整',
+      get('preserve').checked?'保留完整音域':get('phrases').checked ? '按乐句调整' : '逐个音调整',
       get('original')?.checked ? '导入音高' : '',
     ]
       .filter(Boolean)
@@ -319,10 +365,11 @@ export function adaptDialog(
       ? '计入保存的起音偏差，变速后再对齐红石刻。'
       : '从当前红石刻开始计算，变速后再对齐红石刻。';
     const phrases = get('phrases').checked;
+    get('phrases').disabled=get('preserve').checked;
     get('phrases-hint').textContent = phrases
       ? '尽量少在同一句里换八度。仍超出音域时，再单独调整。'
       : '只把超出音域的音符逐个升降八度。';
-    get('gap').disabled = get('pause').inert = !phrases;
+    get('gap').disabled = get('pause').inert = !phrases || get('preserve').checked;
     get('gap').setAttribute('aria-describedby', 'ad-gap-hint');
     get('gap-hint').textContent = get('gap').validity.valid
       ? '相邻起音相隔至少 ' + (get('gap').valueAsNumber / 10).toFixed(1) + ' 秒时分句。'
@@ -401,295 +448,14 @@ export function adaptDialog(
     const opt = options();
     return hear(adaptScore(p, opt).project, opt.speed, 'hear');
   });
-  bind('replace', async () => {
-    const speed = value('refspeed'),
-      shift = value('refpitch');
-    if (speed === 1 && !shift) throw Error('请先调整速度或音高');
-    await withRef(p, speed, shift, (q) => commit('处理原曲', q));
-  });
-  function selection() {
-    return segment(audio(), p.shift, ...bounds());
-  }
-  async function listen(speed, shift) {
-    await ctx.resume();
-    const result = await transform(selection(), speed, shift, checkpoint);
-    if (!active()) return;
-    const buf = ctx.createBuffer(1, result.data.length, result.sampleRate);
-    buf.copyToChannel(result.data, 0);
-    const source = ctx.createBufferSource();
-    source.buffer = buf;
-    source.loop = true;
-    source.connect(ctx.destination);
-    source.start();
-    player = source;
-    stopButton.hidden = false;
-    status.textContent =
-      '循环试听中 · ' + (result.data.length / result.sampleRate).toFixed(1) + ' 秒';
-  }
-  bind('listen', () => listen(value('refspeed'), value('refpitch')));
-  bind('originalListen', () => listen(1, 0));
-  bind('raw', () => listen(1, 0));
-  bind('loop', () => {
-    state.loop = state.range = bounds();
-    seek(state.loop[0]);
-    autosave();
-    dlg.close();
-    tip('已设置分段循环');
-  });
-  for (const [i, { track, t }] of report.issues.entries())
-    bind('issue' + i, () => {
-      if (track) {
-        chooseTrack(track - 1);
-        const tr = p.tracks[track - 1];
-        state.folded.delete(tr.group || (tr.aux ? '延音辅助' : ''));
-      }
-      state.scroll = Math.max(0, t * state.z - 100);
-      seek(t);
-      revealTrack();
-      autosave();
-      dlg.close();
-    });
-
-  const muted = new Set();
-  const currentInput = () => (tab === 2 ? analysis : answer);
-  function caption() {
-    const n = guide ? trackNotes(guide).length - muted.size : 0;
-    get('caption').textContent = `将写入 ${n} 个音。点击音符试听并切换是否保留，灰色的音会跳过。`;
-    get('write').disabled = !n;
-  }
-  function drawGuide() {
-    const input = currentInput();
-    get('guide').hidden = !(tab === 2 || tab === 4) || !input;
-    guide = null;
-    if (get('guide').hidden) return;
-    muted.clear();
-    const roll = get('roll');
-    roll.replaceChildren();
-    try {
-      guide = guideTrack(
-        input,
-        Number(get('voice').value),
-        get('mode').checked ? 'melody' : 'chords',
-        value('threshold'),
-      );
-      const ns = trackNotes(guide),
-        start = ns[0].t,
-        end = ns.at(-1).t + 1;
-      const width = Math.max(620, (end - start) * 12);
-      const grid = document.createElement('div');
-      grid.style.width = width + 'px';
-      grid.innerHTML = ns
-        .map((n, j) => {
-          const label =
-            fmt(n.t) +
-            ' · ' +
-            pitch(n.k, n.i) +
-            ' · ' +
-            Math.round(n.source.confidence * 100) +
-            '%';
-          return `<button type="button" aria-pressed="true" title="${label}" aria-label="${label}" data-index="${j}" style="left:${(n.t - start) * 12}px;top:${(24 - n.k) * 8}px"></button>`;
-        })
-        .join('');
-      roll.append(grid);
-      roll.onclick = (e) => {
-        const j = e.target.dataset.index;
-        if (j == null) return;
-        const n = ns[j];
-        preview(n.i, n.k);
-        if (muted.has(n.id)) muted.delete(n.id);
-        else muted.add(n.id);
-        e.target.setAttribute('aria-pressed', String(!muted.has(n.id)));
-        caption();
-      };
-      caption();
-    } catch (e) {
-      get('write').disabled = true;
-      get('caption').textContent = e.message;
-    }
-  }
-  bind('analyze', async () => {
-    analysis = await analyze(selection(), checkpoint);
-    if (!active()) return;
-    showAnalysis('');
-  });
-  function showAnalysis(label: string) {
-    status.textContent = '';
-    get('result').textContent =
-      (label ? label + '\n' : '') +
-      `BPM ${analysis.bpm ? compare(p.bpm, analysis.bpm) : '未确定'}　·　旋律 ${analysis.notes.length} 音　·　和弦 ${analysis.chords.length} 处\n` +
-      analysis.chords
-        .slice(0, 10)
-        .map((c) => fmt(c.t) + ' ' + c.name)
-        .join('　');
-    get('bpm').hidden = get('bpm').disabled = !analysis.bpm;
-    get(analysis.notes.length ? 'mode' : 'chords').checked = true;
-    drawGuide();
-  }
-  bind('bpm', () => commit('更新节拍', { ...p, bpm: analysis.bpm }, { beat: true }));
-  bind('write', () => {
-    if (!guide) return;
-    const tr = {
-      ...guide,
-      clips: guide.clips
-        .map((c) => ({ ...c, ns: c.ns.filter((n) => !muted.has(n.id)) }))
-        .filter((c) => c.ns.length),
-    };
-    const t = tr.clips[0].ns[0].t;
-    commit(
-      '写入参考音',
-      { ...p, tracks: [...p.tracks, tr] },
-      {
-        focus: p.tracks.length,
-        scroll: Math.max(0, t * state.z - 80),
-        mode: state.mode === 'ref' ? 'mix' : state.mode,
-      },
-    );
-    revealTrack();
-  });
-  bind('copy', async () => {
-    await navigator.clipboard.writeText(get('prompt').value);
-    status.textContent = '提示已复制';
-  });
-  bind('parse', () => {
-    answer = undefined;
-    drawGuide();
-    const text = get('answer').value;
-    if (text.length > 1000000) throw Error('建议文本过长');
-    let parsed;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      throw Error('请粘贴有效的 JSON，包含 notes 数组');
-    }
-    if (!Array.isArray(parsed?.notes) || parsed.notes.length > 5000)
-      throw Error('需要 notes 数组，最多 5000 音');
-    const [start, end] = bounds();
-    if (parsed.notes.some((n) => !(n?.t >= start && n.t < end))) throw Error('建议超出当前片段');
-    answer = { notes: parsed.notes };
-    get('mode').checked = true;
-    drawGuide();
-  });
-  function updateRange() {
-    get('replace').disabled = true;
-    get('range-summary').textContent = get('start').value + ' – ' + get('end').value + ' 刻';
-    get('scope').textContent = '选段无效';
-    get('duration').textContent = '';
-    for (const id of [
-      'copy',
-      'parse',
-      'loop',
-      'previous',
-      'next',
-      'listen',
-      'originalListen',
-      'raw',
-      'analyze',
-    ])
-      get(id).disabled = true;
-    get('prompt').value = '';
-    const [a, b] = bounds();
-    get('scope').textContent = `选段 ${fmt(a)} – ${fmt(b)} · ${((b - a) / 10).toFixed(1)} 秒`;
-    get('loop').disabled = false;
-    get('previous').disabled = a === 0;
-    get('next').disabled = b === 360000;
-    if (tab === 4) {
-      get('answer').placeholder = JSON.stringify({ notes: [{ t: a, midi: 60, a: 0.6 }] });
-      get('prompt').value = promptFor(p, a, b, analysis);
-      get('copy').disabled = get('parse').disabled = false;
-    } else if (p.ref) {
-      if (tab === 1) practice();
-      else {
-        selection();
-        get('raw').disabled = get('analyze').disabled = false;
-      }
-    }
-  }
-  function practice() {
-    get('replace').disabled = get('listen').disabled = true;
-    get('duration').textContent = '';
-    const speed = value('refspeed');
-    const shift = value('refpitch');
-    const { data, sampleRate } = selection();
-    get('replace').disabled = speed === 1 && !shift;
-    get('originalListen').disabled = false;
-    const seconds = data.length / sampleRate;
-    get('duration').textContent =
-      speed === 1 ? '' : `时长 ${compare(seconds.toFixed(1), (seconds / speed).toFixed(1))} 秒`;
-    get('listen').disabled = false;
-  }
-  function resetRange() {
+  root.oninput = () => {
     stop();
-    analysis = answer = undefined;
-    get('bpm').hidden = get('bpm').disabled = true;
-    if (p.ref) get('result').textContent = '请重新分析当前片段。';
-    drawGuide();
-    updateRange();
-  }
-  for (const [id, dir] of [
-    ['previous', -1],
-    ['next', 1],
-  ] as const)
-    bind(id, () => {
-      const [a, b] = bounds(),
-        size = b - a;
-      const t = clamp(a + size * dir, 0, 360000 - size);
-      get('start').value = t;
-      get('end').value = t + size;
-      resetRange();
-    });
-  root.oninput = (e) => {
-    const id = e.target.id.slice(3);
     status.textContent = idle();
-    try {
-      if (id === 'start' || id === 'end') resetRange();
-      else if (id === 'answer') {
-        answer = undefined;
-        drawGuide();
-      } else if (['voice', 'mode', 'chords', 'threshold'].includes(id)) drawGuide();
-      else {
-        stop();
-        if (tab === 0) metrics();
-        if (tab === 1) practice();
-      }
-    } catch (e) {
-      status.textContent = e.message;
-    }
+    metrics();
   };
-  function show(i) {
-    tab = i;
-    actions.hidden = i !== 0;
-    status.textContent = idle();
-    root.querySelectorAll('section').forEach((s, j) => {
-      s.hidden = i !== j;
-      get('tab' + j).setAttribute('aria-pressed', String(i === j));
-    });
-    get('bounds').hidden = ![1, 2, 4].includes(i);
-    get('mode-field').hidden = i === 4;
-    get('file').hidden = i === 3 || i === 4 || (!p.ref && i === 0);
-    root.parentElement.scrollTop = 0;
-    if (i === 4) get('mode').value = 'melody';
-    drawGuide();
-    if (i === 0) metrics();
-    if (get('bounds').hidden)
-      get('scope').textContent = `全曲 · ${p.tracks.length} 轨 · ${report.notes} 音`;
-    else updateRange();
-  }
-  get('bpm').hidden = get('bpm').disabled = true;
-  get('replace').disabled = true;
-  get('replacement').hidden = get('practice').hidden = !p.ref;
-  root.querySelectorAll('nav button').forEach((button, i) => bind('tab' + i, () => show(i)));
-  if (source) {
-    get('start').value = source.start;
-    get('end').value = source.end;
-    analysis = source.analysis;
-  }
   stop();
-  try {
-    show(source ? 2 : [0, 1, 2, 3, 4].includes(initialTab) ? initialTab : 0);
-  } catch (e) {
-    status.textContent = e.message;
-  }
-  if (source) showAnalysis(source.label + ' · 当前候选来自分离声部，重新分析使用原曲');
-  get('tab' + tab).focus();
+  status.textContent = idle();
+  metrics();
+  get('speed').focus({ preventScroll: true });
   root.parentElement.scrollTop = 0;
 }

@@ -1,8 +1,7 @@
 import { sketch } from './legacy.js';
-import { _electron } from 'playwright-core';
+import { launchElectron, useTestMedia } from './headless.ts';
 import { resolve, join } from 'node:path';
 import {
-  copyFileSync,
   existsSync,
   readFileSync,
   mkdirSync,
@@ -13,19 +12,20 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { readNbs } from '../domain/codecs.js';
 import { all, uid } from '../domain/score.js';
+import { requireHostedDesktop } from './isolated.ts';
+requireHostedDesktop('Packaged Electron');
 mkdirSync('test-output/shots', { recursive: true });
 const profile = mkdtempSync(resolve('test-output/package-'));
 const executablePath = resolve(process.env.RSNOTE_DIST || 'release/RSNote-win-x64', 'RSNote.exe');
-copyFileSync('.local/media.json', join(profile, 'media.json'));
+useTestMedia(profile);
 const rsn = join(profile, 'test.rsn'),
   proposal = join(profile, 'change.rsnp');
 const errors = [],
   dialogs = [];
 async function launch() {
-  const app = await _electron.launch({
+  const app = await launchElectron({
     executablePath,
-    env: { ...process.env, CODEX_HOME: join(profile, 'codex') },
-    args: ['--user-data-dir=' + profile],
+    profile,
     timeout: 16000,
   });
   const page = await app.firstWindow();
@@ -111,7 +111,7 @@ try {
     'flute',
     '--out',
     proposal,
-  ]);
+  ], { windowsHide: true, env: { ...process.env, RSNOTE_PROFILE: profile } });
   await load(proposal);
   await click('before');
   await click('play');
@@ -145,7 +145,8 @@ try {
   await page.waitForSelector('.lyric');
   await page.setViewportSize({ width: 1050, height: 680 });
   await shot('小屏歌词');
-  await click('add');
+  await page.locator('[data-a^="groupplus:"]').first().click();
+  await page.click('#popup [data-a^="inGroup:"]');
   await page.click('[data-sound="19"]');
   await page.click('dialog button[type=submit]');
   await page.waitForSelector('[data-r="4"]');

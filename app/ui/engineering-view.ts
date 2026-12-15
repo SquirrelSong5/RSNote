@@ -1,6 +1,7 @@
 import { clamp } from '../domain/score.js';
 import { coord, label } from './engineering-data.ts';
 import { followMotion, followRoute } from './engineering-follow.ts';
+import { hasHeadSkin, headSkin } from '../domain/head-skin.ts';
 
 import type { CircuitPosition as Point, CircuitBlock as Block } from '../domain/circuit.ts';
 type Face = {
@@ -14,6 +15,26 @@ type Face = {
   det: number;
 };
 type Texture = HTMLImageElement | HTMLCanvasElement;
+type Textures = Map<string, Texture[]>;
+const textureId = (b: Block) => b.id === 'player_head' ? 'head:' + b.sound.i : b.id;
+// Keep unsupported skins as geometry only, independent of the vanilla texture cache.
+export function headTextures(images: Textures, version: string, heads: Block[]) {
+  if (hasHeadSkin(version)) {
+    for (const b of heads) {
+      const key = textureId(b);
+      if (images.has(key)) continue;
+      const pixels = new ImageData(headSkin(b.sound.i), 64, 64);
+      const faces = [[0,8],[8,0],[8,8]].map(([u,v]) => {
+        const face = document.createElement('canvas');
+        face.width = face.height = 8;
+        face.getContext('2d').putImageData(pixels, -u, -v);
+        return face;
+      });
+      images.set(key, faces);
+    }
+  }
+  return images;
+}
 type FetchTextures = (game: string, ids: string[]) => Promise<Record<string, string[]>>;
 export async function loadTextures<T>(
   game: string,
@@ -82,13 +103,13 @@ export function spatial(b: Point, center: Point, yaw: number) {
 const turns = { north: 0, east: 1, south: 2, west: 3 };
 // The cache supplies one grayscale line. Compose its half-segments from
 // the four connections on the actual block and tint the nontransparent pixels.
-function wireTexture(source: HTMLImageElement, props: Block['props']) {
+function wireTexture(source: Texture, props: Block['props']) {
   const tile = document.createElement('canvas');
-  const n = (tile.width = tile.height = source.naturalWidth);
+  const n = (tile.width = tile.height = source.width);
   const brush = tile.getContext('2d');
   brush.translate(n / 2, n / 2);
   for (const side of Object.keys(turns)) {
-    if (props[side] === 'side')
+    if (['side', 'up'].includes(props[side]))
       brush.drawImage(source, 0, 0, n, n / 2 + 1, -n / 2, -n / 2, n, n / 2 + 1);
     brush.rotate(Math.PI / 2);
   }
@@ -98,6 +119,7 @@ function wireTexture(source: HTMLImageElement, props: Block['props']) {
   return tile;
 }
 function height(b: Block) {
+  if (b.id === 'player_head') return 0.5;
   if (b.id === 'repeater') return 0.15;
   if (b.id === 'redstone_wire') return 0.035;
   if (b.id.endsWith('_button')) return 0.16;
@@ -105,11 +127,12 @@ function height(b: Block) {
 }
 function blockRenderer(
   g: CanvasRenderingContext2D,
-  images: Map<string, HTMLImageElement[]>,
+  images: Textures,
   P: ReturnType<typeof projection>,
   scale: number,
   wires: Map<string, HTMLCanvasElement>,
   faces?: Face[],
+  colored = false,
 ) {
   function face(
     b: Block,
@@ -131,10 +154,36 @@ function blockRenderer(
     if (turn) g.rotate((turn * Math.PI) / 2);
     if (image) {
       g.drawImage(image, 0, 0, image.width, Math.min(image.width, image.height), -0.5, -0.5, 1, 1);
+    } else if (colored) {
+      const accents = {
+        note_block: '#cf9b61',
+        stone_button: '#ede0b2',
+        redstone_wire: '#69414a',
+        repeater: '#d5c8b7',
+        player_head: '#86c8c0',
+      };
+      g.fillStyle = accents[b.id] ?? '#627990';
+      g.fillRect(-0.5, -0.5, 1, 1);
+      if (!shade && b.id === 'redstone_wire') {
+        g.strokeStyle = '#ff6a70';
+        g.lineWidth = 0.095;
+        g.lineCap = 'round';
+        g.beginPath();
+        for (const [side, x, y] of [
+          ['east', 0.5, 0], ['west', -0.5, 0], ['south', 0, 0.5], ['north', 0, -0.5],
+        ] as const) {
+          if (!['side', 'up'].includes(b.props[side])) continue;
+          g.moveTo(0, 0);
+          g.lineTo(x, y);
+        }
+        g.stroke();
+        g.fillStyle = '#ff6a70';
+        g.fillRect(-0.07, -0.07, 0.14, 0.14);
+      }
     } else {
       // Hide occluded edges without substituting a different material.
       g.clearRect(-0.5, -0.5, 1, 1);
-      g.strokeStyle = b.id === 'note_block' ? '#fdcd86' : '#94adc6';
+      g.strokeStyle = b.id === 'note_block' ? '#fdcd86' : '#b6b6b6';
       g.lineWidth = 1 / scale;
       g.strokeRect(-0.5, -0.5, 1, 1);
       g.restore();
@@ -158,10 +207,10 @@ function blockRenderer(
   }
   function cube({ b, x, y }: { b: Block; x: number; y: number }) {
     const { s, c, u, v } = P,
-      tx = images.get(b.id) ?? [],
+      tx = images.get(textureId(b)) ?? [],
       facing = b.props?.facing ?? 'south';
     const high = height(b),
-      size = b.id.endsWith('_button') ? scale * 0.46 : scale;
+      size = b.id === 'player_head' ? scale / 2 : b.id.endsWith('_button') ? scale * 0.46 : scale;
     const dy = scale * high * v;
     y += ((1 - high) * scale * v) / 2;
     const sx = Math.sign(s),
@@ -192,7 +241,7 @@ function blockRenderer(
     let top: Texture = tx[1];
     if (top && b.id === 'redstone_wire') {
       const key = Object.keys(turns)
-        .filter((k) => b.props[k] === 'side')
+        .filter((k) => ['side', 'up'].includes(b.props[k]))
         .join();
       if (!wires.has(key)) wires.set(key, wireTexture(top, b.props));
       top = wires.get(key);
@@ -215,7 +264,7 @@ function blockRenderer(
 }
 
 // Render once per material using the same projection, wire shapes and faces as the scene.
-export function blockIcons(blocks: Block[], images: Map<string, HTMLImageElement[]>) {
+export function blockIcons(blocks: Block[], images: Textures) {
   const icons = new Map<string, string>();
   const tile = document.createElement('canvas');
   tile.width = tile.height = 64;
@@ -224,7 +273,7 @@ export function blockIcons(blocks: Block[], images: Map<string, HTMLImageElement
   const p = projection(Math.PI / 4, 0.62);
   const draw = blockRenderer(g, images, p, 37, new Map());
   for (const b of blocks) {
-    if (icons.has(b.id) || !images.get(b.id)?.every(Boolean)) continue;
+    if (icons.has(b.id) || !images.get(textureId(b))?.every(Boolean)) continue;
     g.clearRect(0, 0, 64, 64);
     draw({ b, x: 32, y: 32 - ((1 - height(b)) * 37 * p.v) / 2 });
     icons.set(b.id, tile.toDataURL());
@@ -235,14 +284,16 @@ export function blockIcons(blocks: Block[], images: Map<string, HTMLImageElement
 export function viewer(
   canvas: HTMLCanvasElement,
   overlay: HTMLCanvasElement,
-  onPick: (b?: Block) => void,
+  onPick: (b?: Block, p?: Point) => void,
   onMove: () => void,
+  colored = false,
 ) {
   const g = canvas.getContext('2d'),
     h = overlay.getContext('2d');
   const wires = new Map<string, HTMLCanvasElement>();
+  let gridY: number;
   let blocks: Block[] = [],
-    images = new Map<string, HTMLImageElement[]>(),
+    images: Textures = new Map(),
     yaw: number,
     pitch: number,
     scale: number,
@@ -305,8 +356,9 @@ export function viewer(
     invalidate();
   }
   function outline(b: Point, color: string, playing = false) {
-    const [x, y] = screen(b),
-      r = Math.max(6, scale * 0.79);
+    const head = (b as Block).id === 'player_head';
+    const [x, y] = screen(head ? {...b, y:b.y - 0.25} : b),
+      r = Math.max(6, scale * (head ? 0.4 : 0.79));
     h.strokeStyle = color;
     h.lineWidth = 2;
     h.beginPath();
@@ -319,7 +371,7 @@ export function viewer(
   }
   function highlights() {
     h.clearRect(0, 0, w, H);
-    if (selected) outline(selected, '#50e8ff');
+    if (selected) outline(selected, '#fafafa');
     if (hover) outline(hover, '#fff');
     for (const b of active) outline(b, '#ffdf48', true);
   }
@@ -362,6 +414,23 @@ export function viewer(
     if (!dirty) return;
     dirty = false;
     g.clearRect(0, 0, w, H);
+    if (gridY !== undefined) {
+      const radius = Math.min(52, Math.ceil(Math.max(w, H) / Math.max(8, scale)) + 2);
+      const x = Math.round(center.x), z = Math.round(center.z);
+      g.strokeStyle = '#d4d4d435';
+      g.lineWidth = 1;
+      g.beginPath();
+      function line(a: Point, b: Point) {
+        const [px, py] = screen(a), [qx, qy] = screen(b);
+        g.moveTo(px, py);
+        g.lineTo(qx, qy);
+      }
+      for (let i = -radius; i <= radius; i++) {
+        line({ x: x + i - 0.5, y: gridY - 0.5, z: z - radius }, { x: x + i - 0.5, y: gridY - 0.5, z: z + radius });
+        line({ x: x - radius, y: gridY - 0.5, z: z + i - 0.5 }, { x: x + radius, y: gridY - 0.5, z: z + i - 0.5 });
+      }
+      g.stroke();
+    }
     faces = [];
     const visible = [];
     for (const b of blocks) {
@@ -370,7 +439,7 @@ export function viewer(
         visible.push({ b, x, y, d });
     }
     visible.sort((a, b) => a.d - b.d);
-    const cube = blockRenderer(g, images, P, scale, wires, faces);
+    const cube = blockRenderer(g, images, P, scale, wires, faces, colored);
     for (const item of visible) cube(item);
     g.lineWidth = 1.5;
     g.font = 'bold 11px Consolas';
@@ -469,7 +538,12 @@ export function viewer(
     invalidate();
   };
   canvas.onpointerup = (e) => {
-    if (drag && !drag.moved && !drag.pan) onPick(pick(e));
+    if (drag && !drag.moved && !drag.pan) {
+      const [x, z] = gridY === undefined ? [] : P.ground((e.offsetX - w / 2) / scale,
+        (e.offsetY - H / 2) / scale + (gridY - 0.5 - center.y) * P.v);
+      onPick(pick(e), gridY === undefined ? undefined :
+        { x: Math.round(center.x + x), y: gridY, z: Math.round(center.z + z) });
+    }
     drag = null;
   };
   canvas.onpointercancel = () => (drag = null);
@@ -483,6 +557,16 @@ export function viewer(
     follow,
     zoom,
     focus,
+    grid(y: number) {
+      gridY = y;
+      invalidate();
+    },
+    closeUp(head: Point) {
+      reset();
+      path = undefined;
+      scale = clamp(H / 3.6, 40, 150);
+      focus({ ...head, y: head.y - 0.72 }, false);
+    },
     fit() {
       fit(blocks);
     },
@@ -511,7 +595,7 @@ export function viewer(
       }
       invalidate();
     },
-    textures(map: Map<string, HTMLImageElement[]>) {
+    textures(map: Textures) {
       wires.clear();
       images = map;
       invalidate();

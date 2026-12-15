@@ -13,7 +13,8 @@ import { clamp, fmt, heard, triggers } from '../domain/score.js';
 import { state } from './session.js';
 import { update } from './history.js';
 import { optionTags } from './choices.js';
-import { dlg, modal, tip, tool } from './dom.js';
+import { dlg, modal, tip, tool, esc } from './dom.js';
+import type { ShowOutput } from '../domain/show-pack.ts';
 import { pause } from './audio.js';
 import { output } from './projects.js';
 
@@ -29,6 +30,27 @@ export function stageDialog() {
     return alert(e.message + '。请用 stage edit --events 修复并另存。');
   }
   pause();
+  const layers = q.show?.layers.filter((l) => !l.hidden) ?? [];
+  const showOptions =
+    layers.length || q.lyrics.length
+      ? `
+  <details class="stage-layers"><summary>可选演出 · ${layers.length} 层 · Java 1.20.5 起</summary>
+  <div class="btn-row"><label><input type="checkbox" class="stage-visual">加入演出图层</label>
+  ${q.show?.views.length ? `<label>人物路径<select class="stage-seat">${optionTags(q.show.views.map((v) => [v.id, v.id]))}</select></label>` : ''}
+  ${q.lyrics.length ? '<label><input type="checkbox" class="stage-lyrics">含歌词</label><label>歌词位置<input class="stage-pos" value="0,5,0"></label>' : ''}</div>
+  <p>播放位置为结构原点。随行按选定路径烘焙，屏幕仅预览。粒子会自然消散。展示实体逐刻重建，忽略点色，灯光只改变自身亮度。外部函数仅限 CLI 显式启用。</p>
+  <div class="stage-outputs">${layers
+    .map(
+      (l) =>
+        `<label>${esc(l.id)}<select>${optionTags([
+          ['dust', '彩色粒子'],
+          ['display', '展示实体 · 玻璃'],
+          ['light', '灯光 · 海晶灯'],
+          ['skip', '仅预览'],
+        ])}</select></label>`,
+    )
+    .join('')}</div></details>`
+      : '';
   const cursor = clamp(Math.floor(state.cursor), 0, 359999);
   let start = 0,
     selected = -1;
@@ -56,6 +78,7 @@ export function stageDialog() {
  <button type="button" data-cmd="remove">删除</button>
  </div>
  <p>每格 0.1 秒，强度 1–15。点击空白格添加，拖动事件移拍。方向键移动焦点，回车或空格添加或选中。</p>
+ ${showOptions}
  <div class="stage-export btn-row"><b>命令数据包 · 非纯红石</b>
  <label>Java<select class="stage-game"><option value="">选择版本</option>${optionTags(
    stageVersions.map((v) => [v, v]),
@@ -246,13 +269,41 @@ export function stageDialog() {
     button.disabled = true;
     try {
       const revision = q.revision;
-      const { files, id, play, stop, notes, events: count } = stagePack(q, game.value);
+      const show: ShowOutput = get<HTMLInputElement>('.stage-visual')?.checked
+        ? {
+            version: 1,
+            seat: get<HTMLSelectElement>('.stage-seat')?.value,
+            layers: Array.from(
+              root.querySelectorAll<HTMLSelectElement>('.stage-outputs select'),
+              (sel, i) => ({
+                id: layers[i].id,
+                kind: sel.value as ShowOutput['layers'][number]['kind'],
+              }),
+            ),
+          }
+        : undefined;
+      if (get<HTMLInputElement>('.stage-lyrics')?.checked) {
+        if (!show) throw Error('导出歌词请勾选加入演出图层');
+        const parts = get<HTMLInputElement>('.stage-pos').value.split(',');
+        if (parts.some((p) => !p.trim())) throw Error('请填写歌词位置 X,Y,Z');
+        show.lyrics = parts.map(Number) as ShowOutput['lyrics'];
+      }
+      const {
+        files,
+        id,
+        play,
+        stop,
+        notes,
+        events: count,
+        show: report,
+      } = stagePack(q, game.value, { show });
       const data = await window.desktop.zip(files);
       if (!root.isConnected || !dlg.open) return;
       if (q !== state.p || q.revision !== revision) throw Error('工程已变更，请重新导出');
       if (!(await output(id + '.zip', data))) return status('已取消导出');
       status(
-        `已导出 ${notes} 次触发、${count} 个事件。放入 datapacks 后 /reload。播放 ${play}　停止 ${stop}`,
+        `已导出 ${notes} 次触发、${count} 个事件。放入 datapacks 后 /reload。播放 ${play}　停止 ${stop}` +
+          (report ? ` · 演出 ${report.commands} 条指令，${report.warnings.join(' ')}` : ''),
       );
     } catch (err) {
       status(err.message);

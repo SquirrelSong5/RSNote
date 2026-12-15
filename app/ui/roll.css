@@ -1,0 +1,76 @@
+/* Writing uses track colours. Instrument glyphs still follow the sample bank. */
+.writing .roll-eye[aria-pressed=false] {opacity:.55}
+.writing .chord-line {display:flex;gap:9px;align-items:center;color:var(--accent)}
+.chord-line span {display:flex;gap:4px;align-items:center;font-size:11px}
+.chord-line output {font:13px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.55}
+.chord-line output.sounding {opacity:1}
+.chord-line output::before {content:'';display:inline-block;vertical-align:2px;border-radius:50%;width:6px;height:6px;background:currentColor;margin:0 6px 0 1px}
+.chord-line output.sounding::before {box-shadow:0 0 8px currentColor}
+.writing #trackList .focused .rail {background:color-mix(in srgb,var(--tone) 12%,light-dark(var(--light-panel),#202125));box-shadow:inset 4px 0 var(--tone)}
+.writing #trackList .lane:has(.roll-eye[aria-pressed=false]) .name b {opacity:.62}
+.writing #trackList .mutedTrack :is(.instrument,.name) {opacity:1}
+.writing #grid {background-color:light-dark(var(--light-canvas),#24252b)}
+.writing #grid .tile:not(.ghost) {color:#17181c;background:color-mix(in srgb,var(--tone) 82%,light-dark(white,#25262d))}
+.writing #grid .tile:is(.ink-track,.chosen) {background:var(--tone)}
+.writing #grid .tile.sounding {background:color-mix(in srgb,var(--tone) 75%,white);box-shadow:0 0 9px var(--tone), inset 0 0 0 1px #fff9}
+.writing #grid .tile.chosen {outline:2px solid light-dark(#25252d,#fff);outline-offset:0;box-shadow:inset 0 0 0 1px #25252d}
+
+.writing #grid .tile:not(.ink-track) .durationEdge {display:none}
+#roll-parts {position:fixed;z-index:80;display:grid;min-width:192px;max-width:min(380px,94vw);max-height:40vh;overflow:auto;padding:7px;background:light-dark(var(--light-popover),#24252b);border:1px solid light-dark(#0002,#ffffff35);border-radius:7px;box-shadow:0 6px 20px #0004}
+#roll-parts>small {padding:4px 8px;color:light-dark(#585865,#c4c6ce)}
+#roll-parts button {display:grid;grid-template-columns:10px 1fr auto;gap:2px 9px;text-align:left;height:auto;padding:6px 8px}
+#roll-parts button::before {content:'';display:block;width:10px;height:10px;background:var(--part);border-radius:2px}
+#roll-parts b,#roll-parts span {color:light-dark(color-mix(in srgb,var(--part) 42%,#15151c),var(--part));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#roll-parts button small {grid-column:2 / -1;text-align:left;color:light-dark(#585865,#aaaeb8)}
+@media(max-width:1250px){
+ #transport:has(.monitor) .roll-focus {font-size:0;gap:0}
+}
+@media(max-width:1100px){
+ #transport .roll-focus {font-size:0;gap:0}
+ .writing :is(#trackList .lane,.reference) .name b {font-size:12px}
+}
+.writing #roll,.writing #roll .keyboard,.writing #roll #grid {height:calc(128 * var(--keyH))}
+.writing #lower {overflow-anchor:none}
+.writing #roll .pkey {min-height:0}
+.writing .lane .rail .roll-range {margin-left:auto;width:auto;flex:none;font-size:11px;border:1px solid currentColor;border-radius:4px;height:20px;padding:0 4px;color:var(--accent)}
+.writing .pkey.native-key {box-shadow:inset 3px 0 var(--tool-accent),inset 0 -1px #6665}
+.writing .pkey.outside-key:not(.sounding) {opacity:.55}
+.writing #grid .pitch.outside-key {background-color:light-dark(#80808024,#0004)}
+.writing #grid .pitch.native-key {background-color:light-dark(#ffc17e17,#ffbb7007)}
+.writing #grid .pitch.native-key.sharp {background-color:#0001}
+.writing #grid .tile {text-align:left;white-space:nowrap;padding-left:0}
+.writing #grid .tile.compact {font-size:0}
+.writing #grid .tile .spanTag {display:none}
+.writing #grid .tile .pulseMarks {opacity:.45}
+.writing #grid .tone-label {padding:0 4px;pointer-events:none}
+.writing #lower .pkey {font-size:11px}
+
+/* Fixed positions let the player highlight simultaneous bases without moving names. */
+.rail .base-list,.rail .base-icon,.rail .base-slot {display:inline-flex;align-items:center;gap:3px;flex:none}
+.rail .base-list {max-width:66%;min-width:0;overflow:hidden;height:22px}
+.rail .base-list:focus-visible {outline:2px solid currentColor;outline-offset:1px}
+.rail .base-list .cube {width:14px;height:16px}
+.rail .base-slot {border-radius:3px;justify-content:center;position:relative;min-width:12px}
+.rail .base-slot[data-base=""] {color:light-dark(#9d370c,#ffb670);font:bold 13px var(--mono)}
+.rail .base-slot.base-live {background:color-mix(in srgb,var(--tone) 40%,transparent);filter:drop-shadow(0 0 3px var(--tone)) brightness(1.26)}
+.rail .base-selected {outline:1px solid light-dark(#222,white);outline-offset:1px}
+.rail .base-count {display:none}
+.rail .base-list .base-slot:nth-of-type(n+5) {display:none}
+.rail .base-list:has(.base-slot:nth-of-type(5)) .base-count {display:inline}
+.rail .base-list:has(.base-live) .base-count {font-weight:bold;text-decoration:underline}
+.rail .base-list:has(.base-selected) .base-count {outline:1px solid currentColor}
+@media(max-width:1190px){
+ .rail .base-list .base-slot:nth-of-type(n+3){display:none}
+ .rail .base-list:has(.base-slot:nth-of-type(3)) .base-count{display:inline}
+}
+.writing .chord-line>span {flex:none;white-space:nowrap}
+.writing .chord-line output {min-width:0}
+.writing .chord-line:has(.roll-range) {gap:5px}
+.writing .chord-line:has(.roll-range) output {font-size:11px}
+#hint:has(.material-detail) {max-width:min(92vw,860px);white-space:normal}
+.material-detail b {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px;margin-bottom:6px}
+.material-band {display:flex;align-items:center;gap:9px;border-radius:4px;padding:3px 6px;break-inside:avoid}
+.material-band .cube {width:16px;height:18px}
+.material-band.base-live {background:light-dark(#e6ad623d,#ffcf8b33)}
+.material-band.base-selected {box-shadow:inset 0 0 0 1px currentColor}
+.rail .base-icon {pointer-events:auto}

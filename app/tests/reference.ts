@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import { pcm } from '../cli/audio.js';
 import { writeMidi, writeNbs } from '../domain/codecs.js';
 import { blank, clip, note, uid } from '../domain/score.js';
@@ -13,7 +13,7 @@ writeFileSync(
   join(profile, 'preferences.json'),
   JSON.stringify({ directory: profile, auto: false }),
 );
-const app = await _electron.launch({ args: ['.', '--user-data-dir=' + profile] });
+const app = await launchElectron({ profile });
 try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(6000);

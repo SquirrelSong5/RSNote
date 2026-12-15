@@ -1,7 +1,7 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { launchBrowser } from './headless.ts';
 import { readFileSync } from 'node:fs';
 import { blank, track, clip, note } from '../domain/score.js';
 import { selectIcons } from './select-icons.ts';
@@ -38,7 +38,7 @@ test(
         },
       ],
     });
-    const browser = await chromium.launch({ executablePath: process.env.RSNOTE_TEST_CHROME });
+    const browser = await launchBrowser();
     try {
       const page = await browser.newPage({
         viewport: { width: 680, height: 790 },
@@ -111,6 +111,18 @@ test(
       assert.match(await page.ariaSnapshot(), /checkbox "主旋律.*\[checked\]/);
       await fits();
       await shot('range-light');
+      await page.click('#range-kind');
+      await page.waitForSelector('#range-kind:open');
+      const options = page.locator('#range-kind option');
+      const first = await options.first().boundingBox();
+      const second = await options.nth(1).boundingBox();
+      assert.equal(second.y - (first.y + first.height), 4);
+      assert.ok(first.height >= 31 && second.height >= 31);
+      await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2);
+      await page.waitForSelector('#range-kind option:checked + option:hover');
+      await shot('range-picker-light');
+      await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
+      assert.equal(await page.inputValue('#range-kind'), 'clips');
       await page.keyboard.press('Escape');
       await page.evaluate(() => {
         document.documentElement.dataset.theme = 'dark';

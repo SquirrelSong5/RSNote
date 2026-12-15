@@ -1,5 +1,7 @@
 import { uid, heard, triggers, vis } from './score.js';
 import { validate } from './validate.js';
+import { readLayoutRule } from './layout-rule.ts';
+import { readSpatialLayout, type SpatialLayout } from './spatial-layout.ts';
 import { readStage } from './stage.ts';
 import type { CircuitLayout, CircuitRouting } from './circuit.ts';
 
@@ -48,10 +50,13 @@ interface Track {
   clips: { id: string; a: number; b: number; originalEnd?: number; ns: Note[] }[];
 }
 export interface Score {
+  buildRange?: import('./sound-plan.ts').SoundRange;
   buildRouting?: CircuitRouting;
   buildSupport?: string;
   buildLayout?: CircuitLayout;
   buildWidth?: number;
+  buildRule?: import('./layout-rule.ts').LayoutRule;
+  buildSpatial?: SpatialLayout;
   id: string;
   revision?: string;
   name: string;
@@ -169,11 +174,14 @@ function clean(q: Score, meta: WorkInfo, lyrics: boolean, fresh: boolean): Work 
       'meter',
       'origin',
       'shift',
+      'buildRange',
       'buildRouting',
       'buildSupport',
       'buildLayout',
       'buildWidth',
     ]),
+    ...(q.buildRule === undefined ? {} : { buildRule: readLayoutRule(q.buildRule) }),
+    ...(q.buildSpatial === undefined ? {} : { buildSpatial: readSpatialLayout(q.buildSpatial) }),
     ...(q.stage === undefined ? {} : { stage: readStage(q.stage) }),
     id: meta.id,
     revision: meta.id,

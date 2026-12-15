@@ -30,7 +30,7 @@ export function buildCli(dir) {
     execFileSync(
       resolve('node_modules/node/bin', win ? 'node.exe' : 'node'),
       ['--build-sea', config],
-      { stdio: 'inherit' },
+      { windowsHide: true, stdio: 'inherit' },
     );
     if (win) {
       buildIcons(work);
@@ -47,10 +47,10 @@ export function buildCli(dir) {
         '--set-version-string',
         'OriginalFilename',
         'rsnote.exe',
-      ]);
+      ], { windowsHide: true });
     }
     if (process.platform === 'darwin') execFileSync('codesign', ['--force', '--sign', '-', output]);
-    console.log(output, execFileSync(output, ['--version'], { encoding: 'utf8' }).trim());
+    console.log(output, execFileSync(output, ['--version'], { windowsHide: true, encoding: 'utf8' }).trim());
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

@@ -1,0 +1,379 @@
+{
+  "sources": [
+    {
+      "file": "sources/guzheng-847157.mp3",
+      "name": "guzheng-847157",
+      "ext": "mp3",
+      "creator": "nanliu_music",
+      "publication": "https://freesound.org/people/nanliu_music/sounds/847157/",
+      "source": "https://cdn.freesound.org/previews/847/847157_18537710-hq.mp3",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "sha256": "5e0204e3f110922f9dc19b0f24d029406ec0bc0e0ae2eaa80e27682952eacacf",
+      "bytes": 253827
+    },
+    {
+      "file": "sources/erhu-accented-9.aac",
+      "name": "erhu-accented-9",
+      "title": "Accented A4",
+      "publication": "https://remix.berklee.edu/bisa-chinese-erhu-oneshots-accented/9/",
+      "source": "https://s3.amazonaws.com/bepress-streaming-outbox-production/article_files/c6/c1/02/c6c10255035626c4fef3da9a94cd3750c193e1f17720490de7d93e2b19cdc935_160_00001.aac",
+      "bytes": 13646,
+      "sha256": "dd1e92b5954a8556520cd770653a89a31ee774c2b678da3377faa3e194d59a18",
+      "ext": "aac",
+      "creator": "Berklee Intersectional Soundbox Archive (BISA) · Yu Chun Chan (演奏), Josefina Ugarte (录音), Asher Deverna (编辑)",
+      "license": "CC BY (机构未标版本)",
+      "licenseUrl": "https://remix.berklee.edu/bisa-chinese-erhu/"
+    },
+    {
+      "file": "sources/erhu-vibrato-3.aac",
+      "name": "erhu-vibrato-3",
+      "title": "Intensive (A4)",
+      "publication": "https://remix.berklee.edu/bisa-chinese-erhu-oneshots-vibrato/3/",
+      "source": "https://s3.amazonaws.com/bepress-streaming-outbox-production/article_files/16/4f/b7/164fb7255a6647b270f45c7d2b39174811116368ce9303fbd07bd42500cb0f05_160_00001.aac",
+      "bytes": 65601,
+      "sha256": "9fde2589b6f412936120fda43cdfd059bcbddac6705bac977795d9e5b6061f5d",
+      "ext": "aac",
+      "creator": "Berklee Intersectional Soundbox Archive (BISA) · Yu Chun Chan (演奏), Josefina Ugarte (录音), Asher Deverna (编辑)",
+      "license": "CC BY (机构未标版本)",
+      "licenseUrl": "https://remix.berklee.edu/bisa-chinese-erhu/"
+    },
+    {
+      "file": "sources/erhu-pizzicato-3.aac",
+      "name": "erhu-pizzicato-3",
+      "title": "Pizzicatto (E5)",
+      "publication": "https://remix.berklee.edu/bisa-chinese-erhu-oneshots-pizzicato/3/",
+      "source": "https://s3.amazonaws.com/bepress-streaming-outbox-production/article_files/b0/c3/7c/b0c37c2a4d382886bd36a8808d3215c838683fc51ce467a7f2033b8f2725b292_160_00001.aac",
+      "bytes": 7583,
+      "sha256": "3e2b0826bcba97b6596e53b36fdae7525fdb50167906edfe551a873c68a23a2c",
+      "ext": "aac",
+      "creator": "Berklee Intersectional Soundbox Archive (BISA) · Yu Chun Chan (演奏), Josefina Ugarte (录音), Asher Deverna (编辑)",
+      "license": "CC BY (机构未标版本)",
+      "licenseUrl": "https://remix.berklee.edu/bisa-chinese-erhu/"
+    },
+    {
+      "file": "sources/erhu-tremolo-3.aac",
+      "name": "erhu-tremolo-3",
+      "title": "Fp (E5)",
+      "publication": "https://remix.berklee.edu/bisa-chinese-erhu-oneshots-tremolo/3/",
+      "source": "https://s3.amazonaws.com/bepress-streaming-outbox-production/article_files/47/12/55/471255cafad64a20ceb7414f16a8cd623f27da4d5694d6654818ed18764d4da4_160_00001.aac",
+      "bytes": 50336,
+      "sha256": "b72baac71f31bd33e04f28e865d3636bea28562b77f467519841b235241d8958",
+      "ext": "aac",
+      "creator": "Berklee Intersectional Soundbox Archive (BISA) · Yu Chun Chan (演奏), Josefina Ugarte (录音), Asher Deverna (编辑)",
+      "license": "CC BY (机构未标版本)",
+      "licenseUrl": "https://remix.berklee.edu/bisa-chinese-erhu/"
+    },
+    {
+      "file": "sources/9C_Iso_Vibrato.wav",
+      "name": "9C_Iso_Vibrato",
+      "ext": "wav",
+      "creator": "Changhong Wang, Emmanouil Benetos, Elaine Chew · CBFdataset v1.2 · Player9 / C 调笛",
+      "publication": "https://zenodo.org/records/5744336",
+      "source": "https://zenodo.org/records/5744336/files/CBFdataset.zip",
+      "archiveMember": "Player9/Iso/9C_Iso_Vibrato.wav",
+      "annotation": "9C_Iso_Vibrato.csv",
+      "annotationSha256": "1d3c2e0bab46d0d1d642b11500d8c6f9b66bc2deb96eaf5d0b2225999af35e76",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "58350b3ec9864048d1e35f8f260aa87a6b02eb6fb0dc0c528c5505c6df001b1b",
+      "bytes": 7946672
+    },
+    {
+      "file": "sources/mono_str2_G5__n5.wav",
+      "name": "mono_str2_G5__n5",
+      "ext": "wav",
+      "creator": "Yuancheng Wang, Yuyang Jing, Wei Wei, Dorian Cazau, Olivier Adam, Qiao Wang · PipaSet preview",
+      "publication": "https://zenodo.org/records/6760047",
+      "source": "https://zenodo.org/records/6760047/files/Preview_pipaset_v1.rar",
+      "archiveMember": "Preview_pipaset_v1/Material/mono_str2_G5__n5.wav",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "5222f067d835e3c260bd9632892e5434c9d72414085cd7f149b7af3c494b7236",
+      "bytes": 1365380
+    },
+    {
+      "file": "sources/mono_str1_A5__0.wav",
+      "name": "mono_str1_A5__0",
+      "ext": "wav",
+      "creator": "Yuancheng Wang, Yuyang Jing, Wei Wei, Dorian Cazau, Olivier Adam, Qiao Wang · PipaSet preview",
+      "publication": "https://zenodo.org/records/6760047",
+      "source": "https://zenodo.org/records/6760047/files/Preview_pipaset_v1.rar",
+      "archiveMember": "Preview_pipaset_v1/Material/mono_str1_A5__0.wav",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "c678f4d8476457a0169b55a7dddb443f87889a2c01eb9f96f16c3e5ae95900d6",
+      "bytes": 813946
+    },
+    {
+      "file": "sources/mono_str1_C6#_0.wav",
+      "name": "mono_str1_C6#_0",
+      "ext": "wav",
+      "creator": "Yuancheng Wang, Yuyang Jing, Wei Wei, Dorian Cazau, Olivier Adam, Qiao Wang · PipaSet preview",
+      "publication": "https://zenodo.org/records/6760047",
+      "source": "https://zenodo.org/records/6760047/files/Preview_pipaset_v1.rar",
+      "archiveMember": "Preview_pipaset_v1/Material/mono_str1_C6#_0.wav",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "8654ba7e22c1c18926516abb131b1b031166c33ba652287121ffc16798e5feb8",
+      "bytes": 499050
+    },
+    {
+      "file": "sources/mono_str1_A6__p5.wav",
+      "name": "mono_str1_A6__p5",
+      "ext": "wav",
+      "creator": "Yuancheng Wang, Yuyang Jing, Wei Wei, Dorian Cazau, Olivier Adam, Qiao Wang · PipaSet preview",
+      "publication": "https://zenodo.org/records/6760047",
+      "source": "https://zenodo.org/records/6760047/files/Preview_pipaset_v1.rar",
+      "archiveMember": "Preview_pipaset_v1/Material/mono_str1_A6__p5.wav",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "246c877a3e834cdb8ef8b392a2e0c5cef311e97ce55e43825e9fd83d09f9f852",
+      "bytes": 758234
+    },
+    {
+      "file": "sources/mono_str1_B6__n5.wav",
+      "name": "mono_str1_B6__n5",
+      "ext": "wav",
+      "creator": "Yuancheng Wang, Yuyang Jing, Wei Wei, Dorian Cazau, Olivier Adam, Qiao Wang · PipaSet preview",
+      "publication": "https://zenodo.org/records/6760047",
+      "source": "https://zenodo.org/records/6760047/files/Preview_pipaset_v1.rar",
+      "archiveMember": "Preview_pipaset_v1/Material/mono_str1_B6__n5.wav",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "3633d4810d57757f3a1de41445769e59739570df4af0eef375f4c77e4ad676f5",
+      "bytes": 756194
+    }
+  ],
+  "conversions": [
+    {
+      "file": "takes/guzheng-c3.wav",
+      "original": "sources/guzheng-847157.mp3",
+      "sha256": "4fa1aeba7a7b3f4949baf365fb5b2a062c7eceacf15ba06e8448e9d84cab35bd",
+      "bytes": 1735344,
+      "slot": "guitar",
+      "root": 48,
+      "articulation": "pluck",
+      "rawBoundsSeconds": [
+        6,
+        null
+      ],
+      "recordedDurationMs": 6557.981859410431,
+      "conversion": "PCM 24-bit WAV; source channels and sample rate preserved; no speed or gain processing",
+      "processing": "仅在两次独立拨弦之间的静音处分离，保留 C3 起音与自然衰减。"
+    },
+    {
+      "file": "takes/guzheng-a3.wav",
+      "original": "sources/guzheng-847157.mp3",
+      "sha256": "9c9d17c65253b9a009092b2f87a57dfb277e60d57148f8148587274b07b5c500",
+      "bytes": 1587702,
+      "slot": "guitar",
+      "root": 57,
+      "articulation": "pluck",
+      "rawBoundsSeconds": [
+        0,
+        6
+      ],
+      "recordedDurationMs": 6000,
+      "conversion": "PCM 24-bit WAV; source channels and sample rate preserved; no speed or gain processing",
+      "processing": "仅在两次独立拨弦之间的静音处分离，保留 A3 起音与自然衰减。"
+    },
+    {
+      "file": "takes/erhu-a4-accented.wav",
+      "original": "sources/erhu-accented-9.aac",
+      "sha256": "3e3d16b66c724d890a15b67a9f6b09e03b2ad82b238e46a73c19870b26bd24cc",
+      "bytes": 178278,
+      "slot": "pling",
+      "root": 69,
+      "articulation": "accented",
+      "rawBoundsSeconds": null,
+      "recordedDurationMs": 673.3786848072563,
+      "conversion": "PCM 24-bit WAV; source channels and sample rate preserved; no speed or gain processing",
+      "processing": "独立 A4 重音取次，整段 AAC 解码。"
+    },
+    {
+      "file": "takes/erhu-a4-vibrato.wav",
+      "original": "sources/erhu-vibrato-3.aac",
+      "sha256": "664c6ea3e1aed317ed09733300bad4c161f33fdef672a06077e778fad10a8f21",
+      "bytes": 860262,
+      "slot": "pling",
+      "root": 69,
+      "articulation": "vibrato",
+      "rawBoundsSeconds": null,
+      "recordedDurationMs": 3250.7936507936506,
+      "conversion": "PCM 24-bit WAV; source channels and sample rate preserved; no speed or gain processing",
+      "processing": "独立 A4 强揉弦取次，整段 AAC 解码。"
+    },
+    {
+      "file": "takes/erhu-e5-pizzicato.wav",
+      "original": "sources/erhu-pizzicato-3.aac",
+      "sha256": "ea2ecf0e5fb80d693f610f7ac9258611cfc31e45aa52b05d97253b1379060464",
+      "bytes": 98406,
+      "slot": "pling",
+      "root": 76,
+      "articulation": "pizzicato",
+      "rawBoundsSeconds": null,
+      "recordedDurationMs": 371.51927437641723,
+      "conversion": "PCM 24-bit WAV; source channels and sample rate preserved; no speed or gain processing",
+      "processing": "独立 E5 拨弦取次，整段 AAC 解码。"
+    },
+    {
+      "file": "takes/erhu-e5-tremolo.wav",
+      "original": "sources/erhu-tremolo-3.aac",
+      "sha256": "e9426f0a263b2cdcdfde35c776cb5ad66af0c9450459e8881e1e7d7a071c8568",
+      "bytes": 657510,
+      "slot": "pling",
+      "root": 76,
+      "articulation": "tremolo",
+      "rawBoundsSeconds": null,
+      "recordedDurationMs": 2484.53514739229,
+      "conversion": "PCM 24-bit WAV; source channels and sample rate preserved; no speed or gain processing",
+      "processing": "独立 E5 强后弱抖弓取次，整段 AAC 解码。"
+    },
+    {
+      "file": "takes/dizi-b4-vibrato.wav",
+      "original": "sources/9C_Iso_Vibrato.wav",
+      "sha256": "13acf9c15d54cfc5ea09b24afe47551015bb108baa65b3e9ae961943f65bc57f",
+      "bytes": 661602,
+      "slot": "flute",
+      "root": 71,
+      "articulation": "vibrato",
+      "rawBoundsSeconds": [
+        0,
+        2.5
+      ],
+      "recordedDurationMs": 2500,
+      "conversion": "PCM 24-bit WAV; source channels and sample rate preserved; no speed or gain processing",
+      "processing": "C 调竹笛独立颤音，标注 0.278639–1.956281 秒，实测 MIDI 中位 70.9，在相邻自然静音区间切分。"
+    },
+    {
+      "file": "takes/dizi-d5-vibrato.wav",
+      "original": "sources/9C_Iso_Vibrato.wav",
+      "sha256": "6e7f7358420a6230e8d7015bb8e120b802a798367eb7e5bace66c834df9ffa07",
+      "bytes": 648372,
+      "slot": "flute",
+      "root": 74,
+      "articulation": "vibrato",
+      "rawBoundsSeconds": [
+        5.15,
+        7.6
+      ],
+      "recordedDurationMs": 2450,
+      "conversion": "PCM 24-bit WAV; source channels and sample rate preserved; no speed or gain processing",
+      "processing": "C 调竹笛独立颤音，标注 5.384127–7.221406 秒，实测 MIDI 中位 73.76，在相邻自然静音区间切分。"
+    },
+    {
+      "file": "takes/dizi-e5-vibrato.wav",
+      "original": "sources/9C_Iso_Vibrato.wav",
+      "sha256": "dd1d55105a3dabf5b4d7563eaacfdf54201c8a155fa77dbda1ce8668c91f065e",
+      "bytes": 762150,
+      "slot": "flute",
+      "root": 76,
+      "articulation": "vibrato",
+      "rawBoundsSeconds": [
+        7.6,
+        10.48
+      ],
+      "recordedDurationMs": 2880,
+      "conversion": "PCM 24-bit WAV; source channels and sample rate preserved; no speed or gain processing",
+      "processing": "C 调竹笛独立颤音，标注 7.851247–9.949751 秒，实测 MIDI 中位 75.85，在相邻自然静音区间切分。"
+    },
+    {
+      "file": "takes/dizi-d6-vibrato.wav",
+      "original": "sources/9C_Iso_Vibrato.wav",
+      "sha256": "ad860d0403f5b8a0d04a8f8974a51f10c6c6d426d794c4fa8e47d4a92c03b2ca",
+      "bytes": 719814,
+      "slot": "flute",
+      "root": 86,
+      "articulation": "vibrato",
+      "rawBoundsSeconds": [
+        21.38,
+        24.1
+      ],
+      "recordedDurationMs": 2720,
+      "conversion": "PCM 24-bit WAV; source channels and sample rate preserved; no speed or gain processing",
+      "processing": "C 调竹笛独立颤音，标注 21.757098–23.716281 秒，实测 MIDI 中位 85.85，在相邻自然静音区间切分。"
+    },
+    {
+      "file": "takes/dizi-e6-vibrato.wav",
+      "original": "sources/9C_Iso_Vibrato.wav",
+      "sha256": "c20eb113b90d3b30c193316a5c64c6b05089ee2853a53d8ace953d976baa6535",
+      "bytes": 688062,
+      "slot": "flute",
+      "root": 88,
+      "articulation": "vibrato",
+      "rawBoundsSeconds": [
+        24.1,
+        26.7
+      ],
+      "recordedDurationMs": 2600,
+      "conversion": "PCM 24-bit WAV; source channels and sample rate preserved; no speed or gain processing",
+      "processing": "C 调竹笛独立颤音，标注 24.322902–26.148571 秒，实测 MIDI 中位 87.97，在相邻自然静音区间切分。"
+    },
+    {
+      "file": "takes/pipa-g3-pluck.wav",
+      "original": "sources/mono_str2_G5__n5.wav",
+      "sha256": "5222f067d835e3c260bd9632892e5434c9d72414085cd7f149b7af3c494b7236",
+      "bytes": 1365380,
+      "slot": "harp",
+      "root": 55,
+      "articulation": "pluck",
+      "rawBoundsSeconds": null,
+      "recordedDurationMs": 3864.4897959183672,
+      "conversion": "Unmodified source WAV",
+      "processing": "PipaSet 基本素材的独立单弦拨奏，原始 WAV 整段按字节保留；基频实测 MIDI 55，取次文件名八度与实响相差两组。"
+    },
+    {
+      "file": "takes/pipa-a3-pluck.wav",
+      "original": "sources/mono_str1_A5__0.wav",
+      "sha256": "c678f4d8476457a0169b55a7dddb443f87889a2c01eb9f96f16c3e5ae95900d6",
+      "bytes": 813946,
+      "slot": "harp",
+      "root": 57,
+      "articulation": "pluck",
+      "rawBoundsSeconds": null,
+      "recordedDurationMs": 4610.068027210885,
+      "conversion": "Unmodified source WAV",
+      "processing": "PipaSet 基本素材的独立单弦拨奏，原始 WAV 整段按字节保留；基频实测 MIDI 57，取次文件名八度与实响相差两组。"
+    },
+    {
+      "file": "takes/pipa-cs4-pluck.wav",
+      "original": "sources/mono_str1_C6#_0.wav",
+      "sha256": "8654ba7e22c1c18926516abb131b1b031166c33ba652287121ffc16798e5feb8",
+      "bytes": 499050,
+      "slot": "harp",
+      "root": 61,
+      "articulation": "pluck",
+      "rawBoundsSeconds": null,
+      "recordedDurationMs": 2824.943310657596,
+      "conversion": "Unmodified source WAV",
+      "processing": "PipaSet 基本素材的独立单弦拨奏，原始 WAV 整段按字节保留；基频实测 MIDI 61，取次文件名八度与实响相差两组。"
+    },
+    {
+      "file": "takes/pipa-a4-pluck.wav",
+      "original": "sources/mono_str1_A6__p5.wav",
+      "sha256": "246c877a3e834cdb8ef8b392a2e0c5cef311e97ce55e43825e9fd83d09f9f852",
+      "bytes": 758234,
+      "slot": "harp",
+      "root": 69,
+      "articulation": "pluck",
+      "rawBoundsSeconds": null,
+      "recordedDurationMs": 4294.240362811792,
+      "conversion": "Unmodified source WAV",
+      "processing": "PipaSet 基本素材的独立单弦拨奏，原始 WAV 整段按字节保留；基频实测 MIDI 69，取次文件名八度与实响相差两组。"
+    },
+    {
+      "file": "takes/pipa-b4-pluck.wav",
+      "original": "sources/mono_str1_B6__n5.wav",
+      "sha256": "3633d4810d57757f3a1de41445769e59739570df4af0eef375f4c77e4ad676f5",
+      "bytes": 756194,
+      "slot": "harp",
+      "root": 71,
+      "articulation": "pluck",
+      "rawBoundsSeconds": null,
+      "recordedDurationMs": 4282.675736961452,
+      "conversion": "Unmodified source WAV",
+      "processing": "PipaSet 基本素材的独立单弦拨奏，原始 WAV 整段按字节保留；基频实测 MIDI 71，取次文件名八度与实响相差两组。"
+    }
+  ]
+}

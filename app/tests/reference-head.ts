@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { launchBrowser } from './headless.ts';
 import { pcm } from '../cli/audio.js';
 import { Drafts } from '../native/storage.js';
 
@@ -21,6 +21,8 @@ const bundle = await build({
       import {prepareMedia} from './ui/media.js';
       await prepareMedia();
       window.currentProject = () => state.p;
+      window.session = state;
+      window.render = render;
       window.setup = async (writing, count, name, trial) => {
         const p = {...blank(), revision: uid()};
         p.tracks[0].clips.push(clip(0, 50, [note(12, 0, 12),note(18, 0, 16)]));
@@ -65,7 +67,7 @@ const bundle = await build({
     },
   ],
 });
-const browser = await chromium.launch({ executablePath: process.env.RSNOTE_TEST_CHROME });
+const browser = await launchBrowser();
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(3500);
@@ -116,7 +118,7 @@ try {
     page.evaluate((args) => (window as any).setup(...args), [writing, count, title, trial]);
   const trigger = page.getByRole('button', { name: '原曲操作', exact: true });
   const popup = page.locator('#popup');
-  const addMark = page.locator('.ruler').getByRole('button', { name: '添加标记', exact: true });
+  const overview = page.locator('.ruler').getByRole('button', { name: '叠层', exact: true });
   const drafts = new Drafts(dir);
   const savedMarks = async () => {
     const project = await page.evaluate(() => (window as any).currentProject());
@@ -126,6 +128,11 @@ try {
     return restored.project.marks;
   };
   const nameMark = async (name: string) => {
+    if(await page.isVisible('#new-marker')){
+      await page.fill('#new-marker',name);
+      await page.press('#new-marker','Enter');
+      return;
+    }
     await page.fill('dialog[open] #text', name);
     await page.click('dialog button[type=submit]');
   };
@@ -151,14 +158,11 @@ try {
     assert.equal(await page.locator('.reference,#refwave').count(), 0);
     await page.setViewportSize({ width: 1024, height: 720 });
     await setup(writing, 14, '');
-    assert.deepEqual(await page.locator('.ruler .rail button').allTextContents(), [
-      '新建分组',
-      '添加音轨',
-      '添加标记',
-    ]);
-    assert.equal(await page.locator('.ruler .rail button svg:visible').count(), 3);
-    assert.ok(await addMark.isVisible());
-    assert.equal(await addMark.getAttribute('aria-keyshortcuts'), 'M');
+    assert.deepEqual(await page.locator('.ruler .rail button').allTextContents(), ['']);
+    assert.equal(await page.locator('.ruler .rail button svg:visible').count(), 1);
+    assert.ok(await overview.isVisible());
+    assert.ok(await page.locator('[data-a="groupplus:0"]').isVisible());
+    assert.equal(await page.locator('.ruler [data-a=mark],.ruler [data-a=group],.ruler [data-a=add]').count(),0);
     await shot(writing ? 'write-empty' : 'arrange-empty');
     await page.click('[data-a="menu:0"]');
     assert.equal(await popup.locator('[data-a=reference]').count(), 0);
@@ -169,9 +173,9 @@ try {
     assert.ok((await chooser).isMultiple());
     await page.keyboard.press('Escape');
     for (const [width, height, theme, count, originX] of [
-      [1360, 880, 'dark', 14, 270],
-      [1024, 720, 'light', 16, 254],
-      [2010, 980, 'light', 3, 300],
+      [1360, 880, 'dark', 14, 310],
+      [1024, 720, 'light', 16, 282],
+      [2010, 980, 'light', 3, 310],
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
@@ -202,8 +206,10 @@ try {
       const g = await geometry();
       const ruler = await page.locator('#ruler').boundingBox();
       assert.equal(ruler.x, originX);
-      assert.ok(await page.locator('.ruler .rail').evaluate((el) => el.scrollWidth <= el.clientWidth));
-      const button = await addMark.boundingBox();
+      assert.ok(
+        await page.locator('.ruler .rail').evaluate((el) => el.scrollWidth <= el.clientWidth),
+      );
+      const button = await overview.boundingBox();
       assert.ok(button.x + button.width <= ruler.x);
       assert.equal(ruler.x + ruler.width, width - 8);
       console.log({ writing, width, ...g });
@@ -216,11 +222,11 @@ try {
       await page.mouse.move(5, 5);
       if (count > 10) {
         await shot((writing ? 'write' : 'arrange') + (width === 1024 ? '-narrow' : ''));
-        await addMark.hover();
-        await page.locator('#hint kbd').waitFor();
-        assert.equal(await page.textContent('#hint'), '在播放头位置添加标记M');
+        await overview.hover();
+        await page.locator('#hint').waitFor();
+        assert.match(await page.textContent('#hint'), /叠层/);
         const hint = await page.locator('#hint').boundingBox();
-        assert.ok(hint.x + hint.width <= ruler.x);
+        assert.ok(hint.x >=0 && hint.x + hint.width <= width);
         await shot('marker-' + theme + (writing ? '-write' : '-arrange'));
         await page.mouse.move(5, 5);
         const scroll = await page.locator('.trackRows').evaluate((el) => (el.scrollTop = 180));
@@ -232,7 +238,7 @@ try {
     }
     await page.setViewportSize({ width: 1360, height: 880 });
     await setup(writing, 14, '山谷来信.wav');
-    await addMark.click();
+    await page.keyboard.press('m');
     await shot(writing ? 'marker-dialog-write' : 'marker-dialog-arrange');
     await nameMark('主歌');
     assert.deepEqual(await savedMarks(), [{ t: 4, name: '主歌' }]);
@@ -249,8 +255,8 @@ try {
     await flag.click({ button: 'right' });
     await popup.locator('[data-a="markdel:0"]').click();
     assert.deepEqual(await savedMarks(), []);
-    await addMark.press(writing ? 'Space' : 'Enter');
-    await page.locator('dialog[open] #text').waitFor();
+    await page.keyboard.press('m');
+    await page.locator('#new-marker').waitFor();
     await page.keyboard.press('Escape');
     await page.keyboard.press('m');
     await nameMark('尾声');
@@ -260,12 +266,7 @@ try {
     await trigger.focus();
     await page.keyboard.press('Space');
     await popup.waitFor();
-    assert.deepEqual(await popup.locator('button').allTextContents(), [
-      '原曲与歌词…',
-      '分离声部',
-      '原曲练习',
-      '辅助扒谱',
-    ]);
+    assert.deepEqual(await popup.locator('button').allTextContents(), ['原曲与歌词…', '分离声部']);
     await shot(writing ? 'menu-write' : 'menu');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Escape');
@@ -275,12 +276,7 @@ try {
     await trigger.click();
     await page.locator('.reference b').click();
     assert.ok(await popup.isHidden());
-    for (const [index, target] of [
-      '#reference-editor',
-      '#stems',
-      '#ad-tab1[aria-pressed=true]',
-      '#ad-tab2[aria-pressed=true]',
-    ].entries()) {
+    for (const [index, target] of ['#reference-editor', '#stems'].entries()) {
       if (writing) {
         await trigger.press('Enter');
         for (let i = 0; i < index; i++) await page.keyboard.press('ArrowDown');
@@ -349,12 +345,118 @@ try {
     assert.ok(await popup.locator('[data-a^="instrument:"]').isVisible());
     await page.keyboard.press('Escape');
     await setup(writing, 12, name, true);
-    assert.ok(await addMark.isDisabled());
+    assert.ok(await overview.isDisabled());
+    assert.ok(await page.locator('[data-a="groupplus:0"]').isDisabled());
     await page.click('#refwave', { button: 'right' });
     assert.ok(await popup.isHidden());
     assert.ok(await trigger.isDisabled());
     assert.ok(await page.locator('.reference [data-a=shift]').isDisabled());
   }
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await setup(true, 2, '');
+  await page.evaluate(() => {
+    const w = window as any;
+    Object.assign(w.session, {
+      focus: 0,
+      range: null,
+      loop: null,
+      sel: [],
+      selected: [],
+      scroll: 0,
+    });
+    w.render();
+  });
+  const more = page.locator('footer [data-a=selectionOptions]');
+  assert.equal(await more.count(), 0);
+  const ruler = page.locator('#ruler');
+  await ruler.click({ button: 'right', position: { x: 700, y: 10 } });
+  await shot('ruler-fit');
+  assert.equal(await popup.locator('[data-a^="adapt:"]').count(), 1);
+  await popup.locator('[data-a="adapt:fit"]').click();
+  await page.waitForSelector('#ad-speed');
+  assert.equal(await page.locator('#ad-sync, #adapt nav').count(), 0);
+  await page.keyboard.press('Escape');
+  const box = await ruler.boundingBox();
+  await page.mouse.move(box.x + 80, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 160, box.y + 10);
+  await page.mouse.up();
+  await page.keyboard.press('l');
+  assert.deepEqual(await page.evaluate(() => (window as any).session.loop), [5, 10]);
+  await page.keyboard.press('Control+l');
+  assert.equal(await page.evaluate(() => (window as any).session.loop), null);
+  const tiles = page.locator('#grid [data-n]');
+  const first = await tiles.first().boundingBox();
+  await page.keyboard.down('Control');
+  await page.mouse.move(first.x - 5, first.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + 10, first.y + 12);
+  await page.mouse.up();
+  await page.keyboard.up('Control');
+  assert.equal(await page.locator('.tile.chosen').count(), 1);
+  await more.press('Enter');
+  await shot('selection-more');
+  assert.equal(await popup.locator('[data-a="adapt:fit"]').count(), 0);
+  assert.ok(
+    await popup.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight;
+    }),
+  );
+  await page.keyboard.press('Escape');
+  assert.ok(await more.evaluate((el) => document.activeElement === el));
+  await more.press('Space');
+  await popup.locator('[data-a=trial]').click();
+  await page.click('footer [data-a=pitchup]');
+  await page.click('footer [data-a=before]');
+  await page.click('footer [data-a=after]');
+  await page.click('footer [data-a=accept]');
+  const keys = () =>
+    page.evaluate(() => (window as any).currentProject().tracks[0].clips[0].ns.map((n) => n.k));
+  assert.deepEqual(await keys(), [13, 16]);
+  await page.keyboard.press('Control+z');
+  assert.deepEqual(await keys(), [12, 16]);
+  await tiles.first().click({ button: 'right' });
+  assert.equal(await tiles.count(), 1);
+  assert.ok(await popup.isHidden());
+  await page.keyboard.press('Control+z');
+  assert.deepEqual(await keys(), [12, 16]);
+  await page.evaluate(() => {
+    const w = window as any,
+      state = w.session;
+    const tr = state.p.tracks[1];
+    tr.group = '折叠组';
+    tr.mute = true;
+    tr.clips = [
+      {
+        ...state.p.tracks[0].clips[0],
+        id: 'clipB',
+        ns: [{ ...state.p.tracks[0].clips[0].ns[1], id: 'noteB', a: 0 }],
+      },
+    ];
+    state.folded.add(tr.group);
+    state.writing = false;
+    state.sel = [state.p.tracks[0].clips[0].id];
+    state.range = [1, 2];
+    w.render();
+  });
+  const clips = page.locator('.laneInner [data-id]');
+  await clips.first().click({ button: 'right' });
+  assert.equal(await popup.locator('[data-a="adapt:fit"]').count(), 0);
+  await shot('clip-menu');
+  await page.keyboard.press('Escape');
+  await page.locator('footer [data-a="adapt:health"]').press('Enter');
+  await page.waitForSelector('#ad-issue0');
+  await shot('project-health');
+  await page.press('#ad-issue0', 'Enter');
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const { focus, cursor, sel, folded, p } = (window as any).session;
+      return [focus, cursor, sel, folded.has('折叠组'), p.tracks[1].mute];
+    }),
+    [1, 18, ['clipB'], false, true],
+  );
+  await shot('located-clip');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

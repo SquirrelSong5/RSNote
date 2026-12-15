@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('desktop', {
   textures: (game, ids) => ipcRenderer.invoke('textures', game, ids),
   zip: (files) => ipcRenderer.invoke('zip', files),
+  circuitPack: (plan, pack) => ipcRenderer.invoke('circuit-pack', plan, pack),
+  layoutLibrary: (request) => ipcRenderer.invoke('layout-library', request),
   sample: (action, value) => ipcRenderer.invoke('sample', action, value),
   community: (action, payload) => ipcRenderer.invoke('community', action, payload),
   platform: process.platform,
@@ -10,7 +12,10 @@ contextBridge.exposeInMainWorld('desktop', {
   onUpdate: (fn) => ipcRenderer.on('update-state', (_, state) => fn(state)),
   remember: (id, file) => ipcRenderer.invoke('remember', id, webUtils.getPathForFile(file)),
   locate: (id) => ipcRenderer.invoke('locate', id),
-  assets: (action, id) => ipcRenderer.invoke('assets', action, id),
+  assets: (action, id, request) => ipcRenderer.invoke('assets', action, id, request),
+  onAssetProgress: (fn) => {
+    ipcRenderer.on('asset-progress', (_, request, progress) => fn(request, progress));
+  },
   skill: (target, action, name) => ipcRenderer.invoke('skill', target, action, name),
   theme: (mode) => ipcRenderer.send('theme', mode),
   media: (game) => ipcRenderer.invoke('media', game),

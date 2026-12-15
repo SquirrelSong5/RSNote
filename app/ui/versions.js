@@ -1,3 +1,4 @@
+import { downloadAssets, progressText } from './asset-download.ts';
 import { $, modal, esc } from './dom.js';
 import { choices } from './choices.js';
 import { supportError } from '../domain/support.ts';
@@ -125,7 +126,11 @@ export function versionDialog(project, confirm, creating = true) {
     status.textContent = '正在准备 Java ' + version + ' 的音色和贴图…';
     ok.textContent = '正在准备…';
     try {
-      if (download) await window.desktop.assets('cache', version);
+      if (download) {
+        const job = downloadAssets(version, 'cache');
+        job.subscribe((progress) => (status.textContent = progressText(progress)));
+        await job.done;
+      }
       await confirm(version, name);
       return true;
     } catch (err) {

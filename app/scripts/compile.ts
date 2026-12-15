@@ -30,6 +30,17 @@ export function compile(folder = resolve('.build')) {
   }
   // Decoding and playback share CLI audio utilities during local development.
   mkdirSync(join(folder, 'cli'), { recursive: true });
-  copyFileSync('cli/audio.js', join(folder, 'cli/audio.js'));
+  writeFileSync(
+    join(folder, 'cli/audio.js'),
+    ts.transpileModule(readFileSync('cli/audio.js', 'utf8'), {
+      fileName: 'cli/audio.js',
+      compilerOptions: {
+        allowJs: true,
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ES2023,
+        rewriteRelativeImportExtensions: true,
+      },
+    }).outputText,
+  );
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) compile();

@@ -10,7 +10,7 @@ import { gridX, render, renderViewport, viewWidth } from './workspace.js';
 const threshold = 5,
   snapRadius = 6,
   margin = 32;
-type Source = { id: string; edge?: 'a' | 'b'; j: number };
+import {moveRange,outline,type ClipSource as Source,type MoveRange} from './clip-range.ts';
 const workspace = () => document.getElementById('workspace')!;
 const lane = (j: number) => document.querySelector<HTMLElement>(`[data-r="${j}"] .laneInner`);
 
@@ -19,8 +19,9 @@ class TimelineDrag {
   pointer: PointerEvent;
   source?: Source;
   copy: boolean;
+  range?: MoveRange;
   start = state.scroll;
-  previous = { focus: state.focus, sel: state.sel, selected: state.selected };
+  previous = { gallery:state.gallery,focus: state.focus, sel: state.sel, selected: state.selected };
   painted?: PointerEvent;
   rows = document.querySelector<HTMLElement>('.trackRows')!;
   top = this.rows.scrollTop;
@@ -43,7 +44,11 @@ class TimelineDrag {
     this.down = this.pointer = e;
     this.source = source;
     this.copy = !!source && !source.edge && e.altKey;
-    if (source && (!state.sel.includes(source.id) || state.sel.length === 1)) {
+    if(source){
+      this.range=moveRange(source,this.copy);
+      state.gallery=false;
+    }
+    if (source && (source.single || !state.sel.includes(source.id) || state.sel.length === 1)) {
       state.focus = source.j;
       state.sel = [source.id];
       state.selected = [];
@@ -54,6 +59,10 @@ class TimelineDrag {
   activate() {
     this.active = true;
     const { p } = state;
+    if(this.range?.whole){
+      state.sel=[...this.range.ids.keys()];
+      this.items=pickClips();
+    }
     const moving = new Set(this.items.map(({ c }) => c.id));
     if (!this.source) {
       this.min -= p.shift;
@@ -189,6 +198,7 @@ class TimelineDrag {
         if (!el) continue;
         if (el.parentElement !== parent) parent.append(el);
         el.classList.add('picked');
+        outline(el,this.range);
         Object.assign(el.style, {
           left: x(a) + 'px',
           width: (b - a) * state.z + 'px',
@@ -209,7 +219,7 @@ class TimelineDrag {
     this.badge.style.left = clamp(clientX + 12, left, innerWidth - 116) + 'px';
     this.badge.style.top = Math.max(0, clientY - 32) + 'px';
     this.badge.textContent = valid
-      ? (this.copy ? '复制 ' : '') + (dt > 0 ? '+' : '') + dt + ' 刻'
+      ? (this.range?.whole?'整轨 · '+this.items.length+' 段　':this.copy?'复制 ':'') + (dt > 0 ? '+' : '') + dt + ' 刻'
       : '位置重叠';
   }
 
@@ -291,11 +301,19 @@ export function finishDrag(e: PointerEvent) {
   d.close();
   const { source, delta: dt, target } = d;
   if (!d.active) {
+    if(source?.single){
+      const old=d.previous.sel;
+      state.sel=old.includes(source.id)?old.filter(id=>id!==source.id):[...old,source.id];
+      state.edit=null;
+    }
     if (source) render();
     else seek(tickAt(d.down));
     return false;
   }
-  if (!dt && (target === undefined || target === source?.j)) render();
+  if (!dt && (target === undefined || target === source?.j)) {
+    if(d.range?.whole)Object.assign(state,d.previous);
+    render();
+  }
   else if (!d.valid) {
     tip('目标位置已有片段');
     render();

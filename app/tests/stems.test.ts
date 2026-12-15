@@ -65,7 +65,7 @@ test('窗口边界脉冲、静音、片段长度上限', async () => {
   );
 });
 
-test('CLI 工程对齐、候选、单声道 WAV、原件不动、拒绝覆盖和非法选项', async (t) => {
+test('CLI 工程对齐、单声道 WAV、原件不动、拒绝覆盖和非法选项', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'rsnote-stems-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const input = join(dir, '原曲.rsn'),
@@ -79,22 +79,24 @@ test('CLI 工程对齐、候选、单声道 WAV、原件不动、拒绝覆盖和
     project: { ...blank(), revision: uid(), shift: 3, ref },
   });
   writeFileSync(input, doc);
-  const args = [input, '--stem', 'melody', '--start', '1', '--end', '8', '--out', out, '--analyze'];
+  const args = [input, '--stem', 'melody', '--start', '1', '--end', '8', '--out', out];
   const result = await run(args);
   assert.ok(typeof result !== 'string');
   assert.equal(result.start, 3);
-  assert.ok(result.analysis.notes.some((n) => n.midi === 69 && n.t >= 3));
   const buf = readFileSync(out);
   assert.equal(buf.toString('ascii', 0, 4), 'RIFF');
   assert.equal(buf.readUInt16LE(22), 1);
   assert.equal(buf.readUInt32LE(24), sampleRate);
   assert.equal(buf.length, 44 + sampleRate);
-  const direct = await run([out, '--stem', 'original', '--analyze']);
+  const direct = await run([out, '--stem', 'original', '--out', join(dir, 'direct.wav')]);
   assert.ok(typeof direct !== 'string' && direct.start === 0 && direct.seconds === 0.5);
   await assert.rejects(run(args), /EEXIST/);
   assert.deepEqual(readFileSync(out), buf);
   assert.equal(readFileSync(input, 'utf8'), doc);
   await assert.rejects(run([...args, '--stem', 'bass']), /重复/);
-  await assert.rejects(run([out, '--stem', 'bass', '--start', '-1', '--analyze']), /时间刻/);
+  await assert.rejects(
+    run([out, '--stem', 'bass', '--start', '-1', '--out', join(dir, 'direct.wav')]),
+    /时间刻/,
+  );
   assert.match(String(await run(['--help'])), /stems/);
 });

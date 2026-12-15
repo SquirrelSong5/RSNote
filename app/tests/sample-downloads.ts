@@ -1,5 +1,5 @@
 // Run from app/ with node tests/sample-downloads.ts. Never use an installed build.
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -24,12 +24,21 @@ writeFileSync(
   JSON.stringify({ name: 'sample-test', type: 'module', main: 'native/main.js' }),
 );
 const item = publicSounds.find((s) => s.key.startsWith('vsco-'));
+const layered = publicSounds.find((s) => s.key === 'recorded-acoustic-toms');
+const chosen = layered.zones.filter((z) => z.root === 45);
 const wav = pcm(
   Float32Array.from({ length: 8000 }, (_, i) => Math.sin(i / 12) * 0.01),
   32000,
 );
-const catalog = join(dir, 'domain/sample-catalog.js');
-writeFileSync(catalog, readFileSync(catalog, 'utf8').replace(item.sha256, hash(wav)));
+const catalog = join(dir, 'domain/sample-recordings.js');
+const urls = [...item.zones, ...chosen].map((z) => z.source);
+let code = readFileSync(catalog, 'utf8');
+for (const zone of item.zones) code = code.replace(zone.sha256, hash(wav));
+writeFileSync(catalog, code);
+const layeredCatalog = join(dir, 'domain/sample-recordings-p0.js');
+let layeredCode = readFileSync(layeredCatalog, 'utf8');
+for (const zone of chosen) layeredCode = layeredCode.replace(zone.sha256, hash(wav));
+writeFileSync(layeredCatalog, layeredCode);
 for (const restart of [false, true]) {
   const name = restart ? '工程乙' : '工程甲';
   const file = join(dir, name + '.rsn');
@@ -41,20 +50,20 @@ for (const restart of [false, true]) {
       view: { writing: true },
     }),
   );
-  const app = await _electron.launch({ args: [dir, '--user-data-dir=' + profile] });
+  const app = await launchElectron({ source: dir, profile });
   try {
     assert.equal(await app.evaluate(({ app }) => app.getPath('userData')), profile);
     await app.evaluate(
-      (_, { audio, url }) => {
+      (_, { audio, urls }) => {
         const calls: string[] = [];
         Object.assign(globalThis, { calls });
         globalThis.fetch = async (input) => {
           calls.push(String(input));
-          if (!audio || String(input) !== url) throw Error('offline');
+          if (!audio || !urls.includes(String(input))) throw Error('offline');
           return new Response(new Uint8Array(Buffer.from(audio, 'base64')));
         };
       },
-      { audio: restart ? '' : wav.toString('base64'), url: item.source },
+      { audio: restart ? '' : wav.toString('base64'), urls },
     );
     const page = await app.firstWindow();
     await page.context().setOffline(true);
@@ -62,6 +71,61 @@ for (const restart of [false, true]) {
     await page.setInputFiles('#file', file);
     await page.click('[data-a=brush]');
     await page.click('dialog [data-a=samples]');
+    if (!restart) {
+      await page.selectOption('#sample-public', 'piano');
+      await page.locator('#sample-local').filter({ hasText: '本机未下载' }).waitFor();
+      assert.match(await page.innerText('#sample-category'), /13 份录音 · MIDI 42–90/);
+      const roots = page.locator('#sample-roots .disclosure-toggle');
+      assert.equal(await roots.locator('svg').count(), 1);
+      assert.equal(await roots.getAttribute('aria-expanded'), 'false');
+      await roots.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(dir, 'piano.png') });
+      await page.click('#sample-public');
+      await page.waitForSelector('#sample-public:open');
+      await page.screenshot({ path: join(dir, 'catalog.png') });
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#sample-public:open', { state: 'detached' });
+      await page.setViewportSize({ width: 640, height: 800 });
+      await roots.focus();
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('#sample-roots-panel:not([inert]) small');
+      await roots.evaluate(async (button) => {
+        await Promise.all(
+          button.parentElement.getAnimations({ subtree: true }).map((a) => a.finished),
+        );
+      });
+      await page.locator('#sample-local').scrollIntoViewIfNeeded();
+      assert.ok(
+        await page.locator('#sample-downloads').evaluate((panel) => {
+          const title = panel.querySelector('#sample-roots strong');
+          const details = panel.querySelector('#sample-roots');
+          const button = panel.querySelector('[data-op=download]');
+          const range = document.createRange();
+          range.selectNodeContents(title);
+          return (
+            range.getClientRects().length === 1 &&
+            panel.scrollWidth <= panel.clientWidth &&
+            details.getBoundingClientRect().bottom <= button.getBoundingClientRect().top
+          );
+        }),
+      );
+      await page.screenshot({ path: join(dir, 'narrow.png') });
+      await page.keyboard.press('Space');
+      assert.equal(await roots.getAttribute('aria-expanded'), 'false');
+      assert.ok(await roots.evaluate((button) => document.activeElement === button));
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      assert.ok(
+        await roots.evaluate(
+          (button) =>
+            getComputedStyle(button.querySelector('svg')).transitionDuration === '0s' &&
+            getComputedStyle(button.nextElementSibling).transitionDuration === '0s',
+        ),
+      );
+      await page.selectOption('#sample-public', 'vcsl-snare');
+      assert.ok(await roots.isHidden());
+      assert.match(await page.innerText('#sample-percussion'), /非定音/);
+      await page.setViewportSize({ width: 1360, height: 850 });
+    }
     await page.selectOption('#sample-public', item.key);
     const status = page.locator('#sample-local');
     if (!restart) {
@@ -83,8 +147,29 @@ for (const restart of [false, true]) {
       await page.locator('#sample-local').scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(dir, 'applied.png') });
     }
+    await page.selectOption('#sample-public', layered.key);
+    const range = page.getByRole('textbox', { name: '录音音域' });
+    assert.equal(await range.inputValue(), '45');
+    await range.fill('46');
+    assert.ok(await page.isDisabled('[data-op=download]'));
+    assert.match(await status.innerText(), /缺少实录/);
+    await range.fill('45');
+    const velocity = page.getByRole('textbox', { name: '公共录音力度' });
+    await velocity.fill('0.8');
+    assert.match(await status.innerText(), /本次 1 份/);
+    await velocity.fill('');
+    if (!restart) await page.click('[data-op=cache]');
+    await status.filter({ hasText: '所选可离线使用' }).waitFor();
+    assert.match(await status.innerText(), /已下载部分录音/);
+    if (restart) {
+      await page.click('[data-op=download]');
+      await status.filter({ hasText: '当前槽位含此来源录音' }).waitFor();
+      assert.equal(await page.inputValue('#sample-public'), layered.key);
+      assert.ok(await page.isDisabled('[data-op=download]'));
+      await page.screenshot({ path: join(dir, 'layered-offline.png') });
+    }
     const calls = await app.evaluate(() => (globalThis as any).calls);
-    assert.deepEqual(calls, restart ? [] : [item.source]);
+    assert.deepEqual(calls.sort(), restart ? [] : urls.slice().sort());
     console.log(name, await status.innerText(), 'requests', calls.length);
     await page.keyboard.press('Escape');
   } finally {

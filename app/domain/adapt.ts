@@ -28,6 +28,8 @@ export interface ScoreNote {
   source?: { midi: number; time: number; confidence?: number; [key: string]: unknown };
 }
 export interface ScoreTrack {
+  group?: string;
+  aux?: boolean;
   name: string;
   i: number;
   mute: boolean;
@@ -61,7 +63,7 @@ export interface FitOptions {
   shift?: number;
   original?: boolean;
   gap?: number;
-  phrases?: boolean;
+  phrases?: boolean|'preserve';
   exact?: boolean;
 }
 type OctaveChoice = { o: number; cost: number; parent?: OctaveChoice };
@@ -86,20 +88,22 @@ export function precise(n: ScoreNote) {
 export function importTrack(
   row: { name: string; ns: ImportedNote[] },
   forced = -1,
-  phrases = true,
+  phrases: boolean|'preserve' = 'preserve',
 ): ScoreTrack {
   const tr = track(row.name, forced < 0 ? row.ns[0].i : forced);
   const ns = row.ns.map(({ time, i, k, a, source }) => {
     if (!Number.isFinite(time) || time < 0 || time > 359995) throw Error('导入起音超出工程范围');
     const v = forced < 0 ? i : forced,
       key = midi(k, i);
-    const n: ScoreNote = note(Math.round(time), v, fold(key - midi(0, v)), a);
+    if(phrases==='preserve' && (key<0||key>127)) throw Error('导入音高超出 MIDI 0–127，需显式适配');
+    const relative=key-midi(0,v);
+    const n: ScoreNote = note(Math.round(time), v, phrases==='preserve'?relative:fold(relative), a);
     n.source = { ...source, time, i, k, a, midi: key };
     n.residual = time - n.t;
     return n;
   });
   tr.clips = groupNotes(ns);
-  if (phrases) fitPhrases(ns, 0, true);
+  if (phrases===true) fitPhrases(ns, 0, true);
   return tr;
 }
 
@@ -232,7 +236,7 @@ export function adaptScore(
     shift = 0,
     original = false,
     gap = 8,
-    phrases = true,
+    phrases = 'preserve',
     exact = true,
   }: FitOptions = {},
 ) {
@@ -273,13 +277,19 @@ export function adaptScore(
   };
   for (const tr of q.tracks) {
     const ns = trackNotes(tr);
-    if (phrases) {
+    if (phrases===true) {
       const result = fitPhrases(ns, shift, original, gap);
       for (const key in result) stats[key] += result[key];
     } else
       for (const n of ns)
         if (!drum(n.i)) {
           const k = keyOf(n, original) + shift;
+          if(phrases==='preserve'){
+            if(midi(k,n.i)<0||midi(k,n.i)>127) throw Error('第 '+n.t+' 刻移调超出 MIDI 0–127');
+            if(n.k!==k) stats.moved++;
+            n.k=k;
+            continue;
+          }
           if (k !== fold(k)) stats.folded++;
           if (n.k !== fold(k)) stats.moved++;
           n.k = fold(k);
@@ -317,7 +327,7 @@ export function adaptScore(
           stats.meanMs += delta;
           stats.maxMs = Math.max(stats.maxMs, delta);
           if (n.t !== before) stats.retimed++;
-          const slot = n.t * 25 + n.k;
+          const slot = n.t * 128 + midi(n.k,n.i);
           if (slots.has(slot)) stats.collisions++;
           slots.add(slot);
         }
@@ -339,13 +349,46 @@ export function adaptScore(
   return { project: q, stats };
 }
 
+const reasons = {
+  同轨同键重合: ['技术问题', '同一轨的多个音在同一刻占用同一键位'],
+  长音截断: ['技术问题', '片段边界或同键的后一个音截短了延音'],
+  零力度: ['技术问题', '力度为零，播放时听不到这个音'],
+  '起音偏差超过 35 ms': ['建议', '原起音与当前刻位相差超过 35 毫秒，可试听节奏'],
+  短时大跳: ['建议', '3 刻内跳进超过八度，可检查八度分配'],
+  '同刻超过 8 次触发': ['建议', '包含延音触发，建议试听是否过密'],
+} as const;
+
+type HealthNote = Pick<ScoreNote, 'id' | 't' | 'k' | 'i'>;
+type HealthDetail =
+  | { kind: 'overlap'; note: HealthNote; other: HealthNote }
+  | { kind: 'tail'; note: HealthNote; requestedTicks: number; actualTicks: number }
+  | { kind: 'silent'; note: HealthNote }
+  | { kind: 'timing'; note: HealthNote; offsetMs: number }
+  | { kind: 'leap'; from: HealthNote; to: HealthNote; semitones: number }
+  | { kind: 'density'; count: number; triggers: (HealthNote & { track: number })[] };
+
+const healthNote = ({ id, t, k, i }: HealthNote): HealthNote => ({ id, t, k, i });
+
 export function health(p: Score) {
-  const issues: { type: string; t: number; track?: number }[] = [],
+  const issues: {
+      type: string;
+      t: number;
+      track: number;
+      noteId: string;
+      category: string;
+      reason: string;
+      tracks?: number[];
+      detail: HealthDetail;
+    }[] = [],
     counts: Record<string, number> = {},
     density = new Map<number, number>();
-  function issue(type: string, t: number, track?: number) {
+  function issue(
+    type: keyof typeof reasons, t: number, track: number, noteId: string, detail: () => HealthDetail,
+  ) {
     counts[type] = (counts[type] || 0) + 1;
-    if (issues.length < 100) issues.push({ type, t, track });
+    if (issues.length >= 100) return;
+    const [category, reason] = reasons[type];
+    issues.push({ type, t, track, noteId, category, reason, detail: detail() });
   }
   let imported = 0,
     notes = 0,
@@ -353,33 +396,48 @@ export function health(p: Score) {
     peakAt = 0,
     hits = 0;
   for (const [r, tr] of p.tracks.entries()) {
-    const seen = new Set();
-    let prev;
+    const seen = new Map<number, ScoreNote>();
+    let prev: ScoreNote | undefined;
     for (const c of [...tr.clips].sort((a, b) => a.a - b.a)) {
       const spans = clipSpans(c);
       for (const n of c.ns.filter((n) => vis(c, n)).sort((a, b) => a.t - b.t)) {
         notes++;
         if (n.source) imported++;
-        const slot = n.t * 25 + n.k;
-        if (seen.has(slot)) issue('同轨同键重合', n.t, r + 1);
-        seen.add(slot);
-        if (n.tail && spans.get(n.id) < n.tail.ticks) issue('长音截断', n.t, r + 1);
-        if (!n.a) issue('零力度', n.t, r + 1);
-        if (Math.abs(precise(n) - n.t) > 0.35) issue('起音偏差超过 35 ms', n.t, r + 1);
+        const slot = n.t * 128 + midi(n.k,n.i);
+        const other = seen.get(slot);
+        if (other) {
+          issue('同轨同键重合', n.t, r + 1, n.id, () => ({
+            kind: 'overlap', note: healthNote(n), other: healthNote(other),
+          }));
+        } else seen.set(slot, n);
+        const actualTicks = spans.get(n.id);
+        if (n.tail && actualTicks < n.tail.ticks)
+          issue('长音截断', n.t, r + 1, n.id, () => ({
+            kind: 'tail', note: healthNote(n), requestedTicks: n.tail.ticks, actualTicks,
+          }));
+        if (!n.a) issue('零力度', n.t, r + 1, n.id, () => ({ kind: 'silent', note: healthNote(n) }));
+        const offset = precise(n) - n.t;
+        if (Math.abs(offset) > 0.35)
+          issue('起音偏差超过 35 ms', n.t, r + 1, n.id, () => ({
+            kind: 'timing', note: healthNote(n), offsetMs: offset * 100,
+          }));
+        const semitones = prev && midi(n.k, n.i) - midi(prev.k, prev.i);
         if (
           prev &&
           n.t > prev.t &&
           n.t - prev.t <= 3 &&
           !drum(n.i) &&
           !drum(prev.i) &&
-          Math.abs(midi(n.k, n.i) - midi(prev.k, prev.i)) > 12
+          Math.abs(semitones) > 12
         )
-          issue('短时大跳', n.t, r + 1);
+          issue('短时大跳', n.t, r + 1, n.id, () => ({
+            kind: 'leap', from: healthNote(prev), to: healthNote(n), semitones,
+          }));
         prev = n;
       }
     }
   }
-  for (const { t } of triggers(p)) {
+  for (const { t, r, id } of triggers(p)) {
     hits++;
     const count = (density.get(t) || 0) + 1;
     density.set(t, count);
@@ -387,7 +445,28 @@ export function health(p: Score) {
       peak = count;
       peakAt = t;
     }
-    if (count === 9) issue('同刻超过 8 次触发', t);
+    if (count === 9)
+      issue('同刻超过 8 次触发', t, r + 1, id, () => ({ kind: 'density', count: 0, triggers: [] }));
+  }
+  const crowded = new Map<
+    number, { tracks: Set<number>; detail: Extract<HealthDetail, { kind: 'density' }> }
+  >();
+  for (const item of issues) {
+    if (item.detail.kind !== 'density') continue;
+    item.detail.count = density.get(item.t);
+    crowded.set(item.t, { tracks: new Set(), detail: item.detail });
+  }
+  // Retain all contributing tracks and the first nine triggers, including the location anchor.
+  if (crowded.size) {
+    for (const hit of triggers(p)) {
+      const entry = crowded.get(hit.t);
+      if (!entry) continue;
+      entry.tracks.add(hit.r + 1);
+      if (entry.detail.triggers.length < 9)
+        entry.detail.triggers.push({ ...healthNote(hit), track: hit.r + 1 });
+    }
+    for (const item of issues)
+      if (item.detail.kind === 'density') item.tracks = [...crowded.get(item.t).tracks];
   }
   return { notes, imported, hits, peak, peakAt, counts, issues };
 }

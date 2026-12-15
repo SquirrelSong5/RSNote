@@ -3,12 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { buildCli } from '../scripts/build-cli.js';
 import { uid } from '../domain/score.js';
 import { checkProposal } from '../domain/proposal.js';
 import { skillTargets } from '../domain/skill-targets.ts';
+import { probeStructureCli } from './structure-cli-probes.ts';
+import { probePlaybackCli } from './playback-cli-probes.ts';
 
 test('independent CLI without PATH, GUI, Python or media', (t) => {
   const home = mkdtempSync(join(tmpdir(), 'rsnote-cli-'));
@@ -22,15 +24,29 @@ test('independent CLI without PATH, GUI, Python or media', (t) => {
     USERPROFILE: home,
     CODEX_HOME: join(home, '.codex'),
     CLAUDE_CONFIG_DIR: join(home, '.claude'),
+    RSNOTE_PROFILE: join(home, 'profile'),
+    RSNOTE_AUDIO_SINK: join(home, 'sink'),
+    APPDATA: join(home, 'AppData'),
+    LOCALAPPDATA: join(home, 'Local'),
+    TEMP: home,
+    TMP: home,
     PATH: '',
   };
+  mkdirSync(env.RSNOTE_AUDIO_SINK);
   if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
-  function call(args, fail = false) {
-    const r = spawnSync(cli, [...args, '--json'], { cwd: home, env, encoding: 'utf8' });
+  function call(args, fail = false, input) {
+    const r = spawnSync(cli, [...args, '--json'], { windowsHide: true, cwd: home, env, encoding: 'utf8', input });
     assert.equal(r.status, fail ? 1 : 0, r.error?.message || r.stderr || r.stdout);
-    return JSON.parse(fail ? r.stderr : r.stdout);
+    const result = JSON.parse(fail ? r.stderr : r.stdout);
+    if (fail instanceof RegExp) assert.match(result.error, fail);
+    return result;
   }
   assert.equal(call(['voices']).length, 20);
+  const help = spawnSync(cli, ['--help'], { windowsHide: true, cwd: home, env, encoding: 'utf8' });
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /structure --help/);
+  probeStructureCli(call, home);
+  probePlaybackCli(call, home);
   const { skills } = call(['doctor']);
   assert.deepEqual(
     skills.map((s) => s.target),
@@ -115,7 +131,7 @@ test('independent CLI without PATH, GUI, Python or media', (t) => {
   const updated = call(op);
   assert.ok(call(op, true).error);
   assert.equal(call(['triggers', 'a.rsn']).length, 5);
-  assert.equal(call(['inspect', 'a.rsn', '--track', '1']).notes[1].k, 14);
+  assert.equal(call(['inspect', 'a.rsn', '--track', '1']).notes[1].k, 2);
   assert.equal(
     call(['undo', 'a.rsn', '--in-place', '--revision', updated.revision]).revision,
     initial.revision,

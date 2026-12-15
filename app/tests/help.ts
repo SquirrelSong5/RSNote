@@ -1,4 +1,4 @@
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -15,7 +15,7 @@ compile(join(dir, '.build'));
 const metadata = JSON.parse(readFileSync('package.json', 'utf8'));
 const url = 'https://github.com/SquirrelSong5/RSNote';
 assert.equal(metadata.repository.url, 'git+' + url + '.git');
-const app = await _electron.launch({ args: [dir, '--user-data-dir=' + profile] });
+const app = await launchElectron({ source: dir, profile });
 try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(6000);

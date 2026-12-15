@@ -1,6 +1,137 @@
 ﻿.tr.effects {
   background: light-dark(var(--light-surface), #1c1c1c);
 }
+.fx-toggle {
+  font-size: 13px;
+  padding-inline: 4px;
+  gap: 4px;
+}
+.fx-restore {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  background: var(--well);
+  z-index: 3;
+}
+.layer-summary {
+  position: absolute;
+  bottom: 0;
+  height: 4px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+.show-lanes {
+  max-height: min(24vh, 180px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.show-lanes .tr {
+  height: 36px;
+  border-bottom: 1px solid var(--edge);
+}
+.show-lanes .rail {
+  width: var(--rail);
+  padding: 0 8px 0 20px;
+  gap: 4px;
+}
+.show-lanes .layer-name {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.show-lanes .icon-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--subtle);
+}
+.show-lanes [data-lock] {
+  width: 36px;
+  font-size: 12px;
+}
+.show-lanes [data-visible][aria-pressed='false'],
+.layer-bar.is-hidden {
+  opacity: 0.42;
+}
+.layer-bar {
+  position: absolute;
+  inset-block: 4px;
+  height: auto;
+  overflow: hidden;
+  justify-content: flex-start;
+  padding: 0 10px;
+  cursor: grab;
+  touch-action: none;
+  border-radius: 4px;
+  box-shadow: inset 3px 0 var(--color);
+  background: color-mix(in srgb, var(--color) 23%, transparent);
+}
+.layer-bar span {
+  font-size: 12px;
+  pointer-events: none;
+}
+.layer-bar [data-cut] {
+  position: absolute;
+  width: 8px;
+  inset-block: 0;
+  cursor: ew-resize;
+  background: color-mix(in srgb, var(--color) 40%, transparent);
+}
+.layer-bar [data-cut='a'] {
+  left: 0;
+}
+.layer-bar [data-cut='b'] {
+  right: 0;
+}
+.layer-key {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  transform: translateX(-50%) rotate(45deg);
+  bottom: 3px;
+  pointer-events: none;
+}
+dialog:has(.layer-form) {
+  --dialog-width: 620px;
+  --dialog-body-height: calc(94vh - 130px);
+}
+.layer-form .btn-row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.layer-form > label {
+  display: block;
+}
+.layer-form textarea {
+  margin-top: 6px;
+}
+.layer-form input {
+  width: 110px;
+  display: block;
+}
+.layer-form textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  color: inherit;
+  background: var(--well);
+  border: 1px solid var(--edge);
+  padding: 8px;
+  font: 12px/1.5 var(--mono);
+  user-select: text;
+}
+.layer-form p {
+  font-size: 12px;
+  color: var(--subtle);
+  line-height: 1.6;
+}
+.layer-form [role='status'] {
+  color: light-dark(#a6274c, #f59872);
+}
 .effects .rail b {
   margin-left: 5px;
   font-weight: 500;

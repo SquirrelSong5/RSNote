@@ -1,4 +1,4 @@
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -32,7 +32,7 @@ await new Drafts(join(dir, 'drafts')).write({
   project,
   view: { z: 20, scroll: 100000, writing: true, beat: true },
 });
-const app = await _electron.launch({ args: ['.', '--user-data-dir=' + dir] });
+const app = await launchElectron({ profile: dir });
 const watchdog = setTimeout(() => {
   console.error('Renderer watchdog exceeded');
   app.process().kill();
@@ -160,7 +160,7 @@ try {
   await page.waitForFunction(() => (window as any).state.scroll > 0);
   await click('more');
   const grid = await page.locator('#grid').boundingBox();
-  await page.mouse.click(grid.x + 150, grid.y + 150);
+  await page.mouse.click(grid.x + 150, (await page.locator("#lower").boundingBox()).y + 150);
   assert.equal((await metrics()).notes, 1);
   await click('undo');
   assert.equal((await metrics()).notes, 0);

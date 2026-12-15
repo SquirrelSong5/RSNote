@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { launchBrowser } from './headless.ts';
 import { pcm } from '../cli/audio.js';
 
 // Run from app with RSNOTE_TEST_CHROME. Only synthetic projects and audio are used.
@@ -65,7 +65,7 @@ const bundle = await build({
     },
   ],
 });
-const browser = await chromium.launch({ executablePath: process.env.RSNOTE_TEST_CHROME });
+const browser = await launchBrowser();
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(3500);

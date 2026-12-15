@@ -1,7 +1,7 @@
 /* Keep the native resize edges, Windows snap layout and macOS traffic lights. */
 :root {
   --control-space: 152px;
-  --window-height: 46px;
+  --window-height: 36px;
 }
 :root[data-platform='darwin'] {
   --control-space: 14px;
@@ -92,7 +92,7 @@ header .theme-switch {
   filter: brightness(0.72) saturate(1.4);
 }
 [data-theme='light'] .focused .voice,
-[data-theme='light'] .rail .voice:hover {
+[data-theme='light'] .rail button.voice:hover {
   color: #202020;
 }
 :root[data-theme='light'] .bank button.on {

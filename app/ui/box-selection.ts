@@ -66,9 +66,9 @@ export function finishBox(e: PointerEvent, drag: BoxDrag) {
     return;
   }
   // Visible element bounds already include scroll, zoom, clip trimming and folded groups.
-  const ids = Array.from(
+  const ids = drag.writing ? overviewSelection(rect) : Array.from(
     document.querySelectorAll<HTMLElement>(
-      drag.writing ? '#grid [data-n]' : '.laneInner [data-id]',
+      '.laneInner [data-id]',
     ),
   )
     .filter((item) => {
@@ -77,8 +77,8 @@ export function finishBox(e: PointerEvent, drag: BoxDrag) {
         r.right >= rect.left && r.left <= rect.right && r.top <= rect.bottom && r.bottom >= rect.top
       );
     })
-    .map((item) => (drag.writing ? item.dataset.n! : item.dataset.id!));
-  state.selected = drag.writing ? (overviewSelection(rect) ?? ids) : [];
+    .map((item) => item.dataset.id!);
+  state.selected = drag.writing ? ids : [];
   state.sel = drag.writing ? [] : ids;
   if (!drag.writing) state.edit = null;
   render();

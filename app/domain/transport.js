@@ -9,7 +9,7 @@ export function transport(project, original, cursor, loop, start) {
     high = loop?.[1] ?? Infinity;
   if (cursor < low || cursor >= high) cursor = low;
   for (const [bus, score] of (original ? [project, original] : [project]).entries()) {
-    for (const n of triggers(score))
+    for (const n of triggers(score, { recordings: true }))
       if (audible[n.r] && n.t >= low && n.t < high) events.push({ ...n, bus });
   }
   events.sort((a, b) => a.t - b.t);

@@ -1,4 +1,7 @@
 import { voices } from './catalog.js';
+import { compileShow, type ShowOutput } from './show-pack.ts';
+import type { CircuitPlan } from './circuit.ts';
+import type { Show } from './show.ts';
 import { cueSound, type Cue } from './cues.ts';
 import { type blank, heard, triggers, uid } from './score.js';
 import { validate } from './validate.js';
@@ -16,10 +19,13 @@ export type StageProject = ReturnType<typeof blank> & {
   revision: string;
   gameVersion?: string;
   stage?: unknown;
+  show?: Show;
   cues?: Cue[];
 };
 export type StageOptions = {
   physical?: boolean;
+  show?: ShowOutput;
+  showPlan?: CircuitPlan;
   latency?: number;
   start?: number;
   end?: number;
@@ -35,6 +41,7 @@ export interface StagePack {
   events: number;
   cues: number;
   lastGameTick: number;
+  show?: ReturnType<typeof compileShow>['info'];
 }
 const isKind = (kind: unknown): kind is StageKind =>
   typeof kind === 'string' && Object.hasOwn(stageKinds, kind);
@@ -162,6 +169,7 @@ export function stagePack(
       if (n.i >= 16 && !game.startsWith('26.'))
         throw Error('铜号需要 Java 26.1 或更高版本，请更换音色或目标版本');
       if (++notes > 60000) throw Error('展开后超过 60000 次音符触发，请分段导出');
+      if(n.k<0||n.k>24) throw Error('第 '+(n.r+1)+' 轨第 '+n.t+' 刻超出原版调音范围。命令演出只用原版 playsound 播放 0–24 调音'+(q.buildRange&&q.buildRange!=='vanilla'?'，工程音域 '+q.buildRange+' 仅由 build bundle 的实体线路与资源包交付':'，请使用扩展底座或头颅结构交付'));
       const pitch = (2 ** ((n.k - 12) / 12)).toFixed(6);
       add(
         gameTick(n.t),
@@ -194,10 +202,22 @@ export function stagePack(
     add(gameTick(e.t), effect(e, id));
     if (e.kind === 'pulse') add(gameTick(e.t) + 2, 'scoreboard players set #pulse ' + id + ' 0');
   }
+  if (options.show !== undefined && physical &&
+    (!options.showPlan || options.showPlan.origin !== start || options.showPlan.latency !== latency ||
+      options.showPlan.gameVersion !== game))
+    throw Error('实体演出图层需要同一份线路蓝图、游戏版本及启动时序');
+  const visual =
+    options.show === undefined
+      ? undefined
+      : compileShow(
+          q, options.show, id, modern ? format[0] : format,
+          (t, cmd) => add(t - start * 2 + latency * 2, cmd),
+          { plan: options.showPlan, start: start * 2, end: end * 2 },
+        );
   if (!frames.size)
     throw Error(physical ? '选区没有独立音频或舞台事件' : '选区没有可听音符、独立音频或舞台事件');
   const times = [...frames.keys()].sort((a, b) => a - b);
-  const last = times.at(-1);
+  const last = times.at(-1) + (visual ? 1 : 0);
   const pack = {
     description: 'RSNote · Java ' + game + ' · /function ' + id + ':play',
     ...(modern ? { min_format: format, max_format: format } : { pack_format: format }),
@@ -212,7 +232,11 @@ export function stagePack(
     'execute if score ' + clock + ' matches ' + range + ' run ';
   const silence = [...sounds].map((sound) => 'stopsound @a record ' + sound);
   const cleanup = 'scoreboard objectives remove ' + id;
+  const clear = visual ? ['function ' + id + ':clear'] : [];
+  if (visual) fn('clear', visual.cleanup);
   fn('play', [
+    ...clear,
+    ...(visual ? [visual.origin] : []),
     ...silence,
     'scoreboard objectives add ' + id + ' dummy',
     'scoreboard players set #pulse ' + id + ' 0',
@@ -220,11 +244,13 @@ export function stagePack(
     // The pulse invokes play at tick zero. Waiting for the tick tag would shift all onsets.
     'function ' + id + ':step',
   ]);
-  fn('stop', [...silence, cleanup]);
-  fn('tick', [when('0..') + 'function ' + id + ':step']);
+  fn('stop', [...silence, ...clear, cleanup]);
+  // Freeze the visual clock while its playback origin is unloaded.
+  fn('tick', [when('0..') + (visual?.at ?? '') + 'function ' + id + ':step']);
   fn('step', [
-    'function ' + id + ':timeline',
-    // Natural completion releases only the clock. Long clips may outlive the last onset.
+    (visual?.at ?? '') + 'function ' + id + ':timeline',
+    ...clear.map((cmd) => when(last + '..') + cmd),
+    // Natural completion leaves long audio tails intact.
     when(last + '..') + cleanup,
     when('0..') + 'scoreboard players add ' + clock + ' 1',
   ]);
@@ -279,6 +305,15 @@ export function stagePack(
           ]
         : []),
       '先备份，在测试世界的 datapacks 放入此 ZIP，执行 /reload。需命令权限。',
+      ...(visual
+        ? [
+            '演出配置 v1 · 视角 ' +
+              visual.info.seat +
+              ' · 播放函数执行位置为结构 (0,0,0) 方块中心。',
+            ...visual.info.warnings,
+            ...visual.info.calls.map((c) => c.t + ' 游戏刻 · ' + c.run + ' · 清理 ' + c.stop),
+          ]
+        : []),
       '全服播放或重播 ' + play,
       '停止并清理计分板 ' + stop,
       '卸载前请先停止，再移除 ZIP 并 /reload。播放中退出世界会保留计分。',
@@ -297,5 +332,6 @@ export function stagePack(
     cues,
     events: events.length,
     lastGameTick: last,
+    ...(visual ? { show: visual.info } : {}),
   };
 }

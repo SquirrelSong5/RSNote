@@ -33,7 +33,7 @@ test('retrigger cutoff, split and dynamics', () => {
   n.tail = { kind: 'fade', ticks: 12 };
   assert.equal(hits(n).length, 6);
   assert.ok(Math.abs(hits(n).at(-1).level - 0.14) < 1e-8);
-  const c = clip(2, 14, [n, note(9, 2, 12)]);
+  const c = clip(2, 14, [n, note(9, 2, 0)]);
   const q = { tracks: [{ clips: [c] }] };
   const events = () => [...triggers(q)].map(({ t, a }) => [t, a]).sort((a, b) => a[0] - b[0]);
   const initial = events();
@@ -49,7 +49,7 @@ test('refuse unsafe scores and normalize view', () => {
   for (const edit of [
     (d) => (d.schema = 2),
     (d) => d.project.tracks[0].clips.push(d.project.tracks[0].clips[0]),
-    (d) => (d.project.tracks[0].clips[0].ns[0].k = 25),
+    (d) => (d.project.tracks[0].clips[0].ns[0].k = 128),
     (d) => (d.project.id = '../foo'),
     (d) => (d.project.bpm = NaN),
     (d) => (d.project.marks = [{ t: -1, name: 'x' }]),

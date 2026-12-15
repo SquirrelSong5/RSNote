@@ -1,3 +1,5 @@
+import { recordingRequest, recordingTail, selectRecording } from '../domain/recording-layers.ts';
+import { decodeAiff } from '../domain/aiff-pcm.ts';
 import mp3 from '@audio/decode-mp3';
 import wav from '@audio/decode-wav';
 import vorbis from '@audio/decode-vorbis';
@@ -11,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 const rate = 32000;
 export async function decode(input) {
   const format = input.toString('ascii', 0, 4);
-  const decoder = { RIFF: wav, OggS: vorbis, fLaC: flac }[format] ?? mp3;
+  const decoder = { RIFF: wav, OggS: vorbis, fLaC: flac, FORM: decodeAiff }[format] ?? mp3;
   const { sampleRate, channelData } = await decoder(new Uint8Array(input));
   if (!sampleRate || !channelData?.[0]?.length)
     throw Error('无法解析音频，请使用 WAV、MP3、FLAC 或 Ogg Vorbis');
@@ -20,7 +22,9 @@ export async function decode(input) {
     for (let j = 0; j < data.length; j++) data[j] = (data[j] + channelData[1][j]) * 0.5;
   return { data, sampleRate };
 }
-export function pcm(data, sampleRate) {
+// peak: optional shared gain reference (>= 1). Omitted, each call scales by
+// its own max(1, |sample|) as before, so only overloads are attenuated.
+export function pcm(data, sampleRate, peak) {
   const buf = Buffer.alloc(44 + data.length * 2);
   buf.write('RIFF');
   buf.writeUInt32LE(buf.length - 8, 4);
@@ -34,8 +38,10 @@ export function pcm(data, sampleRate) {
   buf.writeUInt16LE(16, 34);
   buf.write('data', 36);
   buf.writeUInt32LE(data.length * 2, 40);
-  let peak = 1;
-  for (const x of data) peak = Math.max(peak, Math.abs(x));
+  if (peak === undefined) {
+    peak = 1;
+    for (const x of data) peak = Math.max(peak, Math.abs(x));
+  }
   for (let i = 0; i < data.length; i++)
     buf.writeInt16LE(Math.round((32766 * data[i]) / peak), 44 + i * 2);
   return buf;
@@ -49,7 +55,13 @@ export async function reference(input) {
   for (let j = 0; j < length; j++) samples[j] = data[Math.floor((j * sampleRate) / 24000)];
   return { data: pcm(samples, 24000).toString('base64'), proxy: true };
 }
-export async function render(ns, p, media, start, end, mix = 'score') {
+export async function render(ns, p, media, start, end, mix = 'score', warnings = []) {
+  const { data, rate: sampleRate } = await renderMix(ns, p, media, start, end, mix, warnings);
+  return pcm(data, sampleRate);
+}
+// The unscaled float mix ({ data, rate }), so callers can encode several
+// renders against one shared gain with pcm(data, rate, peak).
+export async function renderMix(ns, p, media, start, end, mix = 'score', warnings = []) {
   if (!['ref', 'score', 'mix'].includes(mix)) throw Error('混音选项为 score、mix 或 ref');
   let ref;
   if (mix !== 'score') {
@@ -65,41 +77,58 @@ export async function render(ns, p, media, start, end, mix = 'score') {
   );
   const ticks = (end ?? last) - start;
   if (ticks <= 0 || ticks > 18000) throw Error('请指定不超过 30 分钟的时间范围');
-  const result = new Float32Array((ticks + 20) * 3200);
-  function layer({ sampleRate, data }, offset, speed, amp) {
-    const ratio = (sampleRate / rate) * speed;
-    for (let j = Math.max(0, offset); j < result.length; j++) {
-      const x = (j - offset) * ratio,
-        k = Math.floor(x);
-      if (k >= data.length - 1) break;
-      result[j] += amp * (data[k] + (data[k + 1] - data[k]) * (x - k));
+  const buffers = new Map();
+  const scheduled = [];
+  let frames = (ticks + 20) * 3200;
+  if (mix !== 'ref') {
+    for (const n of ns) {
+      if (n.a === 0 && !n.recording) continue;
+      const request = n.recording ?? recordingRequest(n);
+      const { sample, shift, kind, diagnostic } = selectRecording(
+        p.samples, n.i, request,
+      );
+      if (kind === 'missing') throw Error(diagnostic + ' · 第 ' + (n.t + start) + ' 刻');
+      const warning = kind === 'recording' && recordingTail(request, sample.recordedDurationMs);
+      if (warning && !warnings.includes(warning)) warnings.push(warning);
+      const key = sample ?? n.i;
+      if (!buffers.has(key)) {
+        const audio = (kind === 'recording' ? sample.original : sample?.ogg) ?? media.bank?.[voices[n.i].id];
+        buffers.set(key, audio ? await decode(Buffer.from(audio, 'base64')) : { data: synth(n.i), sampleRate: rate });
+      }
+      const buf = buffers.get(key);
+      const endFrame = kind === 'recording' ? Math.ceil(n.t * 3200 + buf.data.length * rate / buf.sampleRate) : 0;
+      frames = Math.max(frames, endFrame);
+      scheduled.push({ buf, n, shift, level: kind === 'recording' ? 1 : n.a, endFrame });
     }
   }
-  if (ref) layer(ref, (p.shift - start) * 3200, 1, mix === 'ref' ? 0.8 : 0.44);
+  const result = new Float32Array(frames);
+  function layer({ sampleRate, data }, offset, speed, amp, end = result.length) {
+    const ratio = (sampleRate / rate) * speed;
+    for (let j = Math.max(0, offset); j < end; j++) {
+      const x = (j - offset) * ratio,
+        k = Math.floor(x);
+      if (k >= data.length) break;
+      result[j] += amp * (data[k] + ((data[k + 1] ?? 0) - data[k]) * (x - k));
+    }
+  }
+  if (ref) layer(ref, (p.shift - start) * 3200, 1, mix === 'ref' ? 0.8 : 0.44, ticks * 3200);
   if (mix !== 'ref') {
     for (const c of p.cues ?? [])
       if (c.t < start + ticks && c.t + c.duration * 10 > start)
-        layer(await decode(Buffer.from(c.ogg, 'base64')), (c.t - start) * 3200, 1, c.volume * 0.68);
-    const buffers = new Map();
-    for (const n of ns) {
-      if (!buffers.has(n.i)) {
-        const sample =
-          p.samples?.find((s) => s.id === voices[n.i].id)?.ogg ?? media.bank?.[voices[n.i].id];
-        buffers.set(
-          n.i,
-          sample
-            ? await decode(Buffer.from(sample, 'base64'))
-            : { data: synth(n.i), sampleRate: rate },
-        );
-      }
-      layer(buffers.get(n.i), n.t * 3200, 2 ** ((n.k - 12) / 12), 0.68 * n.a);
-    }
+        layer(await decode(Buffer.from(c.ogg, 'base64')), (c.t - start) * 3200, 1, c.volume * 0.68, ref ? ticks * 3200 : undefined);
+    for (const { buf, n, shift, level, endFrame } of scheduled)
+      layer(buf, n.t * 3200, 2 ** (shift / 12), 0.68 * level, ref ? Math.max(ticks * 3200, endFrame) : undefined);
   }
-  if (ref) result.fill(0, ticks * 3200);
-  return pcm(result, rate);
+  return { data: result, rate };
 }
 export function play(buf, loops) {
   if (!Number.isInteger(loops) || loops < 1 || loops > 100) throw Error('播放次数 1–100');
+  // Tests and headless automation route playback to a file instead of the speakers.
+  const sink = process.env.RSNOTE_AUDIO_SINK;
+  if (sink) {
+    writeFileSync(join(sink, 'rsnote-play.wav'), buf);
+    return;
+  }
   const work = mkdtempSync(join(tmpdir(), 'rsnote-play-')),
     path = join(work, 'preview.wav');
   try {

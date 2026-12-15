@@ -1,6 +1,6 @@
 ---
 name: rsnote
-description: 使用本机 rsnote CLI 创作和建造 Minecraft 红石音乐。适用于 RSNote 工程与草稿、.rsnp 试改、音符盒配器、扒谱与分离、人声和舞台、MIDI/NBS/WAV 转换、游戏资源与音色包、布线预算、投影和结构导出、作品分享。
+description: 使用本机 rsnote CLI 创作和建造 Minecraft 红石音乐、自由编辑三维方块和带类型的 NBT、写入离线 Java 世界副本。适用于 RSNote 工程与草稿、.rsnp 试改、音符盒配器、扒谱与分离、人声和舞台、MIDI/NBS/WAV 转换、游戏资源与音色包、布线与材料、投影和结构导出、作品分享。
 ---
 
 # RSNote 编曲
@@ -9,7 +9,7 @@ description: 使用本机 rsnote CLI 创作和建造 Minecraft 红石音乐。�
 
 - **空白原创**　先约定用途、气氛、游戏版本和限制。写一个能复述的动机，留出停顿，下一句保留节奏、改变落音。先听旋律，再加低音支点、和声与节奏。歌词可以帮助分句，不能唯一确定曲调。用户要先听一版时交短样和具体试听位置，按反馈修改或从采用版续写。已要求完整作品时可逐段完成。
 - **已有工程**　先读版本和目标段前后，区分续写与修补。局部问题先比较一个变量，续写检查空闲片段和转场。保留此前接受的版本，试验不满意直接回到该版本。
-- **已有谱或录音**　普通转换直接 import。改编或听写可用独立的 `rsnote-transcribe`，不依赖特定助手。仅有 MIDI/NBS 就先读源行、选轨和配器。仅有音频时导入只建参考，分句辨音。两者都有时先对齐首、中、尾重拍，只补确实缺失的声部，别把完整候选叠在已有谱上。未安装扩展也能用以下命令继续。
+- **已有谱或录音**　普通转换直接 import。改编或听写可用独立的 `rsnote-transcribe`，不依赖特定助手。仅有 MIDI/NBS 就先读源行、选轨和配器。仅有音频时导入只建参考，分句辨音。两者都有时先对齐首、中、尾重拍，只补确实缺失的声部，别把整段旋律叠在已有谱上。未安装扩展也能用以下命令继续。
 
 ## 先确认输入和目标
 
@@ -20,10 +20,10 @@ description: 使用本机 rsnote CLI 创作和建造 Minecraft 红石音乐。�
 
 ## 创作和校验
 
-1. 从空白工程、小样或导入素材开始。新建工程必须指定 --game，先确认用户目标 Java 版本。工程保存游戏版本，未缓存时用合成试听。默认空白有一条轨。用 `rsnote voices` 查音色 ID、索引和底座，用 `rsnote schema` 查操作及允许字段。音轨、片段、标记序号从 1 开始，音符字段 i 和触发字段 r 从 0 开始。t 为红石刻（每刻 0.1 秒），k 为调音值 0 到 24，a 为音量 0 到 1。范围含起点不含终点。
+1. 从空白工程、小样或导入素材开始。新建工程必须指定 --game，先确认用户目标 Java 版本。工程保存游戏版本，未缓存时用合成试听。默认空白有一条轨。用 `rsnote voices` 查音色 ID、索引和底座，用 `rsnote schema` 查操作及允许字段。音轨、片段、标记序号从 1 开始，音符字段 i 和触发字段 r 从 0 开始。t 为红石刻（每刻 0.1 秒），note.add 的 midi（0 到 127）和 k（相对乐器调音值）二选一，纯原版要求 k 为 0 到 24，a 为音量 0 到 1。范围含起点不含终点。
 2. 用 UTF-8 JSON 数组编排操作，按顺序执行。先加片段再写音，可在同轨逐音指定不同 voice。note.set、note.copy、note.delete 指定 ids 或 start 和 end。shift 移拍，transpose 移调。自然音用 tail 为 null，长音用 kind 为 hold、fade 或 repeat，ticks 为 2 到 6000，轮奏还要指定小于 ticks 的正整数 step。view 的 guide 可选参照轨。轨序或片段变化后重新读取。
 3. 先 edit --dry-run，再带 --revision 锁定已读版本，默认 --out 另存新文件。失败时查看标准错误并修正，不要绕过验证。仅用户明确要求覆盖时才用 --in-place --revision，原位修改只保留一份 .bak，undo 和 redo 在两版间切换。
-4. 对单轨移拍或换音色的试听建议，用 propose 生成新 .rsnp。用 play 对比加与不加 --proposal 的版本。用户决定采用后才用 apply，或拖回原工程。过期时重新读谱评估。
+4. 试听建议用 propose 生成新 .rsnp，单轨用 --track 加 --shift、--transpose 或 --voice，多轨时间段用 --tracks 1,3 加 --start、--end，逐音修改用 --ops 操作.json（限 note.set、note.add、note.copy、note.delete）。用 play 或 export 加 --proposal 和 --side before|after 对比改前改后。用户决定采用后才用 apply，可用 --only 序号、--tracks 或 --accept-start、--accept-end 部分采纳。过期时重新读谱评估。
 5. 用 triggers 核对实际触发。play 遵守静音和独奏，export 和 triggers 默认全轨，可加 --audible。WAV 默认含乐谱及独立人声和音效，指定 --track 时排除独立片段。--mix mix 加原曲，--mix ref 仅原曲。MIDI 和 NBS 不保留编辑结构。报告输出路径、轨道、范围、验证结果及未实测项，不要声称听到了实际没有听过的声音。
 6. 本机默认来源和缓存列表见 `rsnote assets status`。用 `rsnote assets status 26.1.2` 检查指定版本的试听来源、资源包格式和缺失支撑材质。允许联网时用 assets list 查询正式版，用 assets cache 26.1.2 补齐缓存，可能下载客户端 JAR 提取贴图。仅需切换旧工程默认来源时才用 assets use。已有工程改目标版本用 edit 的 project.gameVersion。
 
@@ -70,20 +70,19 @@ rsnote import "source.mid" --audio "ref.mp3" --lyrics "lyrics.lrc" --shift -2 --
 rsnote play "ref.rsn" --mix mix --start 0 --end 60
 ```
 
-MIDI 或 NBS 可单独导入，也可附带原曲或歌词。`--shift -2` 只把原曲提前 2 刻。选轨可用 `--parts 1=harp,3`，第 1 行用竖琴，第 3 行沿用映射。不要同时用 `--track` 或 `--voice`。默认 `--fit phrase` 按乐句移八度，`--fit note` 逐音折回。
+MIDI 或 NBS 可单独导入，也可附带原曲或歌词。`--shift -2` 只把原曲提前 2 刻。选轨可用 `--parts 1=harp,3`，第 1 行用竖琴，第 3 行沿用映射。不要同时用 `--track` 或 `--voice`。默认 `--fit preserve` 保留旋律音高。`--fit phrase` 按乐句移八度，`--fit note` 逐音折回。
 
 从 MIDI 新建时，工程网格取首个选中源行的首音有效速度。用 `--into` 追加时保留原工程速度。已有乐谱只缺原曲时用 `rsnote import "ref.mp3" --lyrics "lyrics.lrc" --into "source.rsn" --out "ref.rsn"`，不需要歌词可省略 `--lyrics`。单独替换歌词用 `rsnote import "lyrics.lrc" --into "ref.rsn" --out "新版歌词.rsn"`。
 
 ## 分离、配器和演出
 
-分离是本地近似分析。以下示例需要含原曲的工程。先只看局部，核对已有声部和原混音。将候选.json 另存为校对.json，保留 revision 和确实缺失、已校准的 notes，t 已是工程绝对刻。若没有缺失就跳过 write。REV 为 ref.rsn 的 revision。
+声部分离可导出近似频段供听辨。用外部 AI 或其他软件转谱后，核对原混音、时间起点和已有声部，仅导入缺失部分，也可以用 edit 直接写音。以下示例假设已将补充旋律保存为与整曲对齐的 MIDI，REV 为 ref.rsn 的 revision。
 
 ```sh
 rsnote inspect "ref.rsn" --json
 rsnote stems "ref.rsn" --stem melody --start 0 --end 24 --out "旋律.wav"
-rsnote adapt analyze "ref.rsn" --start 0 --end 24 --out "候选.json"
-rsnote adapt write "ref.rsn" --file "校对.json" --mode melody --voice flute --revision REV --dry-run
-rsnote adapt write "ref.rsn" --file "校对.json" --mode melody --voice flute --revision REV --out "参考.rsn"
+rsnote adapt import "ref.rsn" --file "校对.mid" --track 1 --voice flute --revision REV --dry-run
+rsnote adapt import "ref.rsn" --file "校对.mid" --track 1 --voice flute --revision REV --out "参考.rsn"
 rsnote adapt health "参考.rsn"
 ```
 
@@ -98,21 +97,29 @@ rsnote stage edit "混合.rsn" --add --kind light --tick 10 --level 8 --out "舞
 rsnote build bundle "舞台.rsn" --out "演出交付.zip"
 ```
 
+多录音层用 `rsnote samples map "song.rsn" --file "映射.json" --out "多层.rsn"` 导入，每行给 id、root、file、license 和 layer（articulation、velocity 区间、durationMs 区间、source），再用 samples preview 加 --midi、--velocity、--articulation、--duration-ms 核对选中的层，缺层会报出音高、力度或时值。公共录音用 samples catalog --json 查看来源、许可和 SHA-256，下载需用户同意联网，再用 samples cache --public 或 samples add --public 按 --roots 选键。
+
+民族录音用 `samples gaps [音色ID] --json` 核对根音与奏法。四个键是 `folk-erhu`、`folk-dizi`、`folk-guzheng` 和 `folk-pipa`。用 `samples fetch 音色ID --from 源档目录 --out 音色.zip --json` 核验本地取次再打包，用 `samples import` 导入。省略 --from 会请求台账来源，琵琶 RAR 成员需先解出。
+
+Iowa 三角钢琴用 `samples add 工程.rsn --voice harp --public recorded-iowa-steinway-b --roots 60 --public-velocity 0.5 --out 钢琴.rsn` 挑键和力度。Iowa 缺 MIDI 21 的实录。独立的 Meta Piano 立式钢琴用 `samples prepare-meta-piano --root 21 --out Meta-A0.zip --json` 取四档原 WAV，持有原版发布 ZIP 时可传 `--from 原版WAV.zip` 离线取键。四档中有原 WAV 超过 4 MiB 时整个键报错，完整源有 23 条这样的录音。用 `samples import 工程.rsn --file Meta-A0.zip --out 立式钢琴.rsn` 离线导入。
+
+六弦齐扫用公共键 `recorded-acoustic-open-strum` 添加到 `guitar`，MIDI 40、奏法 `strum-all-strings`。九条扫弦可从独立本地 ZIP 用 `samples import` 导入。MIDI 52 的 `strum-em` 可在 `samples preview` 分别用 `--velocity 0.25` 和 `--velocity 0.75` 核对两档原奏。
+
+音尾用 `timing inspect 工程.rsn --notes --json` 核对逐音结果，用 `timing configure 工程.rsn --release exact --out 新.rsn` 保存头颅实录的按刻收音。底座使用自然尾音。用 `timing handoff 工程.rsn --out 时序.json` 交给外部工具，时间单位是游戏刻。用 `timing render 工程.rsn --out 对照.wav` 写出原速录音对照。
+
+演出预览用 show：`show inspect` 读方块与音符坐标，`show propose --revision REV --patch 图层.json --out 提案.json` 生成提案，`show frame --tick 刻 --seat 视角 --out 帧.png` 与 `show review --start --end` 返回每刻遮挡和出框量，确认后 `show apply --out 新.rsn`。外部视频先转为 RGB24，再用 `show video` 生成屏幕布置。时间为绝对游戏刻，每秒 20 刻。用 `stage export --show` 导出原版调音的独立演出包，或用 `build bundle --range heads --show 配置.json --out 交付.zip` 随实体线路交付演出数据包，扩展底座用 `--range extended`。根据包内说明用同一信号启动线路和演出函数。配置中的外部调用须由操作者确认后再加 `--allow-functions`。
+
 build bundle 同步导出结构、投影和必要的资源包及附加演出。单独 stage export 会用命令播放伴奏，避免与实体线路重复。仅在确认存档后用 samples install --world 安装，不覆盖已有包。作品库用 `rsnote community list --search "曲名"` 查询本机作品。分享副本移除原曲、独立录音与自定义音色，歌词需显式 --lyrics。未经授权不发布。
 
-## 布线、预算和交付
+## 布线、材料和交付
 
 - 用 `rsnote inspect "song.rsn" --json` 查看补齐缺省值后的 buildRouting、buildSupport、buildLayout、buildWidth。要区分原文件中已保存和缺省的字段，用 --full 查看 project。用 build configure 保存布线设置，edit 的 project 操作不接受这四个字段。
-- build 与 optimize 逐项优先用显式参数，其次读工程设置，缺省为 track、stone、snake。命令和工程都未指定宽度时，蛇形折返从 48 格起按分线推荐宽度。build 按建造范围和延音模式估算，optimize 按全曲完整触发估算。直线默认 48 格。--layout 可用 snake 或 straight，--width 为 1 到 360000 的整数，固定宽度用 --width 48。--support 传方块 ID，保留音色底座。用 rsnote build supports 工程.rsn --json 查看当前 Java 版本可用方块及固定状态，变更版本后重新校验。
+- build 逐项优先用显式参数，其次读工程设置，缺省为 track、stone、snake。命令和工程都未指定宽度时，蛇形折返从 48 格起按分线推荐宽度。build 按建造范围和延音模式估算。直线默认 48 格。--layout 可用 snake 或 straight，--width 为 1 到 360000 的整数，固定宽度用 --width 48。--support 传方块 ID，保留音色底座。用 rsnote build supports 工程.rsn --json 查看当前 Java 版本可用方块及固定状态，变更版本后重新校验。
 - --routing 选 track 按音轨、compact 按同刻复用、instrument 按实际音色、group 按分组。未分组的音轨各自独立。用 edit 操作 `{"op":"track.set","track":1,"group":"弦乐"}` 分组，group 为 null 时解除。
-- 只试算用 build check 或 optimize。用 build configure 至少指定一项布线选项另存工程，可加 --revision 锁定源版本。optimize 的 --blocks 是音符盒上限，--protect 默认保护第 1 轨，0 表示不保护。核对 candidates 的 feasible、removed、naturalized 和 stats，再按用户选择用 --apply 另存达标方案，四项设置也会保存。
-- 用相同预算、版本和范围对比 --preview full 与指定候选。即使未达标也能指定 ID 导出试听 WAV。检查 previewFeasible 确认所听方案是否达标。--preview auto 仅试听推荐方案。--start 和 --end 仅截取试听，预算仍按全曲计算。
+- 用 build check 校验线路，build plan 和 build materials 查看完整结构和材料用量。默认保留可听范围内的全部触发，包括延音和同刻多轨。遇到建造错误时报告原因，把取舍交给创作者。用 build configure 至少指定一项布线选项另存工程，可加 --revision 锁定源版本。
 
 ```sh
 rsnote build configure "song.rsn" --routing instrument --support stone_bricks --layout snake --width 48 --out "布线.rsn"
-rsnote optimize "布线.rsn" --blocks 512 --protect 1 --out "预算.json"
-rsnote optimize "布线.rsn" --blocks 512 --protect 1 --preview full --start 0 --end 150 --out "原谱.wav"
-rsnote optimize "布线.rsn" --blocks 512 --protect 1 --preview balanced --start 0 --end 150 --out "均衡.wav"
 rsnote build check "布线.rsn" --json
 rsnote build diagnose "布线.rsn" --routing compact --json
 ```
@@ -130,7 +137,21 @@ rsnote build export "线路.json" --out "线路.litematic"
 rsnote build bundle "布线.rsn" --out "交付包.zip"
 ```
 
+- 用 `rsnote build --help` 发现工程播放方案，再用 `rsnote build sound "布线.rsn" --json` 查保存的覆盖、实际分配和诊断。用 `build configure --sound-scheme vanilla|auto|no-heads|heads|custom --out 新.rsn` 保存纯原版、自动混合、禁用头颅、全部头颅或自定义。旧工程默认沿用原设置，`--sound-scheme legacy` 回到旧设置。
+- 自定义覆盖用 `build configure --track 1 --sound-route base --out 新.rsn` 设整轨，或用 `--notes ID1,ID2 --sound-route head` 设一个或多个音符。ID 取 `inspect 工程.rsn --track 1 --json`。逐音优先于轨道，显式 `auto` 采用自动分配，`clear` 恢复继承。保存前可用 `build sound` 带相同的方案和覆盖选项查看临时结果。
+- 用 `build listen --source score --out 原谱.wav` 检查原谱，用 `--source output --out 输出.wav` 检查实际线路声音。输出试听、diagnose、plan、pack、bundle 和 intro 使用一致的工程方案与临时覆盖。显式旧选项 `--range vanilla|extended|heads` 及 `--sound-mode legacy|recordings|hybrid` 与 `--sound-scheme` 互斥。build pack 只导出配套资源包。片头用 `rsnote build intro "布线.rsn" --out "片头.zip" --json`，回读台号与声音事件。
+- 跨工程自定义布局用 layout：`layout example --out 规则.json` 取示例，`layout preview 工程.rsn --rule 规则.json` 只读校验，错误含 code 和 JSON path，`layout apply --out` 写入快照，`layout clear` 恢复内置。本机布局库用 `layout library list|show|save|save-as|replace|rename|delete|import|export|map`，跨曲先用 map 核对轨序。
+- 用 `layout init --out 场地.json` 从空布局开始，或用 `layout example --spatial --out 场地.json` 获取带分支、转向和跨层连接的三维示例。`layout modules 场地.json --json` 查看模块与旋转后端口坐标，`layout check 场地.json --json` 查看占位、碰撞和各音符端的抵达刻。模块用 `x/y/z` 和 `rotation` 放置，定向连接用 `from/port/to`，端口名按源模块的局部方向。用 `layout preview 工程.rsn --rule 场地.json --json` 检查实际谱面的声部、起音与延音。先读 `valid` 与 `issues`，再把布局写入工程副本。
+- 三维音符端的 `track` 从 0 起，省略时接收同刻尚未分配的声部。布局库的三维重绑用 `layout library map 名称 '{"lower":1,"upper":"*"}' 新规则.json`，键是音符端 ID，`"*"` 清除轨号。可用 `layout import-structure 片段.nbt --name 两刻 --out 模块.json` 导入受支持的 Java 原版结构，把模块 JSON 放入自制模块的 `piece` 字段。用 `build plan` 保存蓝图，`build preview` 或 `build export` 消费蓝图。自制模块内部供电和延迟需要游戏验证。
+
 缓存齐全后用 `rsnote build preview "布线.rsn" --out "预览.html"` 查看材质。只建一段可在工程输入上指定 --start 和 --end，需忽略延音补触发时加 --mode natural。
+
+## 自由结构和 Java 世界
+
+1. 用 `rsnote structure --help` 和 `rsnote structure schema --json` 获取命令与操作对象。无工程可直接 `structure edit --ops 操作.json --dry-run --json`。有自由结构 JSON、原版 `.nbt`、蓝图或乐曲时，先 `structure inspect 输入 --json` 读 `revision`、坐标、状态和带类型的 NBT。世界输入用 `structure world-read 离线世界 --from=-17,60,-1 --to=0,65,0 --out 选区.json --json`，记下结果的世界 `origin`。
+2. 按顺序编写操作。`set` 放置，`clear` 写空气，`forget` 删除坐标记录，`fill` 填盒，`replace` 匹配 ID 和指定状态，`copy/move/paste` 依所选锚点移动或粘贴。坐标 `"~"` 或 `"~-2"` 相对 `--origin`，盒两端均含。保留 NBT 的 `type`，`long` 用十进制字符串。位移默认冲突失败，核对后才选择 `overwrite` 或 `skip`。先 `--dry-run --json` 看变化，再带 `--revision` 和 `--out 新.json` 写出。主动内容需要用户明确许可才传 `--allow-active`。
+3. 乐曲可直接 `paste` 操作中设 `file: "乐曲.rsn"`，或提供 `build plan` 生成的蓝图。读取音符标注的 `noteId`、绝对红石 `tick` 和零起点 `track`，据此给机关接线；用 `timing handoff` 与 `timing` 操作把独立实录起奏刻附到选定坐标。输出可用 `structure export 结构.json --data-version N --out 新.nbt`，N 取目标 Java DataVersion；已有版本时沿用。扩展底座或头颅实录场景仍需配套的建造音色资源包。
+4. 仅对用户指定的离线世界副本操作。用 `structure world-write 离线世界 结构.json --at=-17,60,-1 --dry-run --json` 获取冲突、阻止项和指纹。明确允许覆盖后才加 `--overwrite`，主动内容另需 `--allow-active`；带最终选项重新预览，随后以同一坐标、选项和 `--revision 指纹 --out 新世界目录 --json` 提交副本。用 `structure world-read` 对副本读回验证。保留原路径和旧副本用于回退。逐项报告结构读写、信号推断和游戏实测；未运行游戏时只报告文件级验证。
 
 ## 许可
 

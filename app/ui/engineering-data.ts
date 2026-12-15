@@ -1,6 +1,17 @@
+import { localZ } from '../domain/layout-rule.ts';
 import { supportById } from '../domain/support.ts';
 import { voices } from '../domain/catalog.js';
 import { pitch } from '../domain/score.js';
+import { midi } from '../domain/pitch.ts';
+import type { SoundEvent } from '../domain/sound-plan.ts';
+
+// Heads store the final pitch. For a base use the actual clicks, including
+// neutral tuning for unpitched recordings in extended mode.
+export function recordingPitch(e: SoundEvent) {
+  const center = midi(12 + e.shift, e.i);
+  const tuning = e.event.startsWith('note.') ? 0 : e.clicks - 12;
+  return { center, target: e.sampleTarget ?? center, tuning };
+}
 
 import type {
   CircuitPosition as Point,
@@ -16,6 +27,7 @@ type Row = (string | number)[];
 const labels: Record<string, string> = {
   ...Object.fromEntries(voices.map((v) => [v.block, v.label])),
   note_block: '音符盒',
+  player_head: '玩家头颅',
   repeater: '红石中继器',
   redstone_wire: '红石粉',
   stone: '石头',
@@ -43,7 +55,12 @@ export const states = (b: Partial<Block>) =>
 export const isNote = (b: Partial<Block>): b is NoteBlock =>
   b.id === 'note_block' && Number.isFinite(b.t);
 export const tuning = (b: NoteBlock, name = voices[b.i].name) =>
-  name + ' · ' + pitch(b.k, b.i) + ' · ' + b.k + ' 次';
+  name + ' · ' + pitch(b.k, b.i) + ' · ' + (b.sound?.clicks ?? b.k) + ' 次';
+export function soundId(b: Partial<Block>) {
+  const id = b.sound?.event;
+  if (!id || id.includes(':')) return id;
+  return (id.startsWith('note.') ? 'rsnote:' : 'minecraft:') + id;
+}
 export function noteIndex(blocks: Block[]) {
   const notes = blocks.filter(isNote).sort((a, b) => a.t - b.t || a.r - b.r);
   const groups = new Map<number, NoteBlock[]>();
@@ -59,12 +76,15 @@ export function noteIndex(blocks: Block[]) {
 export function laneIndex(plan: Plan, notes: NoteBlock[]) {
   const lanes = plan.lanes.map((lane) => ({ ...lane, first: new Map<number, NoteBlock>() }));
   const bases = new Set<string>();
+  const endpoints = plan.spatial ? new Map(plan.blocks.filter(isNote).map((b, i) => [coord(b), i])) : undefined;
   function line(b: NoteBlock) {
+    if (endpoints) return endpoints.get(coord(b)) ?? 0;
+    const z = localZ(plan, b);
     let lo = 0,
       hi = lanes.length;
     while (lo + 1 < hi) {
       const mid = (lo + hi) >> 1;
-      if (lanes[mid].z <= b.z + 1) lo = mid;
+      if (lanes[mid].z <= z + 1) lo = mid;
       else hi = mid;
     }
     return lo;
@@ -93,7 +113,13 @@ export function describePlan(plan: Plan, trackNames: string[]) {
   const instruments = voices.flatMap(({ id, name }, index) =>
     used.has(index) ? [{ index, id, name }] : [],
   );
-  const hints = [routingHints[plan.routing], '支撑方块不改变音符盒的音色底座。'];
+  const hints = [
+    plan.spatial ? '按实体模块端口、红石刻与音轨绑定。' : plan.rule
+      ? '按自定义分区分线，入口 Z 使用布局局部坐标。' +
+        plan.rule.zones.map((zone, i) => ` ${i + 1} 区 · ${routingHints[zone.routing]}`).join('')
+      : routingHints[plan.routing],
+    '支撑方块不改变音符盒的音色底座。',
+  ];
   if (!trackNames.length) hints.push('清单未保存轨道名，请按从 0 开始的轨道索引查看。');
   return { trackNames, instruments, hints };
 }
@@ -122,7 +148,7 @@ export function planManifest(plan: Plan, project: Source, options: CircuitOption
   });
   return {
     ...plan,
-    width: options.width,
+    width: plan.spatial ? plan.size.x : plan.rule?.width ?? options.width,
     trackGroups: trackGroups.length ? trackGroups : undefined,
     ...describePlan(
       plan,
@@ -171,7 +197,8 @@ export function buildSheet(
       ...Object.entries(plan.materials).map(([id, count]) => [id, label(id), count]),
     ]);
   return csv([
-    ['X', 'Y', 'Z', '方块 ID', '名称', '状态', '红石刻', '音轨', '音色', '音高', '调音次数'],
+    ['X', 'Y', 'Z', '方块 ID', '名称', '状态', '红石刻', '音轨', '音色', '音高',
+      ...(plan.range && plan.range !== 'vanilla' ? ['声音事件'] : []), '调音次数'],
     ...[...plan.blocks]
       .sort((a, b) => a.y - b.y || a.z - b.z || a.x - b.x)
       .map((b) => [
@@ -181,10 +208,13 @@ export function buildSheet(
         b.id,
         label(b.id),
         states(b),
-        b.t,
-        ...(isNote(b)
-          ? [project.tracks[b.r]?.name, voices[b.i].name, pitch(b.k, b.i), b.k]
-          : ['', '', '', '']),
+        b.sound?.t ?? b.t,
+        ...(b.sound || isNote(b)
+          ? [project.tracks[(b.sound ?? b).r]?.name, voices[(b.sound ?? b).i].name,
+            pitch((b.sound ?? b).k, (b.sound ?? b).i)]
+          : ['', '', '']),
+        ...(plan.range && plan.range !== 'vanilla' ? [soundId(b) ?? ''] : []),
+        isNote(b) ? b.sound?.clicks ?? b.k : '',
       ]),
   ]);
 }

@@ -2,7 +2,7 @@ import { voices } from './catalog.js';
 import type { Sample } from './samples.ts';
 
 // The score keeps catalog indices. Only event IDs identify project overrides.
-export function slotSample<T extends Pick<Sample, 'id'>>(
+export function slotSample<T extends Partial<Pick<Sample, 'id'>>>(
   samples: readonly T[] | undefined,
   i: number,
 ) {

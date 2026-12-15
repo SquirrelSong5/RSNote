@@ -1,4 +1,4 @@
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import assert from 'node:assert/strict';
 import {
   copyFileSync,
@@ -48,7 +48,7 @@ const log = (...values: unknown[]) => {
   console.log(...values);
   appendFileSync(join(dir, 'evidence.jsonl'), JSON.stringify(values) + '\n');
 };
-const app = await _electron.launch({ args: [build, '--user-data-dir=' + profile, '--mute-audio'] });
+const app = await launchElectron({ source: build, profile });
 try {
   const p = await app.firstWindow();
   p.setDefaultTimeout(3500);
@@ -160,6 +160,39 @@ try {
   };
   const grid = await p.locator('#grid').boundingBox();
   const z = (await inspect()).z;
+  const keys = p.locator('.pkey');
+  const start = await p.locator('[data-midi="60"]').boundingBox();
+  const end = await p.locator('[data-midi="64"]').boundingBox();
+  const before = await inspect();
+  assert.equal(await keys.count(), 128);
+  assert.equal(await p.locator('.pkey span:visible').count(), 11);
+  await p.mouse.move(start.x + 8, start.y + start.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(end.x + 8, end.y + end.height / 2, { steps: 12 });
+  assert.equal(await p.locator('.pkey.pressed').getAttribute('data-midi'), '64');
+  await p.mouse.up();
+  assert.equal(await p.locator('.pkey.pressed').count(), 0);
+  await p.focus('[data-midi="60"]');
+  await press('ArrowUp');
+  assert.equal(await p.locator('.pkey:focus').getAttribute('data-midi'), '61');
+  await press('Enter');
+  assert.deepEqual(await inspect(), before);
+  const stroke = async () => {
+    await p.mouse.move(grid.x + z * 8.5, start.y + start.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(grid.x + z * 11.5, end.y + end.height / 2, { steps: 8 });
+    assert.equal(await p.locator('#draft-note').count(), 1);
+    assert.deepEqual((await inspect()).data, before.data);
+  };
+  await stroke();
+  await press('Escape');
+  await p.mouse.up();
+  assert.deepEqual(await inspect(), before);
+  const placed = await cycle('glide', async () => {
+    await stroke();
+    await p.mouse.up();
+  }, true);
+  assert.deepEqual(placed.data.tracks[0].clips[0].ns.map(n => n.t).sort((a,b) => a-b), [6,11,16]);
   await cycle('write', () => p.mouse.click(grid.x + z * 10.5, grid.y + grid.height / 2));
   await cycle('move', () => drag('[data-tick="10"]', z * 2, 0.3));
   await cycle('duration', () => drag('[data-tick="12"] .durationEdge', z * 3));
@@ -204,7 +237,19 @@ try {
   }
   await click('arrange');
   const first = '.lane[data-r="0"] .clip';
-  await cycle('clip-drag', () => drag(first, 2 * z));
+  await p.locator(first).first().hover();
+  assert.equal(await p.locator('.move-range').count(), 2);
+  await p.keyboard.down('Shift');
+  assert.equal(await p.locator('.move-range').count(), 1);
+  await p.keyboard.up('Shift');
+  assert.equal(await p.locator('.move-range').count(), 2);
+  const shifted = await cycle('track-drag', () => drag(first, 2 * z), true);
+  assert.deepEqual(shifted.data.tracks[0].clips.map(c => c.a), [6, 50]);
+  await cycle('clip-drag', async () => {
+    await p.keyboard.down('Shift');
+    await drag(first, 2 * z);
+    await p.keyboard.up('Shift');
+  });
   await p.click('#ruler', { position: { x: 12 * z, y: 16 } });
   await p
     .locator(first)
@@ -274,9 +319,9 @@ try {
     await cycle('clip-cut', () => press('Control+x'), true);
     await cycle('marker', async () => {
       await press('m');
-      await p.fill('#text', '段落');
+      await p.fill('#new-marker', '段落');
       await press('Enter');
-      await p.waitForSelector('dialog', { state: 'hidden' });
+      await p.waitForSelector('#new-marker', { state: 'hidden' });
     });
   }
   await cycle('reference', async () => {

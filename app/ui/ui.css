@@ -2,7 +2,20 @@
   box-sizing: border-box;
 }
 :root {
-  --rail: 216px;
+  --bed: light-dark(#d2d2d2, #1c1c1c);
+  --panel: light-dark(#dedede, #262626);
+  --surface: light-dark(#e8e8e8, #353535);
+  --sep: light-dark(#bcbcbc, #151515);
+  --lo: light-dark(#4d4d4d, #bdbdbd);
+  --fg: light-dark(#1a1a1a, #ededed);
+  --active: light-dark(#202020, #f3f3f3);
+  --onbg: light-dark(#ccc, #464646);
+  --cursor: var(--active);
+  --tool-accent: var(--active);
+  --subtle: var(--lo);
+  --edge: light-dark(#b6b6b6, #525252);
+  --well: var(--bed);
+  --menu-padding: 4px;
   --mono: Consolas, 'SF Mono', monospace;
   --light-canvas: #e9e9e9;
   --light-panel: #e0e0e0;
@@ -14,10 +27,6 @@
   --light-edge: #cacaca;
   --light-muted: #535353;
   --light-selected: #cdcdcd;
-  --tool-accent: light-dark(#404040, #80dec7);
-  --edge: light-dark(var(--light-edge), #494949);
-  --well: light-dark(var(--light-well), #222);
-  --subtle: light-dark(var(--light-muted), #aaa);
   color-scheme: dark;
 }
 body {
@@ -584,7 +593,12 @@ header {
   font-size: 12px;
   color: light-dark(var(--light-muted), #aaa);
 }
-.name .voice:hover {
+.name span.voice {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.name button.voice:hover {
   color: light-dark(#252525, white);
   text-decoration: underline;
 }
@@ -853,19 +867,20 @@ footer.trial {
 #popup,
 select::picker(select),
 dialog {
-  background: light-dark(var(--light-popover), #292929);
-  box-shadow: 0 12px 50px #0008;
-  border: 1px solid light-dark(#24242416, #ffffff16);
-  border-radius: 9px;
-  color: light-dark(#1d1d1d, #eee);
+  background: var(--panel);
+  box-shadow: 0 12px 34px #0005;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  color: var(--fg);
 }
 #popup,
 select::picker(select) {
-  padding: 5px;
+  padding: var(--menu-padding);
 }
 #popup {
   position: fixed;
-  min-width: 212px;
+  width: max-content;
+  max-width: calc(100vw - 12px);
   max-height: calc(100vh - 12px);
   overflow-y: auto;
   z-index: 20;
@@ -881,6 +896,15 @@ select:not([multiple]) option {
   border-radius: 5px;
   padding: 5px 10px;
 }
+#popup button {
+  text-align: left;
+  min-width: 0;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  gap: 16px;
+}
+#popup button :is(kbd, svg) { flex: none }
 #popup hr {
   border: 0;
   border-top: 1px solid light-dark(#24242413, #ffffff13);
@@ -1098,15 +1122,15 @@ input[type='checkbox']::before {
 }
 input[type='checkbox']:checked,
 input[type='checkbox']:indeterminate {
-  background: light-dark(#13735e, #84dfc8);
+  background: var(--active);
 }
 input[type='checkbox']:checked::before {
   transform: translateX(16px);
-  background: light-dark(white, #192320);
+  background: light-dark(white, #202020);
 }
 input[type='checkbox']:indeterminate::before {
   transform: translateX(8px);
-  background: linear-gradient(currentColor 0 0) center / 8px 2px no-repeat light-dark(white, #192320);
+  background: linear-gradient(currentColor 0 0) center / 8px 2px no-repeat light-dark(white, #202020);
 }
 input[type='checkbox']:disabled:not(.choice-row > input) {
   cursor: default;

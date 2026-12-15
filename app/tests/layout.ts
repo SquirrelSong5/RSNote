@@ -1,4 +1,4 @@
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -33,9 +33,9 @@ async function fixture(dense: boolean) {
 const normal = await fixture(false);
 const dense = await fixture(true);
 const exe = process.argv[2];
-const app = await _electron.launch({
+const app = await launchElectron({
   executablePath: exe,
-  args: [...(exe ? [] : ['.']), '--user-data-dir=' + dir],
+  profile: dir,
 });
 try {
   const page = await app.firstWindow();
@@ -151,12 +151,11 @@ try {
       if (area === '#arrange') {
         near('轨头紧接片段区', rail.right, ruler.left);
         const index = rect('#trackList .lane .rail > .index');
-        if (
-          index.left < rail.left + 3 ||
-          index.right > rect('#trackList .instrument').left ||
-          index.width > 22
-        )
-          issues.push('编号应紧凑地位于选中色条与音色图标之间');
+        const keys = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--keys'));
+        near('轨号右沿对齐时间尺', index.right, ruler.left);
+        near('轨号占用琴键列', index.width, keys);
+        if (index.left < rect('#trackList .lane .options').right)
+          issues.push('编号不应覆盖更多操作');
       } else {
         near('写音侧栏滚动条', rect('.keyboard').left - rail.right, 8);
       }
@@ -188,7 +187,7 @@ try {
         issues,
         side: [rail.left, rail.top, ruler.left, ruler.right, ruler.top],
         x: x + 80,
-        y: field.top + 10,
+        y: viewport.top + 10,
         color: getComputedStyle(document.querySelector(area === '#grid' ? area : '.laneInner'))
           .backgroundColor,
       };

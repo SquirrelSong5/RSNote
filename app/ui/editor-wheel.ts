@@ -3,6 +3,7 @@ import { state } from './session.js';
 import { pan } from './timeline.js';
 import { viewWidth } from './workspace.js';
 import { clearDrop } from './palette.js';
+import { rollDrag } from './roll-drag.ts';
 
 // Chromium rounds scrollTop to device pixels. Carry fractional trackpad motion
 // forward, unless a scrollbar drag or a new viewport changed the position.
@@ -29,7 +30,8 @@ export function editorWheel(e: WheelEvent, zoomAt: (e: WheelEvent, nav: Element 
     el.closest('input,textarea,select,[contenteditable=true],[role=listbox]')
   )
     return;
-  if (e.ctrlKey || e.metaKey || state.drag) {
+  const noteGesture = rollDrag();
+  if (e.ctrlKey || e.metaKey || (state.drag && !noteGesture)) {
     e.preventDefault();
     return;
   }
@@ -38,7 +40,7 @@ export function editorWheel(e: WheelEvent, zoomAt: (e: WheelEvent, nav: Element 
     zoomAt(e, nav);
     return;
   }
-  if (nav || (el.closest('.cue-stack') && !e.shiftKey && !e.deltaX)) return;
+  if (nav || (el.closest('.cue-stack, .show-lanes') && !e.shiftKey && !e.deltaX)) return;
   const area =
     el.closest('.trackRows, #lower') ??
     document.querySelector(state.writing ? '#lower' : '.trackRows');
@@ -48,7 +50,7 @@ export function editorWheel(e: WheelEvent, zoomAt: (e: WheelEvent, nav: Element 
   const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
   // Some systems already convert Shift + wheel into a horizontal delta.
   const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
-  if (state.writing) clearDrop();
+  if (state.writing && !noteGesture) clearDrop();
   if (!e.shiftKey && e.deltaY) vertical(area, e.deltaY * (page ? area.clientHeight : unit));
   if (dx) pan(dx * (page ? viewWidth() : unit));
 }

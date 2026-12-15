@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)][string]$Wizard, [Parameter(Mandatory)][string]$Setup)
 $ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'WPF preview requires a disposable GitHub-hosted runner. Not run.' }
 # No installation, registry writes, shortcuts, PATH changes, or user process shutdown.
 $root = Join-Path $PSScriptRoot '../test-output'
 $work = Join-Path $root ('wizard-safe-' + [guid]::NewGuid().ToString('N'))

@@ -1,7 +1,7 @@
 /* Common timeline, sidebar and transport */
 :root {
-  --rail: 270px;
-  --keys: 52px;
+  --rail: 310px;
+  --keys: 50px;
   --side: calc(var(--rail) - var(--keys));
 }
 #studio {
@@ -42,6 +42,62 @@ header {
 #structure-launch button {
   height: 28px;
   font-size: 12px;
+}
+dialog:has(.playback-panel) {
+  width: min(680px, calc(100vw - 24px));
+}
+.playback-panel {
+  min-width: 0;
+  line-height: 1.5;
+}
+.playback-panel p {
+  margin-block: 8px;
+}
+.playback-panel :is(.playback-controls, label) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.playback-panel label[hidden] {
+  display: none;
+}
+.playback-panel select {
+  min-width: 0;
+  max-width: min(220px, 60vw);
+}
+.playback-panel ul {
+  list-style: none;
+  padding: 0;
+  margin-block: 6px;
+  max-height: 32vh;
+  overflow: auto;
+}
+.playback-panel li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.playback-panel li span {
+  overflow-wrap: anywhere;
+}
+.playback-panel li button {
+  flex: none;
+}
+.playback-panel li small {
+  display: block;
+  color: var(--subtle);
+  font-size: 11px;
+}
+#playback-issues .disclosure-toggle {
+  min-height: 34px;
+  padding-block: 5px;
+}
+#playback-issues .disclosure-body {
+  padding-block: 2px;
 }
 @media (max-width: 1390px) {
   header #project {
@@ -276,7 +332,7 @@ header {
 .focused .voice {
   color: light-dark(#1d1d1d, #efefef);
 }
-.rail .voice:hover {
+.rail button.voice:hover {
   background: none;
   text-decoration: none;
 }
@@ -360,7 +416,7 @@ header {
   pointer-events: none;
 }
 .reference .rail + .wave {
-  color: light-dark(#116b63, #80dec7);
+  color: var(--subtle);
 }
 .reference .rail + .wave .reference-span {
   background: light-dark(#dadada, #193e39);
@@ -536,7 +592,7 @@ footer .status {
   max-width: 32vw;
   min-width: 0;
 }
-footer [data-a='adapt:3'] {
+footer [data-a='adapt:health'] {
   gap: 5px;
   padding-inline: 6px;
   color: light-dark(#494949, #b8cee8);
@@ -551,10 +607,7 @@ footer button {
   background: light-dark(var(--light-surface), #2d2d2d);
 }
 @media (max-width: 1180px) {
-  :root {
-    --rail: 254px;
-    --keys: 50px;
-  }
+
   .ruler .rail {
     padding-inline: 3px;
   }
@@ -625,10 +678,7 @@ footer button {
   }
 }
 @media (min-width: 2000px) {
-  :root {
-    --rail: 300px;
-    --keys: 58px;
-  }
+
   .tr:is(.lane, .effects) {
     height: 64px;
   }
@@ -795,14 +845,54 @@ footer:has(.durationBtn) .detail {
   border-radius: 4px;
   padding: 4px 12px;
 }
-.planList div {
+.planList > div {
   display: grid;
   grid-template-columns: 0.8fr 1fr 1fr 1.2fr;
   font: 12px/26px var(--mono);
   color: light-dark(#3d3d3d, #ccc);
 }
-.planList span:last-child {
+.planList > div > span:last-child {
   text-align: right;
+}
+#recording-results {
+  max-height: min(300px, 40vh);
+}
+#recording-results > div {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 3px 10px;
+  padding-block: 6px;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+#recording-results > div > span:nth-child(2) {
+  grid-row: 2;
+}
+#recording-results > div > button {
+  grid-area: 1 / 2 / span 2;
+}
+#recording-results .disclosure {
+  grid-column: 1 / -1;
+}
+:is(#recording-results .disclosure, #duration-recording-details) {
+  --inset: 8px;
+  color: var(--subtle);
+  font-size: 12px;
+  min-width: 0;
+}
+#duration-recording-details {
+  margin-top: 6px;
+}
+:is(#recording-results .disclosure, #duration-recording-details) .disclosure-toggle {
+  min-height: 36px;
+  padding-block: 6px;
+}
+:is(#recording-results .disclosure, #duration-recording-details) .disclosure-body {
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+#recording-articulation {
+  max-width: min(230px, 50vw);
 }
 #boundary {
   font-size: 12px;
@@ -827,7 +917,7 @@ footer:has(.durationBtn) .detail {
   box-shadow: inset 3px 0 var(--tone);
 }
 .focused .voice,
-.rail .voice:hover {
+.rail button.voice:hover {
   color: var(--tone);
 }
 .instrumentMark {

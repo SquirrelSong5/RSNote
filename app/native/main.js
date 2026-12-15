@@ -5,6 +5,7 @@ import { stat } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Updates } from './updates.js';
+import { layoutLibrary } from './layout-library.ts';
 import { Library } from './library.js';
 import { Preferences } from './preferences.js';
 
@@ -15,7 +16,8 @@ import {
   readPack,
   makeCue,
   makeSample,
-  makePack,
+  gamePack,
+  recordingPack,
   installPack,
   sampleStatus,
   cacheSample,
@@ -83,6 +85,10 @@ handle('skill', (target, action, name) =>
 const legacy = app.isPackaged ? profile : join(app.getAppPath(), '.local');
 handle('textures', (game, ids) => textures(profile, game, ids));
 handle('zip', archive);
+handle('circuit-pack', async (plan, pack) =>
+  (await import('./circuit-pack.ts')).writeCircuitPack(plan, pack),
+);
+handle('layout-library', layoutLibrary);
 handle('community', async (action, payload) =>
   (await import('./community.ts')).community(action, payload),
 );
@@ -91,8 +97,11 @@ handle('sample', async (action, value) => {
   if (action === 'status') return sampleStatus(profile, value);
   if (action === 'cache') return cacheSample(profile, value);
   if (action === 'add') return makeSample(value, profile);
+  if (action === 'instrument') return (await import('./public-instrument.ts')).makePublicInstrument(value, profile);
   if (action === 'import') return readPack(value);
-  if (action === 'export') return makePack(value, await packVersion(profile, value.gameVersion));
+  if (action === 'export') return value.samples?.some((s) => s.layer)
+    ? recordingPack(value)
+    : gamePack(value, await packVersion(profile, value.gameVersion));
   if (action === 'install') {
     const { filePaths, canceled } = await dialog.showOpenDialog(win, {
       title: '选择 Java 存档文件夹 · 将新增 resources.zip',
@@ -104,7 +113,21 @@ handle('sample', async (action, value) => {
   throw Error('未知音色操作');
 });
 handle('media', (game) => mediaAt(profile, legacy, game));
-handle('assets', (action, id) => assets(profile, action, id, legacy));
+// Network transfers must not block cache reads, drafts or unrelated versions.
+ipcMain.handle('assets', (event, action, id, request) => {
+  if (!trusted(event)) throw Error('请求来源无效');
+  return assets(
+    profile,
+    action,
+    id,
+    legacy,
+    request &&
+      ((progress) => {
+        if (!event.sender.isDestroyed() && trusted(event))
+          event.sender.send('asset-progress', request, progress);
+      }),
+  );
+});
 handle('draft', (data) => drafts.write(data));
 handle('recent', () => library.list());
 handle('read', (id) => library.open(id));
@@ -232,7 +255,7 @@ ipcMain.on('flushed', (event, ok) => {
   }
 });
 const overlay = (light) => ({
-  height: 46,
+  height: 36,
   color: '#00000000',
   symbolColor: light ? '#292929' : '#dedede',
 });
@@ -251,7 +274,7 @@ function createWindow() {
     height: 900,
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin'
-      ? { trafficLightPosition: { x: 16, y: 16 } }
+      ? { trafficLightPosition: { x: 16, y: 11 } }
       : { titleBarOverlay: overlay(false) }),
     minWidth: 1020,
     minHeight: 714,

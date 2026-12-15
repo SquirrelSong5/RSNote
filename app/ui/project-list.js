@@ -1,6 +1,7 @@
 import { $, dlg, btn, esc, ic, modal, tip } from './dom.js';
 import { state } from './session.js';
 import { recover } from './projects.js';
+import { guideRecent } from './onboarding.ts';
 
 let rows = [],
   epoch = 0;
@@ -12,6 +13,7 @@ export async function refreshList() {
   const data = await window.desktop.recent();
   if (token !== epoch || state.p) return;
   rows = data;
+  guideRecent(rows.length > 0);
   $('#recent').innerHTML = rows.length
     ? rows
         .slice(0, 6)

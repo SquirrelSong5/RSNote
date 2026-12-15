@@ -1,0 +1,38 @@
+[
+  {
+    "op": "fill", "from": {"x": "~", "y": "~", "z": "~"}, "to": {"x": "~2", "y": "~", "z": "~"},
+    "block": {"id": "minecraft:stone"}
+  },
+  {
+    "op": "set",
+    "blocks": [
+      {"x": "~", "y": "~1", "z": "~", "id": "minecraft:observer", "props": {"facing": "east", "powered": "false"}},
+      {"x": "~1", "y": "~2", "z": "~", "id": "minecraft:piston", "props": {"facing": "up", "extended": "false"}},
+      {"x": "~2", "y": "~1", "z": "~", "id": "minecraft:comparator", "props": {"facing": "east", "mode": "subtract", "powered": "false"}},
+      {"x": "~2", "y": "~3", "z": "~1", "id": "minecraft:barrel", "props": {"facing": "up", "open": "false"},
+        "nbt": {"type": "compound", "value": {
+          "id": {"type": "string", "value": "minecraft:barrel"},
+          "Items": {"type": "list", "element": "compound", "value": []},
+          "CustomName": {"type": "string", "value": "机关收纳"},
+          "LootTableSeed": {"type": "long", "value": "9223372036854775807"}
+        }}}
+    ]
+  },
+  {
+    "op": "replace", "match": {"id": "minecraft:stone"}, "block": {"id": "minecraft:smooth_stone"}
+  },
+  {
+    "op": "copy", "from": {"x": "~", "y": "~1", "z": "~"}, "to": {"x": "~", "y": "~1", "z": "~"},
+    "at": {"x": "~3", "y": "~1", "z": "~1"}
+  },
+  {
+    "op": "move", "from": {"x": "~3", "y": "~1", "z": "~1"}, "to": {"x": "~3", "y": "~1", "z": "~1"},
+    "at": {"x": "~3", "y": "~2", "z": "~1"}
+  },
+  {
+    "op": "clear", "positions": [{"x": "~", "y": "~", "z": "~2"}]
+  },
+  {
+    "op": "ports", "ports": [{"x": "~", "y": "~1", "z": "~", "name": "观察端", "kind": "input"}]
+  }
+]

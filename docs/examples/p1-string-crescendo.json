@@ -1,0 +1,27 @@
+[
+  {
+    "id": "harp",
+    "root": 72,
+    "file": "录音/string-section-C5-sustain.wav",
+    "name": "弦乐组 C5 持续",
+    "license": "待替换为自有录音授权、演奏者和署名",
+    "layer": {
+      "articulation": "sustain",
+      "velocity": [0, 1],
+      "source": "待替换为同组持续音原录音编号"
+    }
+  },
+  {
+    "id": "harp",
+    "root": 72,
+    "file": "录音/string-section-C5-crescendo.wav",
+    "name": "弦乐组 C5 渐强",
+    "license": "待替换为自有录音授权、演奏者和署名",
+    "layer": {
+      "articulation": "crescendo",
+      "velocity": [0, 1],
+      "durationMs": [1800, 2400],
+      "source": "待替换为演奏者实际逐渐增强的独立渐强录音编号"
+    }
+  }
+]

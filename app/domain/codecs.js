@@ -120,6 +120,7 @@ function writeNbs(ns, p) {
   let t = -1,
     r = -1;
   for (let n of events) {
+    if(n.k+33<0||n.k+33>87||!order.includes(n.i)) throw Error('第 '+n.t+' 刻音高或音色超出 NBS 支持范围，请导出 MIDI');
     if (n.t !== t) {
       if (t !== -1) a.push(0, 0);
       a.push(...chunk(n.t - t, 2));
@@ -316,7 +317,7 @@ function writeMidi(ns, p) {
       w = [0, 255, 3, ...variable(title.length), ...title, 0, 192 + ch, program[i]];
     let events = [];
     for (const n of notes) {
-      let key = ch === 9 ? [36, 38, 42][i - 7] : midi(n.k, i);
+      let key = ch === 9 ? (n.source?.ch===9 && n.source.i===i && Number.isInteger(n.source.key) && n.source.key>=0 && n.source.key<=127 ? n.source.key : [36, 38, 42][i - 7]) : midi(n.k, i);
       events.push(
         [n.t * 20, 144 + ch, key, Math.max(1, Math.round(n.a * 127))],
         [n.t * 20 + 18, 128 + ch, key, 0],

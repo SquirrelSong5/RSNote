@@ -1,0 +1,261 @@
+#layout-editor {
+  width: min(960px, 96vw);
+  max-width: 96vw;
+  max-height: 94vh;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+#layout-editor[open] {
+  display: grid;
+  grid-template-rows: auto auto minmax(260px, 1fr) auto;
+}
+#layout-editor :is(.ly-row, label) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#layout-editor .ly-row {
+  flex-wrap: wrap;
+}
+#layout-editor :is(.ly-head, .ly-store, .ly-foot) {
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--edge);
+}
+#layout-editor :is(small, .ly-head span) {
+  color: var(--subtle);
+  font-size: 12px;
+}
+#layout-editor .ly-head b {
+  font-size: 16px;
+}
+#layout-editor .ly-store {
+  display: grid;
+  gap: 5px;
+  background: var(--well);
+}
+#layout-editor :is(select, input:not([type='checkbox'], [type='radio'])) {
+  height: 31px;
+  padding-block: 4px;
+  max-width: 100%;
+}
+#layout-editor :is(#ly-list, #ly-name) {
+  width: 165px;
+  min-width: 0;
+}
+#layout-editor #ly-status {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+#layout-editor .ly-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(370px, 46%);
+  min-height: 0;
+}
+#layout-editor :is(.ly-view, .ly-form) {
+  overflow: auto;
+  display: grid;
+  padding: 15px;
+  gap: 10px;
+  min-width: 0;
+  align-content: start;
+}
+#layout-editor .ly-view {
+  grid-template-rows: minmax(150px, 1fr) auto auto auto;
+}
+#ly-map {
+  background: #192431;
+  border-radius: 7px;
+  height: min(42vh, 400px);
+  min-height: 150px;
+  max-height: 100%;
+  overflow: hidden;
+}
+#ly-map :is([data-area], [data-end]) {
+  cursor: grab;
+  touch-action: none;
+}
+#ly-map :is([data-area], [data-end]):active {
+  cursor: grabbing;
+}
+#ly-map [data-local] path {
+  pointer-events: none;
+}
+#ly-map svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#layout-editor #ly-issues {
+  max-height: 110px;
+  overflow: auto;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#layout-editor .ly-error {
+  color: light-dark(#a33820, #ff9789);
+}
+#layout-editor .ly-form {
+  border-left: 1px solid var(--edge);
+}
+#layout-editor :is(#ly-details, #ly-areas) {
+  display: grid;
+  gap: 8px;
+}
+#layout-editor input[type='number'] {
+  width: 75px;
+  padding-inline: 5px;
+}
+#layout-editor #ly-areas input {
+  width: 62px;
+}
+#ly-ids {
+  width: 130px;
+}
+#ly-tracks {
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+#layout-editor .ly-foot {
+  border-top: 1px solid var(--edge);
+  border-bottom: 0;
+}
+@media (max-width: 760px), (max-height: 520px) {
+  #layout-editor[open] {
+    display: block;
+  }
+  #layout-editor .ly-work {
+    display: block;
+  }
+  #layout-editor .ly-form {
+    border-left: 0;
+  }
+  #layout-editor .ly-foot {
+    position: sticky;
+    bottom: 0;
+    background: var(--well);
+  }
+  #layout-editor .ly-foot .fill {
+    display: none;
+  }
+  #layout-editor :is(.ly-head, .ly-store, .ly-form, .ly-view, .ly-foot) {
+    padding: 8px;
+  }
+  #layout-editor :is(#ly-list, #ly-name) {
+    width: 128px;
+  }
+  #layout-editor #ly-map {
+    height: 225px;
+  }
+}
+#spatial-editor {
+  width: min(1120px, 96vw);
+  max-width: 96vw;
+  height: min(680px, 92dvh);
+  max-height: 92dvh;
+  padding: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+#spatial-editor::backdrop { background: #000e; }
+#spatial-editor[open] {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+#spatial-editor .spatial-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#spatial-editor :is(header, footer, .spatial-library) {
+  height: auto;
+  padding: 10px 16px;
+}
+#spatial-editor :is(header, footer) { min-height: 46px; }
+#spatial-editor footer button { min-height: 32px; }
+#spatial-editor :is(header, .spatial-library) {
+  border-bottom: 1px solid var(--edge);
+}
+#spatial-editor footer {
+  border-top: 1px solid var(--edge);
+}
+#spatial-editor :is(h2, h3, p) {
+  margin: 0;
+}
+#spatial-editor h2 { font-size: 17px; }
+#spatial-editor h3 { font-size: 15px; }
+#spatial-editor :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+#spatial-editor input[type='number'] { width: 63px; }
+#spatial-editor .spatial-library {
+  background: var(--well);
+}
+#spatial-editor .spatial-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 29%);
+  min-height: 0;
+  overflow: auto;
+}
+#spatial-editor .spatial-viewport {
+  display: grid;
+  grid-template-rows: minmax(216px, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  gap: 10px;
+}
+#spatial-editor .spatial-stage {
+  position: relative;
+  background: #1b1b1b;
+  border: 1px solid #444;
+  border-radius: 8px;
+  overflow: hidden;
+}
+#spatial-editor canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#spatial-editor canvas[aria-hidden] { pointer-events: none; }
+#spatial-editor canvas:focus-visible { outline-offset: -3px; }
+#spatial-editor .spatial-camera { position: absolute; top: 10px; right: 10px; }
+#spatial-editor .spatial-tool {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 9px;
+  text-align: right;
+  pointer-events: none;
+  color: #d0d0d0;
+  font-size: 12px;
+}
+#spatial-editor .spatial-panel {
+  padding: 13px;
+  border-left: 1px solid var(--edge);
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+#spatial-editor .spatial-properties { display: grid; gap: 9px; }
+#spatial-editor label { display: grid; gap: 4px; }
+#spatial-editor .spatial-camera label { display: flex; align-items: center; gap: 5px; }
+#spatial-editor .spatial-diagnostics {
+  border-top: 1px solid var(--edge);
+  padding-top: 9px;
+  display: grid;
+  gap: 5px;
+  color: var(--subtle);
+  font-size: 12px;
+}
+#spatial-editor .spatial-error { color: #f49b89; }
+#spatial-editor [data-spatial='apply'] { font-weight: 650; }
+@media (max-width: 690px) {
+  #spatial-editor .spatial-work { grid-template-columns: 1fr; grid-auto-rows: max-content; }
+  #spatial-editor .spatial-viewport { grid-template-rows: minmax(268px, 1fr) auto; }
+  #spatial-editor .spatial-panel { border-left: 0; border-top: 1px solid var(--edge); overflow: visible; }
+}

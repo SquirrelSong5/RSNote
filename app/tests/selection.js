@@ -1,9 +1,10 @@
-﻿import { _electron } from 'playwright-core';
+﻿import { launchElectron } from './headless.ts';
 import { resolve } from 'node:path';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/selection-profile-'));
-const app = await _electron.launch({ args: ['.', '--user-data-dir=' + dir] });
+const app = await launchElectron({ profile: dir });
 const errors = [];
 try {
   const page = await app.firstWindow();

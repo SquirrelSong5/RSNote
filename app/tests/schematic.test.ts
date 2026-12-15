@@ -49,10 +49,12 @@ function read(bytes: Uint8Array) {
         case 7:
           obj[name] = take(int());
           break;
+        case 8:
+          obj[name] = utf();
+          break;
         case 9:
           assert.equal(byte(), 10);
-          assert.equal(int(), 0);
-          obj[name] = [];
+          obj[name] = Array.from({ length: int() }, compound);
           break;
         case 10:
           obj[name] = compound();
@@ -72,6 +74,33 @@ function read(bytes: Uint8Array) {
   assert.equal(p, bytes.length);
   return root;
 }
+
+test('Sponge v2 与放置命令保存头颅坐标和方块实体字段', () => {
+  const ns = [{ id: 'n', i: 0, k: 12, t: 0, a: 1 }];
+  for (const gameVersion of ['1.20', '1.20.1', '1.20.2', '1.20.5', '26.1.2']) {
+    const plan = buildCircuit(
+      { gameVersion, name: '测试', tracks: [{ clips: [{ a: 0, b: 2, ns }] }] },
+      { range: 'heads' },
+    );
+    const { x, y, z } = plan.blocks.find((b) => b.id === 'player_head');
+    const nbt = {
+      note_block_sound: 'rsnote:note.harp.66',
+      ...(gameVersion === '26.1.2' ? { profile: { texture: 'rsnote:module/n/harp' } } : {}),
+    };
+    const root = read(writeSchematic(plan, gameVersion));
+    assert.deepEqual(root.BlockEntities, [{ Id: 'minecraft:skull', Pos: [x, y, z], ...nbt }]);
+    const line = new TextDecoder()
+      .decode(writePlacement(plan, gameVersion))
+      .trimEnd()
+      .split('\n')
+      .at(-1);
+    const powered = ['1.20', '1.20.1'].includes(gameVersion) ? '' : 'powered=false,';
+    assert.equal(
+      line,
+      `setblock ~${x} ~${y} ~${z} minecraft:player_head[${powered}rotation=0]${JSON.stringify(nbt)} keep`,
+    );
+  }
+});
 
 test('Sponge v2 逐格回读所有音色、空气和多字节 VarInt', () => {
   const plan = circuit(160, 'smooth_stone');

@@ -47,10 +47,10 @@ export async function importData(
     throw Error('--shift 需要原曲和 ±360000 范围内的整数刻');
   const lyrics = music || audio ? v.lyrics : file;
   if (music) {
-    if (v.fit !== undefined && !['phrase', 'note'].includes(v.fit))
-      throw Error('--fit 需要 phrase 或 note');
+    if (v.fit !== undefined && !['preserve','phrase', 'note'].includes(v.fit))
+      throw Error('--fit 需要 preserve、phrase 或 note');
     const rows = readParts(file, load(file));
-    const tracks = mapParts(rows, select(rows.length, v), v.fit !== 'note');
+    const tracks = mapParts(rows, select(rows.length, v), !v.fit||v.fit==='preserve'?'preserve':v.fit==='phrase');
     if (!v.into) {
       p.tracks = tracks;
       p.bpm = scoreTempo(tracks[0]) ?? p.bpm;

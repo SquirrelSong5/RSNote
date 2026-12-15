@@ -1,6 +1,7 @@
+import {onset,releaseVoice} from './preview-envelope.ts';
 import { transport } from '../domain/transport.js';
 import { enc, chunk } from '../domain/codecs.js';
-import { $, dlg } from './dom.js';
+import { $, dlg, tip } from './dom.js';
 import { viewWidth, render } from './workspace.js';
 import { followPlayhead } from './playhead-follow.ts';
 import { timelineLength as length } from './history.js';
@@ -9,20 +10,24 @@ import { head } from './timeline.js';
 import { state } from './session.js';
 import { bytes, hits, clamp } from '../domain/score.js';
 import { D, prepareMedia } from './media.js';
-import { slotSample } from '../domain/voice-slots.ts';
+import { decodeZones, pickRecording } from './sample-bank.ts';
+import { recordingRequest, recordingTail } from '../domain/recording-layers.ts';
 import { synth } from '../domain/synth.js';
 import { voices as catalog } from '../domain/catalog.js';
 const ctx = new AudioContext();
-function decodeBank(samples) {
+export function decodeBank(samples, media = D) {
   return Promise.all(
-    catalog.map(({ id }, i) => {
-      const custom = slotSample(samples, i);
-      if (custom) return ctx.decodeAudioData(bytes(custom.ogg).buffer);
-      if (D.bank?.[id]) return ctx.decodeAudioData(bytes(D.bank[id]).buffer);
-      const data = synth(i),
-        buffer = ctx.createBuffer(1, data.length, 32000);
-      buffer.copyToChannel(data, 0);
-      return buffer;
+    catalog.map(async ({ id }, i) => {
+      const custom = samples?.filter((s) => s.id === id);
+      if (custom?.some((s) => !s.layer)) return decodeZones(ctx, custom, i);
+      let fallback;
+      if (media.bank?.[id]) fallback = await ctx.decodeAudioData(bytes(media.bank[id]).buffer);
+      else {
+        const data = synth(i);
+        fallback = ctx.createBuffer(1, data.length, 32000);
+        fallback.copyToChannel(data, 0);
+      }
+      return custom?.length ? decodeZones(ctx, custom, i, fallback) : fallback;
     }),
   );
 }
@@ -74,7 +79,7 @@ async function decodeRef(ref, decoded = null) {
     peaks = null;
     return;
   }
-  const buf = decoded ?? await ctx.decodeAudioData(bytes(ref.sample ? D.ref : ref.data).buffer);
+  const buf = decoded ?? (await ctx.decodeAudioData(bytes(ref.sample ? D.ref : ref.data).buffer));
   if (ref.sample) peaks = bytes(D.peaks);
   else {
     let d = buf.getChannelData(0);
@@ -86,13 +91,14 @@ async function decodeRef(ref, decoded = null) {
   }
   audioRef = buf;
 }
-function fire(c, n, at, dst, skip = 0, buffers = sounds) {
+function fire(c, n, at, dst, skip = 0, buffers = sounds, pick = null, level = 1, audition = false) {
   const s = c.createBufferSource(),
     g = c.createGain();
-  s.buffer = n ? buffers[n.i] : audioRef;
-  s.playbackRate.value = n ? 2 ** ((n.k - 12) / 12) : 1;
-  g.gain.value = n ? n.a : 1;
+  s.buffer = n ? (pick?.buffer ?? buffers[n.i]) : audioRef;
+  s.playbackRate.value = 2 ** ((pick?.shift ?? 0) / 12);
+  g.gain.value = level * (n && pick?.kind !== 'recording' ? n.a : 1);
   s.connect(g).connect(dst);
+  if(audition) onset(s,g,at);
   s.start(at, skip);
   if (c === ctx && dst !== ctx.destination) {
     voices.push(s);
@@ -120,6 +126,16 @@ function cuePass(c, cues, buffers, dst, first, at, until, now) {
   });
 }
 let cueBuffers = [];
+function choice(n, buffers = sounds) {
+  return pickRecording(buffers[n.i], n.i, n.recording ?? recordingRequest(n));
+}
+
+function reportMissing(pick, seen) {
+  if (seen?.has(pick.diagnostic)) return;
+  seen?.add(pick.diagnostic);
+  tip(pick.diagnostic);
+}
+
 // Preview a project without opening a draft or changing the editor transport.
 export async function audition(project, cursor) {
   await ctx.resume();
@@ -131,11 +147,16 @@ export async function audition(project, cursor) {
   bus.connect(ctx.destination);
   const start = ctx.currentTime + 0.025;
   const stream = transport(project, null, cursor, null, start);
+  const missing = new Set();
   function schedulePreview() {
     const now = ctx.currentTime;
     stream.drain(now, ({ n, at, first, until }) => {
       if (!n) cuePass(ctx, cues, audio, bus, first, at, until, now);
-      if (n && at >= now - 0.08) fire(ctx, n, Math.max(at, now), bus, 0, buffers);
+      if (n?.a && at >= now - 0.08) {
+        const pick = choice(n, buffers);
+        if (pick.kind === 'missing') reportMissing(pick, missing);
+        else fire(ctx, n, Math.max(at, now), bus, 0, buffers, pick);
+      }
     });
   }
   schedulePreview();
@@ -150,10 +171,11 @@ export async function audition(project, cursor) {
     },
   };
 }
-async function preview(i, k = 12) {
-  return listenNote({ i, k, a: 0.48 }, 1);
+async function preview(i, k = 12, recording) {
+  return listenNote({ i, k, a: 0.48, recording }, 1);
 }
-let timer;
+let timer, recordingEnd = 0;
+const playbackMissing = new Set();
 function stopAudio() {
   clearTimeout(timer);
   voices.forEach((s) => s.stop());
@@ -172,8 +194,15 @@ function queue() {
   timeline.drain(now, ({ n, at, until, first }) => {
     let source;
     if (n) {
-      if (at < now - 0.08) return;
-      source = fire(ctx, n, Math.max(now, at), buses[n.bus]);
+      if (n.a === 0 || at < now - 0.08) return;
+      const pick = choice(n);
+      if (pick.kind === 'missing') return reportMissing(pick, playbackMissing);
+      const begin = Math.max(now, at);
+      source = fire(ctx, n, begin, buses[n.bus], 0, sounds, pick);
+      if (pick.kind === 'recording') {
+        recordingEnd = Math.max(recordingEnd, begin + pick.buffer.duration);
+        return;
+      }
     } else {
       for (let i = 0; i <= (state.trial ? 1 : 0); i++)
         cuePass(ctx, state.p.cues ?? [], cueBuffers, buses[i], first, at, until, now);
@@ -188,6 +217,8 @@ function queue() {
 }
 function schedule() {
   stopAudio();
+  recordingEnd = 0;
+  playbackMissing.clear();
   mix();
   timeline = transport(state.p, state.trial?.s, state.cursor, state.loop, ctx.currentTime + 0.025);
   queue();
@@ -199,7 +230,7 @@ function refreshAudio() {
 function tick() {
   if (!playing) return;
   state.cursor = timeline.position(ctx.currentTime);
-  if (!state.loop && state.cursor >= length() + 8) {
+  if (!state.loop && state.cursor >= length() + 8 && ctx.currentTime >= recordingEnd) {
     state.cursor = 0;
     pause();
   } else {
@@ -239,24 +270,34 @@ function seek(t) {
 }
 let listening = [],
   auditionId = 0;
+function hushAfter(delay) {
+  const token = auditionId;
+  return window.setTimeout(() => {
+    if (token === auditionId) hush();
+  }, delay);
+}
 function hush() {
   auditionId++;
-  for (const s of listening) s.stop();
+  for (const s of listening) releaseVoice(s);
   listening = [];
   const b = $('#audition');
   if (b) b.textContent = '试听';
 }
 async function listenNote(n, span) {
   hush();
+  if (n.a === 0 && !n.recording) return;
   const token = auditionId;
   await ctx.resume();
   await bank;
   if (token !== auditionId) return;
-  const at = ctx.currentTime + 0.018;
+  const at = ctx.currentTime + 0.004;
   const b = dlg.open && $('#audition');
+  const pick = choice(n);
+  if (pick.kind === 'missing') return reportMissing(pick);
   if (b) b.textContent = '停止';
-  for (const { offset, level } of hits(n, span)) {
-    const s = fire(ctx, { ...n, a: n.a * level }, at + offset / 10, ctx.destination);
+  const plan = pick.kind === 'recording' ? [{ offset: 0, level: 1 }] : hits(n, span);
+  for (const { offset, level } of plan) {
+    const s = fire(ctx, n, at + offset / 10, ctx.destination, 0, sounds, pick, level, true);
     listening.push(s);
   }
   listening.at(-1).onended = () => {
@@ -267,11 +308,22 @@ async function listenNote(n, span) {
   };
 }
 dlg.addEventListener('close', hush);
-async function wav(ns, dur, start = 0) {
+async function wav(ns, dur, start = 0, warnings = []) {
   const rate = 32000;
   if (dur > 18000) throw Error('单次渲染不超过 30 分钟，请缩小选区');
   await bank;
-  const offline = new OfflineAudioContext(1, Math.ceil((dur / 10 + 2) * rate), rate);
+  let end = dur / 10 + 2;
+  const scheduled = ns.filter((n) => n.a !== 0).map((n) => {
+    const pick = choice(n);
+    if (pick.kind === 'missing') throw Error(pick.diagnostic);
+    if (pick.kind === 'recording') {
+      end = Math.max(end, n.t / 10 + pick.buffer.duration);
+      const warning = recordingTail(recordingRequest(n), pick.buffer.duration * 1000);
+      if (warning && !warnings.includes(warning)) warnings.push(warning);
+    }
+    return { n, pick };
+  });
+  const offline = new OfflineAudioContext(1, Math.ceil(end * rate), rate);
   const cues = state.p.cues ?? [];
   cuePass(
     offline,
@@ -283,7 +335,8 @@ async function wav(ns, dur, start = 0) {
     dur / 10,
     0,
   );
-  for (let n of ns) fire(offline, { ...n, a: n.a * 0.68 }, n.t / 10, offline.destination);
+  for (const { n, pick } of scheduled)
+    fire(offline, n, n.t / 10, offline.destination, 0, sounds, pick, 0.68);
   const buf = await offline.startRendering(),
     d = buf.getChannelData(0),
     out = new ArrayBuffer(44 + d.length * 2),
@@ -353,6 +406,7 @@ export {
   bank,
   audioRef,
   hush,
+  hushAfter,
   refreshAudio,
   decodeRef,
   playing,

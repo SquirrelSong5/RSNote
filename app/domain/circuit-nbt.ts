@@ -1,5 +1,7 @@
 ﻿import { supportDataVersion } from './support.ts';
 import { checkCircuit } from './circuit-check.ts';
+import { hasHeadSkin, headTexture } from './head-skin.ts';
+import { validHeadEvent } from './circuit-sound.ts';
 
 import type { CircuitBlock, CircuitPlan, CircuitPosition, CircuitStructure } from './circuit.ts';
 
@@ -115,18 +117,70 @@ function palette(blocks: CircuitBlock[], air = false) {
   return { states, indices };
 }
 
-function version(plan: CircuitPlan) {
+export function skullData(b: CircuitBlock, plan: CircuitPlan) {
+  if (!b.sound || !validHeadEvent(b.sound))
+    throw Error('玩家头颅缺少有效声音事件。');
+  return {
+    note_block_sound: 'rsnote:' + b.sound.event,
+    ...(hasHeadSkin(plan.gameVersion)
+      ? { profile: { texture: headTexture(b.sound.i, plan) } }
+      : {}),
+  };
+}
+
+// Placed skull data is distinct from the 1.20.5+ item component format.
+function skull(w: Nbt, b: CircuitBlock, plan: CircuitPlan, sponge = false) {
+  const data = skullData(b, plan);
+  w.string(sponge ? 'Id' : 'id', 'minecraft:skull');
+  w.string('note_block_sound', data.note_block_sound);
+  if (data.profile) w.compound('profile', () => w.string('texture', data.profile.texture));
+}
+
+export function spongeEntities(plan: CircuitPlan) {
+  const w = new Nbt();
+  w.list(
+    'BlockEntities',
+    plan.blocks.filter((b) => b.id === 'player_head'),
+    (b) => {
+      w.tag(11, 'Pos');
+      w.int(3);
+      w.int(b.x);
+      w.int(b.y);
+      w.int(b.z);
+      skull(w, b, plan, true);
+    },
+  );
+  return w.finish();
+}
+
+export function usesCopper(plan: CircuitPlan) {
+  return plan.blocks.some((b) => b.id === 'note_block' && (b.sound?.slot ?? b.i) >= 16);
+}
+
+export function circuitVersion(plan: CircuitPlan) {
   const error = plan.issues.find((i) => i.level === 'error') ?? checkCircuit(plan)[0];
   if (error) throw Error(error.message);
-  // Java 1.16.5 dust shapes, or Java 26.1 for copper instruments.
+  return circuitDataVersion(plan);
+}
+
+export function circuitDataVersion(plan: CircuitPlan) {
+  const heads = plan.blocks.some((b) => b.id === 'player_head');
+  // Minimum block schema. Do not run the pre-profile data fixer over a skin override.
   return Math.max(
     supportDataVersion(plan.support),
-    plan.blocks.some((b) => b.i >= 16) ? 4786 : 2586,
+    plan.spatial ? plan.blocks.reduce((version, b) => Math.max(version, supportDataVersion(b.id)), 2586) : 2586,
+    heads ? (hasHeadSkin(plan.gameVersion) ? 4554 : 3463) : 2586,
+    usesCopper(plan) ? 4786 : 2586,
   );
 }
 
 export function writeStructures(plan: CircuitPlan): CircuitStructure[] {
-  const dataVersion = version(plan),
+  return writeIntroStructures(plan,plan);
+}
+
+/** The caller validates the independent button array. Its sounds and skins belong to the score. */
+export function writeIntroStructures(plan:Pick<CircuitPlan,'blocks'|'size'>,sourcePlan:CircuitPlan):CircuitStructure[]{
+  const dataVersion = circuitVersion(sourcePlan),
     tiles = new Map<string, Tile>();
   const origin = (v: number) => Math.floor(v / 48) * 48;
   for (const b of plan.blocks) {
@@ -154,6 +208,7 @@ export function writeStructures(plan: CircuitPlan): CircuitStructure[] {
       w.list('blocks', blocks, (b) => {
         w.triple('pos', b.x - x, b.y - y, b.z - z);
         w.number('state', indices[i++]);
+        if (b.id === 'player_head') w.compound('nbt', () => skull(w, b, sourcePlan));
       });
       w.list('entities');
     });
@@ -181,7 +236,7 @@ function packed(
 }
 
 export function writeLitematic(plan: CircuitPlan): Uint8Array {
-  const dataVersion = version(plan);
+  const dataVersion = circuitVersion(plan);
   const { size, blocks } = plan;
   const volume = size.x * size.y * size.z;
   if (volume > 32000000) throw Error('投影包围盒过大，请分段或使用结构导出。');
@@ -215,8 +270,17 @@ export function writeLitematic(plan: CircuitPlan): Uint8Array {
           w.int(words[i + 1]);
           w.int(words[i]);
         }
-        for (const name of ['Entities', 'TileEntities', 'PendingBlockTicks', 'PendingFluidTicks'])
-          w.list(name);
+        w.list(
+          'TileEntities',
+          blocks.filter((b) => b.id === 'player_head'),
+          (b) => {
+            w.number('x', b.x);
+            w.number('y', b.y);
+            w.number('z', b.z);
+            skull(w, b, plan);
+          },
+        );
+        for (const name of ['Entities', 'PendingBlockTicks', 'PendingFluidTicks']) w.list(name);
       }),
     );
   });

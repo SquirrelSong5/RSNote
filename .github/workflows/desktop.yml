@@ -47,6 +47,7 @@ jobs:
           "MAKENSIS=$tool" >> $env:GITHUB_ENV
       - run: npm test
       - run: npm run pack
+      - run: node tests/packaged-audio.ts
       - run: npm run installer
       - if: runner.os == 'macOS'
         name: Install PKG and check CLI, desktop link, editor and upgrade

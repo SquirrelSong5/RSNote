@@ -35,7 +35,7 @@ function viewer({ name, gameVersion, blocks, size, textures, wiring, trackNames 
       '(' + [b.x, b.y, b.z].join(', ') + ')',
       b.t != null ? '刻 ' + b.t : '',
       b.r != null ? '音轨 ' + (trackNames[b.r] ?? '#' + (b.r + 1)) : '',
-      b.k != null ? '调音 ' + b.k : '',
+      b.k != null ? '调音 ' + (b.sound?.clicks??b.k) : '',
       ...Object.entries(b.props || {}).map(([k, v]) => k + '=' + v),
     ]
       .filter(Boolean)
@@ -256,7 +256,9 @@ export async function preview(
     blocks,
     size,
     trackNames: plan.trackNames,
-    wiring: [plan.routing, plan.lanes.length + ' 条分线', plan.layout, plan.support]
+    wiring: (plan.spatial
+      ? ['三维模块', plan.spatial.modules.length + ' 个模块', plan.support]
+      : [plan.routing, plan.lanes.length + ' 条分线', plan.layout, plan.support])
       .filter(Boolean)
       .join(' · '),
     textures: Object.fromEntries(ids.map((id) => [id, textures[id]])),

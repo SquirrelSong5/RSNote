@@ -33,7 +33,7 @@ export function scoreTempo(track: ScoreTrack) {
   return bpm >= 20 && bpm <= 350 ? bpm : undefined;
 }
 
-export function mapParts(rows: Part[], selection: Map<number, number>, phrases: boolean) {
+export function mapParts(rows: Part[], selection: Map<number, number>, phrases: boolean|'preserve') {
   return rows.flatMap((row, j) =>
     selection.has(j) ? [importTrack(row, selection.get(j), phrases)] : [],
   );

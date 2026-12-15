@@ -8,7 +8,7 @@ let minimum = 1;
 let fitted: { project: object; z: number; scroll: number } | undefined;
 
 function extent() {
-  if (!state.writing) {
+  if (!state.writing || state.gallery) {
     let end = timelineLength();
     for (const m of state.p.marks) end = Math.max(end, m.t + 1);
     for (const [t] of state.p.lyrics) end = Math.max(end, t + 1);
@@ -97,7 +97,7 @@ export function syncZoom() {
   if (slider.min !== min) slider.min = min;
   if (Math.abs(slider.valueAsNumber - state.z) > 1e-10) slider.valueAsNumber = state.z;
   const fit = Math.abs(state.z - target.z) < 1e-10 && Math.abs(state.scroll - target.scroll) < 0.01;
-  const label = fit ? (state.writing ? '整轨' : '全曲') + ' · ' : '';
+  const label = fit ? (state.writing && !state.gallery ? '整轨' : '全曲') + ' · ' : '';
   slider.setAttribute('aria-valuetext', label + Number(state.z.toPrecision(4)) + ' 像素/刻');
 }
 

@@ -3,7 +3,10 @@ import { btn, ic, on, modal, esc, $, $$ } from './dom.js';
 import { update } from './history.js';
 import { chooseTrack } from './workspace.js';
 
-export const groupName = (tr) => tr.group || (tr.aux ? '延音辅助' : '');
+// A blank score has an implicit group. In mixed projects ungrouped tracks
+// keep their original positions and never inherit a neighbouring group.
+export const groupName = (tr) => tr.group || (tr.aux ? '延音辅助' :
+  state.p.tracks.some(t=>t.group || t.aux) ? '' : '默认分组');
 // Group visual rows without changing the stable track indexes used by the score and CLI.
 export function trackRows(header, row) {
   const groups = new Map(),
@@ -46,6 +49,7 @@ function groupHead(name, members) {
       name + ' · 折叠或展开',
       state.folded.has(name) ? 'fold' : '',
     ) +
+    btn({'data-a':'groupplus:'+r,'aria-haspopup':'menu'},ic('plus',16),'添加音轨或在下方新建分组','icon-btn',!!state.trial) +
     btn('groupmute:' + r, 'M', '整组静音', on(muted), false, muted, '整组静音') +
     btn('groupedit:' + r, ic('more'), '编辑分组') +
     '</div>'

@@ -1,6 +1,6 @@
 import { importTrack, type ScoreTrack } from '../domain/adapt.ts';
 import { partKey, scoreTempo, type Part } from '../domain/materials.ts';
-import { blank, fmt, oct, voice } from '../domain/score.js';
+import { blank, fmt, midi, oct, voice } from '../domain/score.js';
 import { voiceName } from './instruments.js';
 import { decodeRef, pause, preview } from './audio.js';
 import { $, dlg, esc, ic, modal, onModalClose } from './dom.js';
@@ -29,13 +29,13 @@ function stats(row: Part, track: ScoreTrack, forced: number) {
     const key = Number(k) + 12 * (oct[Number(i)] - oct[forced < 0 ? Number(i) : forced]);
     if (key > 24 || key < 0) count++;
     shift = Math.max(shift, Math.abs(time - Math.round(time)));
-    const id = n.t + '/' + n.k;
+    const id = n.t + '/' + midi(n.k,n.i);
     if (seen.has(id)) same++;
     seen.add(id);
   }
   return (
     row.ns.length +
-    ' 音 · 越界 ' +
+    ' 音 · 超原版 ' +
     count +
     ' · 重合 ' +
     same +
@@ -71,7 +71,8 @@ export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials
     <div class="btn-row">
       <label class="choice-row"><input type="checkbox" id="material-all" aria-label="全选音轨"><strong></strong></label>
       <div class="segmented" role="group" aria-label="音域适配">
-        <label><input type="radio" checked name="fit" id="adapt-import">乐句移八度</label>
+        <label><input type="radio" checked name="fit" id="full-import">保留原音高</label>
+        <label><input type="radio" name="fit" id="adapt-import">乐句移八度</label>
         <label><input type="radio" name="fit">逐音折回</label>
       </div>
     </div>
@@ -99,7 +100,7 @@ export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials
     const toggle = d.querySelector('input'),
       select = d.querySelector('select');
     function map() {
-      const track = importTrack(rows[j], +select.value, $('#adapt-import').checked);
+      const track = importTrack(rows[j], +select.value, $('#full-import').checked?'preserve':$('#adapt-import').checked);
       d.querySelector('small').textContent = stats(rows[j], track, +select.value);
       return track;
     }

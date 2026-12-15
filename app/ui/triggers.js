@@ -1,3 +1,4 @@
+import { tuning } from './roll-pitch.ts';
 import { triggers, fmt, base, heard } from '../domain/score.js';
 import { state } from './session.js';
 import { $, modal, esc } from './dom.js';
@@ -29,7 +30,7 @@ export function showTriggers() {
         count++;
         if (rows.length < 256)
           rows.push(
-            `<div class="hit-row${heard(n.r, p) ? '' : ' muted'}"><span>${esc(p.tracks[n.r].name)}</span>${cube(n.i)}<span>${base[n.i]} · ${esc(voiceName(n.i))}</span><b>${[7, 8, 9].includes(n.i) ? '打击乐' : drumKey(n.k, n.i)}</b><span>调音 ${n.k} 次</span></div>`,
+            `<div class="hit-row${heard(n.r, p) ? '' : ' muted'}"><span>${esc(p.tracks[n.r].name)}</span>${cube(n.i)}<span>${base[n.i]} · ${esc(voiceName(n.i))}</span><b>${[7, 8, 9].includes(n.i) ? '打击乐' : drumKey(n.k, n.i)}</b><span>${tuning(n.k,n.i)}</span></div>`,
           );
       }
     }

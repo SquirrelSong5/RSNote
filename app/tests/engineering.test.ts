@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { fullScore, blockEvents } from './full-score.ts';
 import { selectIcons } from './select-icons.ts';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
@@ -15,6 +16,7 @@ import {
 } from '../ui/engineering-data.ts';
 import { projection, spatial, loadTextures } from '../ui/engineering-view.ts';
 import { player } from '../ui/engineering-player.ts';
+import { decodeZones } from '../ui/sample-bank.ts';
 
 function example() {
   const q = { ...blank(), gameVersion: '26.1.2' };
@@ -41,7 +43,7 @@ test('选区按乐谱绝对刻分组，同刻不漏，右端不含，模式与�
   assert.equal(noteIndex(buildCircuit(q, { ...opts, mode: 'natural' }).blocks).notes.length, 2);
 });
 test('蓝图 JSON 保留选区前导空白和实际分线，不夹带工程媒体', () => {
-  const q = { ...example(), revision: uid(), samples: [{ ogg: 'private' }] };
+  const q = { ...example(), revision: uid(), samples: [{ id: 'harp', ogg: 'private' }] };
   const opts = {
     start: 6,
     routing: 'instrument',
@@ -232,13 +234,50 @@ test('空间试听按音频时钟安排同刻音，停止时取消已排队音�
   assert.equal(calls.length, 2);
 });
 
+test('结构试听按底座选录音，原谱和头颅按键选音，无调录音仍叠加底座调音', async () => {
+  const played: number[][] = [];
+  const node = {connect(next) { return next; }, disconnect() {}};
+  const ctx = {
+    resume: async () => {},
+    decodeAudioData: async (data: ArrayBuffer) => ({ root: new Uint8Array(data)[0] }),
+    createGain: () => ({ ...node, gain: {} }),
+    createStereoPanner: () => ({ ...node, pan: {} }),
+    createBufferSource: () => ({
+      ...node, playbackRate: { value: 0 }, stop() {},
+      start() { played.push([this.buffer.root, this.playbackRate.value]); },
+    }),
+  } as unknown as AudioContext;
+  const q = { ...blank(), gameVersion: '1.21.5' };
+  q.tracks[0].clips.push(clip(0, 4, [note(0, 0, 15)]));
+  const block = (range: 'vanilla' | 'heads') => noteIndex(buildCircuit(q, { range }).blocks).notes[0];
+  let original = false;
+  const bank = async (unpitched: boolean) => [await decodeZones(ctx, [60,72].map(root => ({
+    id: 'harp', root, unpitched, ogg: Buffer.from([root]).toString('base64'),
+  })), 0)];
+  let buffers = await bank(false);
+  const p = player(ctx, async () => buffers, () => ({pan:0,gain:1}), () => {}, () => {}, assert.fail, () => original);
+  await p.preview(block('vanilla'));
+  original = true;
+  await p.preview(block('vanilla'));
+  original = false;
+  await p.preview(block('heads'));
+  buffers = await bank(true);
+  await p.preview(block('vanilla'));
+  const neutral = block('vanilla');
+  neutral.sound.clicks = 12;
+  await p.preview(neutral);
+  await p.preview(block('heads'));
+  p.stop();
+  assert.deepEqual(played, [[60,2**(9/12)], [72,2**(-3/12)], [72,2**(-3/12)], [60,2**(3/12)], [60,1], [72,1]]);
+});
+
 // Real dialog and editor history. Keep the desktop bridge and assets local to the page.
 test(
   '结构预览、材质降级、定位、错误拦截与撤销',
   { skip: !process.env.RSNOTE_TEST_CHROME },
   async () => {
     const { build } = await import('esbuild');
-    const { chromium } = await import('playwright-core');
+    const { launchBrowser } = await import('./headless.ts');
     const { readFileSync } = await import('node:fs');
     const bundle = await build({
       stdin: {
@@ -261,6 +300,10 @@ test(
             export const render=()=>{}, head=render, autosave=render, viewWidth=render,
               revealTrack=render, prepareMedia=render, chooseTrack=render,
               changeView=render, D={};
+            const outsideNotationShell = () => { throw Error('Unexpected notation call in structure test'); };
+            export const drumKey=outsideNotationShell, renderViewport=outsideNotationShell,
+              gridX=outsideNotationShell, x=outsideNotationShell, scrollTime=outsideNotationShell,
+              tickAt=outsideNotationShell;
             export const output=(name, data)=>window.exported=JSON.parse(new TextDecoder().decode(data));
           `,
             }));
@@ -268,10 +311,7 @@ test(
         },
       ],
     });
-    const browser = await chromium.launch({
-      executablePath: process.env.RSNOTE_TEST_CHROME,
-      headless: true,
-    });
+    const browser = await launchBrowser();
     try {
       const page = await browser.newPage({ viewport: { width: 1020, height: 714 } });
       page.setDefaultTimeout(4000);
@@ -472,6 +512,28 @@ test(
       assert.deepEqual(await settings(), before);
       await page.evaluate(() => (window as any).undo(true));
       assert.deepEqual(await settings(), ['compact', 'bricks', 'straight', 7]);
+      // The same editor opens the whole audible score directly, even for a large legacy song.
+      const { project, expected } = fullScore();
+      await page.evaluate((song) => {
+        const w = window as any;
+        w.state.p = song;
+        w.state.range = null;
+        w.exported = null;
+        w.engineering();
+      }, project);
+      assert.equal(await page.inputValue('#eng-mode'), 'full');
+      assert.match(await page.textContent('#eng-count'), /838 次触发/);
+      assert.doesNotMatch(await page.innerText('dialog[open]'), /音符盒上限|保护轨|材料预算/);
+      await page.selectOption('#eng-format', 'json');
+      await page.click('#eng-export');
+      await page.waitForFunction(() => !!(window as any).exported);
+      const manifest = await page.evaluate(() => (window as any).exported);
+      assert.deepEqual(
+        blockEvents(manifest.blocks),
+        expected.map(({ id, t, r, i, k }) => [id, t, r, i, k]),
+      );
+      assert.deepEqual(await page.evaluate(() => (window as any).state.p), project);
+      await shot('full-score');
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

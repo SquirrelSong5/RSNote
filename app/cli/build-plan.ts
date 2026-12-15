@@ -1,11 +1,13 @@
-﻿import { isDeepStrictEqual } from 'node:util';
+import { isDeepStrictEqual } from 'node:util';
 import { readFileSync, statSync } from 'node:fs';
 import { buildCircuit, checkCircuit, supportBlocks } from '../domain/circuit.ts';
+import { localX, localZ, readLayoutRule, LayoutError } from '../domain/layout-rule.ts';
+import { readSpatialLayout, spatialConstruction } from '../domain/spatial-layout.ts';
 import { validRouting } from '../domain/circuit-check.ts';
-import { budgetSettings } from '../domain/optimize.ts';
+import { buildSettings } from '../domain/build-settings.ts';
 import { validate, validId } from '../domain/validate.js';
 import { voices } from '../domain/catalog.js';
-import { pitch } from '../domain/score.js';
+import { pitch, midi } from '../domain/score.js';
 import {
   describePlan,
   isNote,
@@ -18,6 +20,7 @@ import {
 import type {
   CircuitRouting,
   CircuitOptions,
+  CircuitProject,
   CircuitPosition as Point,
   CircuitBlock as Block,
   CircuitIssue as Issue,
@@ -30,7 +33,7 @@ export const isRouting = (value: unknown): value is CircuitRouting =>
 export type ProjectMedia = {
   cues?: import('../domain/cues.ts').Cue[];
   tracks: { name: string }[];
-  samples?: { id: string; ogg: string }[];
+  samples?: CircuitProject['samples'];
 };
 type Build = { plan: Plan; project: ProjectMedia };
 type Row = Block & { base?: string; voice?: string; pitch?: string; clicks?: number };
@@ -48,19 +51,25 @@ function count(blocks: Block[]): Record<string, number> {
 // never reach x=1. Recover old manifests and verify new ones from the blocks.
 function readLanes(p: Plan, trackCount: number) {
   const lanes = p.blocks
-    .filter((b) => b.id === 'repeater' && b.x === 1)
-    .map(({ z }) => ({ z, tracks: new Set<number>(), instruments: new Set<number>(), hits: 0 }))
+    .filter((b) => b.id === 'repeater' && localX(p, b) === 1)
+    .map((b) => ({
+      z: localZ(p, b),
+      tracks: new Set<number>(),
+      instruments: new Set<number>(),
+      hits: 0,
+    }))
     .sort((a, b) => a.z - b.z);
   const { line } = laneIndex(
     {
       ...p,
+      rule: undefined,
       lanes: lanes.map(({ z }) => ({ z, tracks: [], instruments: [], hits: 0 })),
     },
     [],
   );
   for (const b of p.blocks) {
     if (!isNote(b)) continue;
-    const lane = lanes[line(b)];
+    const lane = lanes[line({ ...b, z: localZ(p, b) })];
     if (!lane) continue;
     if (b.r !== undefined) {
       if (!uint(b.r) || b.r >= (trackCount || 256)) throw Error('清单中的音轨索引无效');
@@ -89,7 +98,7 @@ function readWiring(p: Plan) {
     !isRouting(routing) ||
     !supportBlocks.includes(support) ||
     (width !== undefined && (!uint(width) || width < 1 || width > 360000)) ||
-    (p.layout !== undefined && !['straight', 'snake'].includes(p.layout)) ||
+    (p.layout !== undefined && !['straight', 'snake', 'custom', 'spatial'].includes(p.layout)) ||
     (p.mode !== undefined && !['full', 'natural'].includes(p.mode))
   )
     throw Error('清单中的布线或延音选项无效');
@@ -107,7 +116,7 @@ function readWiring(p: Plan) {
       !trackGroups.every((first, r) => uint(first) && first <= r && trackGroups[first] === first))
   )
     throw Error('清单中的轨道分组索引无效');
-  const lanes = readLanes(p, trackNames.length);
+  const lanes = p.spatial ? p.lanes : readLanes(p, trackNames.length);
   return { routing, support, width, lanes, trackNames, trackGroups };
 }
 
@@ -181,8 +190,7 @@ function readPlan(input: unknown): Plan {
         b.t > 360000 ||
         !uint(b.i) ||
         !voices[b.i] ||
-        !uint(b.k) ||
-        b.k > 24
+        !Number.isInteger(b.k) || midi(b.k,b.i)<0 || midi(b.k,b.i)>127
       )
         throw Error('音符盒元数据无效 @ ' + coord(b));
       last = Math.max(last, b.t);
@@ -209,11 +217,48 @@ function readPlan(input: unknown): Plan {
       ],
     };
   }
+  if (p.layout === 'custom' || p.rule !== undefined) {
+    if (compact || p.layout !== 'custom' || p.spatial !== undefined)
+      throw new LayoutError('unverified', '$.layout', '缺少完整的自定义布局清单');
+    p = { ...p, rule: readLayoutRule(p.rule) };
+  }
+  if (p.layout === 'spatial' || p.spatial !== undefined) {
+    if (compact || p.layout !== 'spatial')
+      throw new LayoutError('unverified', '$.layout', '缺少完整的三维布局清单');
+    p = { ...p, spatial: readSpatialLayout(p.spatial) };
+  }
   const wiring = readWiring(p);
   const checked = { ...p, ...wiring };
   const issues: Issue[] = checkCircuit(checked);
-  checkLayout(checked, issues);
-  if (wiring.routing === 'group') {
+  if (!p.rule && !p.spatial) checkLayout(checked, issues);
+  if (p.rule) {
+    for (const [i, zone] of p.rule.zones.entries()) {
+      if (zone.tracks !== '*' && zone.tracks.some((r) => r >= wiring.trackNames.length))
+        issues.push({
+          level: 'error',
+          code: 'unverified',
+          path: '$.zones[' + i + '].tracks',
+          message: '无法从清单验证分区轨号',
+        });
+    }
+    for (const lane of wiring.lanes) {
+      const zone = p.rule.zones.findLast((a) => a.z <= lane.z);
+      const groups = wiring.trackGroups;
+      if (
+        zone?.routing === 'group' &&
+        (!groups ||
+          lane.tracks.some((r) => r >= groups.length || groups[r] !== groups[lane.tracks[0]]))
+      )
+        issues.push({
+          level: 'error',
+          code: groups ? 'routing' : 'unverified',
+          path: '$.trackGroups',
+          message: '音轨分组冲突或无法验证分组',
+          z: lane.z,
+        });
+    }
+  }
+  if (wiring.routing === 'group' && !p.spatial) {
     const { trackGroups, lanes } = wiring;
     if (!trackGroups) issues.push({ level: 'error', message: '按分组布线缺少轨道分组索引' });
     else {
@@ -234,12 +279,20 @@ function readPlan(input: unknown): Plan {
     issues.push({ level: 'error', message: '材料统计与方块不符' });
   if (last - p.origin + 1 !== p.ticks)
     issues.push({ level: 'error', message: '总刻数与音符盒不符' });
+  if (p.spatial && !issues.some((issue) => issue.level === 'error')) {
+    const construction = spatialConstruction(
+      p.spatial, p.sounds.events, p.origin, wiring.support, p.gameVersion, p.range,
+    );
+    issues.push(...construction.issues.filter((issue) => issue.level === 'warning'));
+  }
   if (Array.isArray(p.issues))
     for (const i of p.issues)
-      if (['warning', 'info'].includes(i?.level) && typeof i.message === 'string') issues.push(i);
+      if (['warning', 'info'].includes(i?.level) && typeof i.message === 'string' &&
+          !(p.spatial && typeof i.code === 'string' && i.code.startsWith('spatial-')))
+        issues.push(i);
   const { name, gameVersion, layout, mode, origin, latency, reset, ticks } = p;
   const xyz = ({ x, y, z }) => ({ x, y, z });
-  const blocks = p.blocks.map(({ x, y, z, id, props, t, r, i, k, noteId }) => ({
+  const blocks = p.blocks.map(({ x, y, z, id, props, t, r, i, k, noteId,sound }) => ({
     x,
     y,
     z,
@@ -249,12 +302,15 @@ function readPlan(input: unknown): Plan {
     r,
     i,
     k,
-    noteId,
+    noteId,sound,
   }));
   return {
     format,
     schema: 1,
     ...wiring,
+    range:p.range,pureVanilla:p.pureVanilla,sounds:p.sounds,
+    ...(p.rule ? { rule: p.rule } : {}),
+    ...(p.spatial ? { spatial: p.spatial } : {}),
     ...describePlan(checked, wiring.trackNames),
     name,
     gameVersion,
@@ -274,7 +330,11 @@ function readPlan(input: unknown): Plan {
   };
 }
 
-export function loadPlan(path: string, options: Options): Build {
+export function loadPlan(
+  path: string,
+  options: Options,
+  update?: (project: ReturnType<typeof validate>['project']) => void,
+): Build {
   const stat = statSync(path);
   if (!stat.isFile() || stat.size > 128 * 1048576) throw Error('输入文件无效或超过 128 MiB');
   const data = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
@@ -284,8 +344,27 @@ export function loadPlan(path: string, options: Options): Build {
   }
   if (!/\.(rsn|bak)$/i.test(path)) throw Error('需要 .rsn、.bak 或清单 .json');
   const { project } = validate(data);
-  const config = { ...options, ...budgetSettings(project, options) };
-  return { project, plan: planManifest(buildCircuit(project, config), project, config) };
+  update?.(project);
+  return { project, plan: projectPlan(project, options) };
+}
+
+export function projectPlan(project: ReturnType<typeof validate>['project'], options: Options): Plan {
+  if ((project.buildSpatial || project.buildRule) && !options.layout && (options.routing || options.width))
+    throw new LayoutError(
+      'conflict',
+      project.buildSpatial ? '$.buildSpatial' : '$.buildRule',
+      '请指定 --layout 切换到内置布局后再修改分线或宽度',
+    );
+  const config = {
+    ...options,
+    ...buildSettings(project, options),
+    ...(options.layout
+      ? { rule: null, spatial: null }
+      : !project.buildSpatial && project.buildRule
+        ? { width: project.buildRule.width }
+        : {}),
+  };
+  return planManifest(buildCircuit(project, config), project, config);
 }
 
 export function summary(p: Plan) {
@@ -306,8 +385,15 @@ export function summary(p: Plan) {
   return {
     name,
     revision: p.revision,
+    range:p.range??'vanilla',pureVanilla:p.pureVanilla,
+    soundMode: p.sounds?.soundMode ?? 'legacy',
+    soundScheme: p.sounds?.soundScheme ?? null,
+    ...(p.sounds?.stats ? { stats: p.sounds.stats } : {}),
+    ...(p.sounds?.allocation ? { allocation: p.sounds.allocation } : {}),
     gameVersion,
     routing: p.routing,
+    ...(p.rule ? { rule: p.rule } : {}),
+    ...(p.spatial ? { spatial: p.spatial } : {}),
     support: p.support,
     width: p.width,
     lanes: p.lanes,
@@ -340,7 +426,7 @@ export function layers(plan: Plan, y: number | undefined, tune: boolean) {
     let entry: Row = b;
     if (b.id === 'note_block') {
       const base = cells.get(coord({ ...b, y: b.y - 1 }))?.id;
-      entry = { ...b, base, voice: voices[b.i].id, pitch: pitch(b.k, b.i), clicks: b.k };
+      entry = { ...b, base, voice: voices[b.i].id, pitch: pitch(b.k, b.i), clicks: b.sound?.clicks??b.k };
     }
     if (b.id === 'repeater') entry = { ...b, clicks: Number(b.props.delay) - 1 };
     groups.get(b.y).push(entry);

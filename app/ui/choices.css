@@ -295,6 +295,9 @@ select:not([multiple]) option {
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+select:not([multiple]) option + option {
+  margin-block-start: 4px;
+}
 select option::checkmark {
   order: 1;
   content: '';

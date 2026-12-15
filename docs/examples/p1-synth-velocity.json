@@ -1,0 +1,50 @@
+[
+  {
+    "id": "pling",
+    "root": 60,
+    "file": "录音/synth-lead-C4-v032.wav",
+    "name": "合成主音 C4 · 力度 32",
+    "license": "待替换为音色作者和可用授权",
+    "layer": { "articulation": "natural", "velocity": [0, 0.49], "source": "待替换为同预设 MIDI 输入力度 32 的独立录音编号" }
+  },
+  {
+    "id": "pling",
+    "root": 60,
+    "file": "录音/synth-lead-C4-v096.wav",
+    "name": "合成主音 C4 · 力度 96",
+    "license": "待替换为音色作者和可用授权",
+    "layer": { "articulation": "natural", "velocity": [0.49, 1], "source": "待替换为同预设 MIDI 输入力度 96 的独立录音编号" }
+  },
+  {
+    "id": "harp",
+    "root": 60,
+    "file": "录音/synth-pad-C4-v032.wav",
+    "name": "合成铺底 C4 · 力度 32",
+    "license": "待替换为音色作者和可用授权",
+    "layer": { "articulation": "natural", "velocity": [0, 0.49], "source": "待替换为同预设 MIDI 输入力度 32 的独立录音编号" }
+  },
+  {
+    "id": "harp",
+    "root": 60,
+    "file": "录音/synth-pad-C4-v096.wav",
+    "name": "合成铺底 C4 · 力度 96",
+    "license": "待替换为音色作者和可用授权",
+    "layer": { "articulation": "natural", "velocity": [0.49, 1], "source": "待替换为同预设 MIDI 输入力度 96 的独立录音编号" }
+  },
+  {
+    "id": "bass",
+    "root": 48,
+    "file": "录音/synth-bass-C3-v032.wav",
+    "name": "合成低音 C3 · 力度 32",
+    "license": "待替换为音色作者和可用授权",
+    "layer": { "articulation": "natural", "velocity": [0, 0.49], "source": "待替换为同预设 MIDI 输入力度 32 的独立录音编号" }
+  },
+  {
+    "id": "bass",
+    "root": 48,
+    "file": "录音/synth-bass-C3-v096.wav",
+    "name": "合成低音 C3 · 力度 96",
+    "license": "待替换为音色作者和可用授权",
+    "layer": { "articulation": "natural", "velocity": [0.49, 1], "source": "待替换为同预设 MIDI 输入力度 96 的独立录音编号" }
+  }
+]

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { blank, note, clip, triggers, all, moveClip } from '../domain/score.js';
 import { voices } from '../domain/catalog.js';
 import { sampleProject } from '../domain/sample.js';
+import { exampleLayout } from '../domain/layout-rule.ts';
 import { connectWires } from '../domain/circuit-check.ts';
 import {
   buildCircuit,
@@ -90,6 +91,20 @@ function replay(p: CircuitPlan) {
   }
   return heard.sort();
 }
+
+test('自定义多段折返在四个朝向下逐刻重放两轮，跨分区和总线补偿保持同刻', () => {
+  const q = project(Array.from({ length: 31 }, (_, t) => note(t, t % 16, t % 25)));
+  q.gameVersion = '26.1';
+  q.tracks.push({ clips: [clip(0, 60, Array.from({ length: 31 }, (_, t) => chord(t, 3)).flat())] });
+  for (const facing of ['east', 'south', 'west', 'north'] as const) {
+    const p = buildCircuit(q, { rule: { ...exampleLayout(), width: 46, facing }, support: 'loom' });
+    verify(p, all(q));
+    assert.deepEqual(
+      replay(p),
+      [0, p.reset + 2].flatMap((time) => all(q).map((n) => [time + p.latency + n.t, n.id])).sort(),
+    );
+  }
+});
 
 test('相邻一刻的密集和弦、启动补偿和两轮复位', () => {
   const q = project(Array.from({ length: 24 }, (_, t) => chord(t, 9)).flat());

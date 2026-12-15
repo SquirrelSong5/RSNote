@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { launchBrowser } from './headless.ts';
 import { compile } from '../scripts/compile.ts';
 import { skillTargets } from '../domain/skill-targets.ts';
 
@@ -34,10 +34,7 @@ window.second = text => document.querySelector('.dbody').append(codeBlock(text))
 assistantDialog();
 `,
 );
-const browser = await chromium.launch({
-  channel: 'chrome',
-  args: ['--allow-file-access-from-files'],
-});
+const browser = await launchBrowser(true);
 try {
   const page = await browser.newPage({
     viewport: { width: 1000, height: 820 },

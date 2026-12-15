@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { launchBrowser } from './headless.ts';
 import { blank } from '../domain/score.js';
 
 test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RSNOTE_TEST_CHROME }, async () => {
@@ -48,10 +48,7 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
       },
     ],
   });
-  const browser = await chromium.launch({
-    executablePath: process.env.RSNOTE_TEST_CHROME,
-    headless: true,
-  });
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage({ viewport: { width: 1020, height: 714 } });
     page.setDefaultTimeout(4000);
@@ -72,7 +69,9 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
       w.state.p = p;
       w.desktop = {
         community: async () => ({ items: [] }),
-        sample: (_, payload) => {
+        sample: async (operation, payload) => {
+          if (operation === 'status') return {};
+          w.sampleOperation = operation;
           w.request = payload;
           throw Error('test');
         },
@@ -135,6 +134,7 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
     await page.keyboard.press('Enter');
     assert.equal(await page.evaluate(() => (window as any).request), undefined);
     await page.click('[data-op=download]');
+    assert.equal(await page.evaluate(() => (window as any).sampleOperation), 'instrument');
     assert.equal(
       await page.evaluate(() => (window as any).request.key),
       await page.inputValue('#sample-public'),

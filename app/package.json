@@ -6,6 +6,7 @@
   "main": ".build/native/main.js",
   "type": "module",
   "scripts": {
+    "test:headless": "npm run compile && node tests/headless-smoke.ts",
     "test:creation": "npm run compile && node tests/creation.ts",
     "test:layout": "npm run compile && node tests/layout.ts",
     "test:zoom": "npm run compile && node tests/zoom.ts",

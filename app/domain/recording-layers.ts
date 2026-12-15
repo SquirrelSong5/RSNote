@@ -1,0 +1,143 @@
+import { voices } from './catalog.js';
+import { selectSample } from './multisample.ts';
+import { midi } from './pitch.ts';
+
+type Range = [number, number];
+export type RecordingLayer = {
+  articulation: string;
+  velocity: Range;
+  durationMs?: Range;
+  source: string;
+};
+export type RecordingRequest = {
+  pitch: number;
+  velocity: number;
+  articulation?: string;
+  durationMs?: number;
+};
+type Entry = { id?: string; root?: number; unpitched?: boolean; layer?: RecordingLayer };
+type Note = {
+  i: number;
+  k: number;
+  a: number;
+  articulation?: string;
+  tail?: { kind?: string; ticks: number };
+};
+
+export function validArticulation(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,47}$/u.test(value) &&
+    value === value.trim()
+  );
+}
+
+function validRange(value: unknown, min: number, max: number): value is Range {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((n) => Number.isFinite(n) && n >= min && n <= max) &&
+    value[0] <= value[1]
+  );
+}
+
+export function validRecordingLayer(value: unknown): value is RecordingLayer {
+  if (!value || typeof value !== 'object') return false;
+  const { articulation, velocity, durationMs, source } = value as RecordingLayer;
+  return (
+    validArticulation(articulation) &&
+    articulation !== 'legacy' &&
+    validRange(velocity, 0, 1) &&
+    (durationMs === undefined || validRange(durationMs, 1, 600000)) &&
+    typeof source === 'string' &&
+    !!source.trim() &&
+    source.length <= 512 &&
+    !/[\x00-\x1f]/.test(source)
+  );
+}
+
+export function recordingRequest(n: Note): RecordingRequest {
+  return {
+    pitch: midi(n.k, n.i),
+    velocity: n.a,
+    articulation: n.articulation ?? (n.tail?.kind === 'recording' ? 'natural' : undefined),
+    durationMs: n.tail === undefined ? undefined : n.tail.ticks * 100,
+  };
+}
+
+export function recordingTail({ pitch, durationMs }: RecordingRequest, actualMs: number) {
+  if (durationMs === undefined || !Number.isFinite(actualMs) || Math.round(actualMs) === durationMs)
+    return undefined;
+  return `MIDI ${pitch} · 实录 ${Math.round(actualMs)} ms，谱面 ${durationMs} ms，保留录音尾音`;
+}
+
+const contains = ([min, max]: Range, value: number) => min <= value && value <= max;
+const width = ([min, max]: Range) => max - min;
+const middle = ([min, max]: Range) => (min + max) / 2;
+
+export function usesRecording(
+  samples: readonly Entry[] | undefined,
+  i: number,
+  articulation?: string,
+) {
+  return (
+    articulation !== 'legacy' &&
+    (articulation !== undefined || !!samples?.some((s) => s.id === voices[i].id && s.layer))
+  );
+}
+
+export function selectRecording<T extends Entry>(
+  samples: readonly T[] | undefined,
+  i: number,
+  { pitch, velocity, articulation, durationMs }: RecordingRequest,
+) {
+  const entries = samples ?? [];
+  if (!usesRecording(entries, i, articulation)) {
+    const result = selectSample(entries, i, pitch);
+    return { ...result, legacyKind: result.kind, kind: 'legacy' as const, diagnostic: undefined };
+  }
+  const technique = articulation ?? 'natural';
+  const pitched = entries.filter(
+    (s) => s.id === voices[i].id && s.layer && s.root === pitch && !s.unpitched,
+  );
+  const performed = pitched.filter((s) => s.layer.articulation === technique);
+  const played = performed.filter((s) => contains(s.layer.velocity, velocity));
+  const matched = played.filter(({ layer }) =>
+    durationMs === undefined
+      ? layer.durationMs === undefined
+      : layer.durationMs !== undefined && contains(layer.durationMs, durationMs),
+  );
+  matched.sort(
+    ({ layer: a }, { layer: b }) =>
+      width(a.velocity) - width(b.velocity) ||
+      Math.abs(middle(a.velocity) - velocity) - Math.abs(middle(b.velocity) - velocity) ||
+      (a.durationMs && b.durationMs
+        ? width(a.durationMs) - width(b.durationMs) ||
+          Math.abs(middle(a.durationMs) - durationMs) - Math.abs(middle(b.durationMs) - durationMs)
+        : 0) ||
+      a.velocity[0] - b.velocity[0] ||
+      (a.durationMs?.[0] ?? 0) - (b.durationMs?.[0] ?? 0),
+  );
+  if (matched[0])
+    return {
+      kind: 'recording' as const,
+      sample: matched[0],
+      root: pitch,
+      shift: 0,
+      diagnostic: undefined,
+    };
+  const reason = !pitched.length
+    ? '音高'
+    : !performed.length
+      ? '奏法'
+      : !played.length
+        ? '力度'
+        : '时值';
+  return {
+    kind: 'missing' as const,
+    sample: undefined,
+    root: pitch,
+    shift: 0,
+    diagnostic: `缺实录层（${reason}）：${voices[i].id} · MIDI ${pitch} · ${technique} · 力度 ${velocity} · ${durationMs === undefined ? '自然尾音' : durationMs + ' ms'}`,
+  };
+}

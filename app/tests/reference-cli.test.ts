@@ -22,6 +22,7 @@ test('CLI 入口接受原曲的 --lyrics，拒绝重复、缺值和不适用的�
   });
   const call = (args: string[], fail = false) => {
     const result = spawnSync(process.execPath, [cli, ...args, '--json'], {
+      windowsHide: true,
       cwd,
       env: { ...process.env, RSNOTE_PROFILE: join(cwd, 'profile') },
       encoding: 'utf8',

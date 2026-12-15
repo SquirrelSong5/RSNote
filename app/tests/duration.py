@@ -1,7 +1,9 @@
 """Mouse-based duration, playback and file checks for the standalone editor."""
 from pathlib import Path
+import os, sys, json, wave, array
+if not os.environ.get('RSNOTE_TEST_CDP') or sys.argv[-1] != os.environ['RSNOTE_TEST_CDP']:
+    raise SystemExit('Run via npm run e2e with an isolated hidden Electron profile')
 from playwright.sync_api import sync_playwright
-import sys, json, wave, array
 out=Path('test-output/length')
 out.mkdir(parents=True,exist_ok=True)
 review=Path('test-output/shots')
@@ -32,7 +34,7 @@ def stretch(t,dt):
     x=box['x']+box['width']/2;y=box['y']+box['height']/2
     m.move(x,y);m.down();m.move(x+dt*z,y,steps=8);m.up()
 def kind(k):page.locator(f'[data-kind="{k}"]').click()
-def check(t,span):assert page.locator(f'[data-tick="{t}"]').first.get_attribute('data-span')==str(span)
+def check(t,span):assert page.locator(f'.ink-track[data-tick="{t}"]').first.get_attribute('data-span')==str(span)
 def export(ext,name):
     click('menu:0');click('export');page.select_option('#format',ext)
     submit()
@@ -66,6 +68,7 @@ def run():
     assert '6 次' in page.locator('#triggerDetails .disclosure-toggle').inner_text()
     kind('fade');page.locator('#triggerDetails .disclosure-toggle').click()
     assert page.locator('.planList div').count()==6
+    page.locator('.planList div').last.wait_for(state='visible')
     assert '14%' in page.locator('.planList div').last.inner_text()
     page.locator('#audition').click();page.wait_for_timeout(220);page.locator('#audition').click()
     page.wait_for_selector('#toast',state='hidden')
@@ -138,12 +141,14 @@ def run():
     colors=page.locator('.tone .instrumentMark').evaluate_all('els=>els.map(e=>e.getAttribute("stroke"))')
     assert len(set(paths))==len(set(colors))==20
     def tile_color(t):
-        return page.locator(f'[data-tick="{t}"]').first.evaluate("e=>e.style.getPropertyValue('--tone')")
-    assert tile_color(0)==colors[0] and tile_color(6)==colors[0]
+        return page.locator(f'.ink-track[data-tick="{t}"]').first.evaluate("e=>e.style.getPropertyValue('--tone')")
+    track_color=page.locator('.lane.focused').evaluate("e=>getComputedStyle(e).getPropertyValue('--tc').trim()")
+    assert track_color and tile_color(0)==track_color and tile_color(6)==track_color
     assert page.locator('[data-voice="2"]').get_attribute('data-tip').find('黏土块')>=0
     page.keyboard.press('Escape');click('arrange');click('fit');shot('彩色编排')
     assert page.locator('[data-r="0"] .clip path').count()==4
-    click('add')
+    page.locator('[data-a^="groupplus:"]').first.click()
+    page.locator('#popup [data-a^="inGroup:"]').click()
     assert sorted(page.locator('.bank .instrumentMark').evaluate_all('els=>els.map(e=>e.getAttribute("stroke"))'))==sorted(colors)
     assert page.locator('.bank small').all_text_contents()==labels
     assert page.locator('.bank .cube').count()==20

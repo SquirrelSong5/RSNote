@@ -2,7 +2,7 @@ import test from 'node:test';
 import { selectIcons } from './select-icons.ts';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { launchBrowser } from './headless.ts';
 import { readFileSync } from 'node:fs';
 import { wave } from '../domain/adapt-audio.ts';
 import { blank, clip, note, track, uid } from '../domain/score.js';
@@ -31,7 +31,7 @@ test(
           setup(builder) {
             builder.onLoad({ filter: /[\\/](workspace|media|projects|timeline)\.js$/ }, () => ({
               contents: `
-       export const render=()=>{}, head=render, autosave=render, viewWidth=render,
+       export const render=()=>{}, head=render, autosave=render, viewWidth=()=>800,
        chooseTrack=(r)=>window.state.focus=r, revealTrack=render, prepareMedia=render, D={};
      `,
             }));
@@ -39,10 +39,7 @@ test(
         },
       ],
     });
-    const browser = await chromium.launch({
-      executablePath: process.env.RSNOTE_TEST_CHROME,
-      headless: true,
-    });
+    const browser = await launchBrowser();
     try {
       const page = await browser.newPage({ viewport: { width: 1020, height: 714 } });
       page.setDefaultTimeout(4000);
@@ -69,13 +66,14 @@ test(
         Object.assign(state, { p: project, range: [10, 25], cursor: 18 });
         state.folded.add('弦乐');
       }, p);
-      const open = async (tab: number) => {
-        await page.evaluate((i) => (window as any).adaptDialog(undefined, i), tab);
+      const open = async (tool: 'fit' | 'health') => {
+        await page.evaluate((name) => (window as any).adaptDialog(name), tool);
         assert.equal(
-          await page.getAttribute('#adapt nav [aria-pressed=true]', 'id'),
-          'ad-tab' + tab,
+          await page.textContent('#dialog-title'),
+          tool === 'fit' ? '整曲变速与移调' : '音乐体检',
         );
-        assert.equal(await page.locator('#adapt section:visible').count(), 1);
+        assert.equal(await page.locator('#adapt nav').count(), 0);
+        assert.equal(await page.locator('#ad-apply').count(), Number(tool === 'fit'));
       };
       const close = () => page.keyboard.press('Escape');
       const shot = async (name: string) => {
@@ -94,7 +92,7 @@ test(
           ),
         );
       };
-      await open(0);
+      await open('fit');
       assert.match(await page.textContent('#ad-scope'), /全曲.*3 音/);
       assert.ok(await page.isHidden('#ad-gap'));
       await page.fill('#ad-speed', '1.4');
@@ -116,8 +114,22 @@ test(
         w.state.range = [10, 25];
         w.state.cursor = 18;
       });
-      await open(3);
-      assert.match(await page.textContent('#ad-issue0'), /伴奏 <远>.*零力度/);
+      await page.evaluate(async () => {
+        const w = window as any;
+        await w.undo(true);
+        if (w.state.p.bpm !== 125) throw Error('重做失败');
+        await w.undo();
+        w.state.p.tracks[1].mute = true;
+        w.state.range = [0, 1];
+        w.state.selected = [w.state.p.tracks[0].clips[0].ns[0].id];
+      });
+      await open('health');
+      await shot('health');
+      assert.match(await page.textContent('#ad-scope'), /全曲.*3 音/);
+      assert.match(
+        await page.textContent('#ad-issue0'),
+        /伴奏 <远>.*00:01\.9.*静音.*力度为 0.*播放时听不到/s,
+      );
       await page.click('#ad-issue0');
       assert.deepEqual(
         await page.evaluate(() => {
@@ -126,9 +138,14 @@ test(
         }),
         [1, 19, 0],
       );
-      await open(1);
-      assert.ok(await page.isDisabled('#ad-listen'));
-      await close();
+      assert.ok(
+        await page.evaluate(() => {
+          const { state } = window as any;
+          return (
+            state.selected[0] === state.p.tracks[1].clips[0].ns[0].id && !state.historyList.length
+          );
+        }),
+      );
       const data = wave({ data: new Float32Array(72000), sampleRate: 24000 });
       await page.evaluate(
         async (ref) => {
@@ -141,28 +158,13 @@ test(
           data: Buffer.from(data).toString('base64'),
         },
       );
-      await open(1);
-      assert.match(await page.textContent('#ad-scope'), /00:01.0.*00:02.5/);
-      assert.ok(await page.isDisabled('#ad-replace'));
-      await page.fill('#ad-refspeed', '0.5');
-      assert.match(await page.textContent('#ad-duration'), /1.5 → 3.0 秒/);
-      await page.click('#ad-listen');
-      await page.click('#ad-next');
-      assert.ok(await page.isHidden('.dfoot button:has-text("停止试听")'));
-      assert.match(await page.textContent('#ad-scope'), /00:02.5.*00:04.0/);
-      await page.click('#ad-range .disclosure-toggle');
-      await page.fill('#ad-end', '20');
-      assert.ok(await page.isDisabled('#ad-listen'));
-      assert.ok(await page.isDisabled('#ad-loop'));
-      await page.fill('#ad-end', '30');
-      assert.ok(await page.isEnabled('#ad-listen'));
-      await page.click('#ad-tab0');
+      await open('fit');
       await page.fill('#ad-pitch', '13');
       assert.ok(await page.isDisabled('#ad-apply'));
       await page.uncheck('#ad-sync');
       assert.ok(await page.isEnabled('#ad-apply'));
       await close();
-      await open(0);
+      await open('fit');
       assert.equal(await page.locator('dialog [data-a=dismiss]').count(), 1);
       assert.doesNotMatch(await page.textContent('#ad-metrics'), /→/);
       await shot('adapt');
@@ -192,6 +194,8 @@ test(
       assert.ok(await page.isChecked('#ad-grid'));
       await page.press('#ad-grid', 'ArrowLeft');
       assert.ok(await page.isChecked('#ad-exact'));
+      assert.ok(await page.isChecked('#ad-preserve'));
+      await page.press('#ad-preserve','Space');
       await page.press('#ad-phrases', 'Space');
       assert.ok(await page.isDisabled('#ad-gap'));
       await page.press('#ad-phrases', 'Space');
@@ -215,33 +219,14 @@ test(
       assert.equal(await page.inputValue('#ad-gap'), '13');
       await settle();
       await close();
-      for (const [i, name] of ['adapt', 'practice', 'analysis', 'health', 'ai'].entries()) {
-        if (!i) continue;
-        await open(i);
-        await shot(name);
-        if (i === 2) {
-          await page.click('#ad-analyze');
-          await page.waitForSelector('#ad-guide');
-          await fits();
-        }
-        await close();
-      }
       for (const theme of ['dark', 'light']) {
         await page.evaluate((s) => (document.documentElement.style.colorScheme = s), theme);
         await page.setViewportSize({ width: 360, height: 600 });
-        for (let i = 0; i < 5; i++) {
-          await open(i);
-          assert.equal(
-            await page
-              .locator('#adapt nav button')
-              .evaluateAll(
-                (buttons) => new Set(buttons.map((b) => b.getBoundingClientRect().top)).size,
-              ),
-            1,
-          );
+        for (const tool of ['fit', 'health'] as const) {
+          await page.setViewportSize({ width: 360, height: 600 });
+          await open(tool);
           await fits();
-          if ((theme === 'dark' && i === 0) || (theme === 'light' && i === 1))
-            await shot(theme + '-narrow');
+          await shot(theme + '-' + tool + '-narrow');
           for (const toggle of await page.locator('#adapt .disclosure-toggle:visible').all()) {
             await toggle.press('Enter');
             assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
@@ -249,7 +234,7 @@ test(
           }
           await settle();
           await fits();
-          if (i === 0) {
+          if (tool === 'fit') {
             await page.setViewportSize({ width: 1020, height: 1020 });
             await page.evaluate(() =>
               document.querySelector<HTMLButtonElement>('#ad-diagnostics button').click(),
@@ -309,46 +294,39 @@ test(
           await close();
         }
       }
-      await page.setViewportSize({ width: 360, height: 380 });
-      await open(1);
-      await page.fill('#ad-refspeed', '1.25');
-      await page.click('#ad-listen');
-      await page.click('.dfoot button:has-text("停止试听")');
-      await page.click('#ad-replace');
-      await page.waitForSelector('dialog[open]', { state: 'hidden' });
-      assert.ok(await page.evaluate(() => (window as any).state.p.ref.proxy));
-      await page.evaluate(() => (window as any).undo());
-      assert.ok(!(await page.evaluate(() => (window as any).state.p.ref.proxy)));
-      await open(4);
-      await page.fill('#ad-answer', 'bad');
-      await page.click('#ad-parse');
-      assert.match(await page.textContent('.dfoot output'), /JSON/);
-      await page.fill('#ad-answer', JSON.stringify({ notes: [{ t: 12, midi: 60 }] }));
-      await page.click('#ad-parse');
-      await fits();
-      assert.ok(await page.isEnabled('#ad-write'));
-      await page.click('#ad-next');
-      assert.ok(await page.isHidden('#ad-guide'));
-      assert.match(await page.inputValue('#ad-prompt'), /"start":25/);
+      await page.evaluate(() => {
+        const { state } = window as any;
+        for (const tr of state.p.tracks) for (const c of tr.clips) for (const n of c.ns) n.a = 1;
+      });
+      await open('health');
+      assert.match(await page.textContent('#adapt'), /未发现问题/);
+      await shot('healthy');
       await close();
-      await page.evaluate(() =>
-        (window as any).adaptDialog({
-          start: 2,
-          end: 8,
-          label: '人声',
-          analysis: { bpm: 125, chords: [], notes: [{ t: 3, midi: 60 }] },
-        }),
-      );
-      assert.match(await page.textContent('#ad-result'), /人声.*\nBPM 100 → 125/);
-      assert.match(await page.textContent('#ad-scope'), /00:00.2.*00:00.8/);
+      await page.evaluate(() => {
+        const { state } = window as any;
+        const base = state.p.tracks[0];
+        state.p.tracks = Array.from({ length: 9 }, (_, i) => ({
+          ...base,
+          name: '轨道' + (i + 1),
+          clips: [{ ...base.clips[0], id: 'c' + i, ns: [{ ...base.clips[0].ns[0], id: 'n' + i }] }],
+        }));
+        state.range = [15, 20];
+      });
+      await open('health');
       await fits();
-      await page.setViewportSize({ width: 900, height: 840 });
-      await shot('candidates');
-      await page.click('#ad-roll button');
-      assert.ok(await page.isDisabled('#ad-write'));
-      await page.click('#ad-roll button');
-      await page.click('#ad-write');
-      assert.equal(await page.evaluate(() => (window as any).state.p.tracks.length), 3);
+      assert.match(
+        await page.textContent('#ad-issue0'),
+        /轨道9.*00:00\.0.*同一刻触发 9 次.*听感提醒.*轨道1、轨道2、轨道3等 8 轨/s,
+      );
+      await shot('cross-track');
+      await page.click('#ad-issue0');
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const { focus, selected, cursor } = (window as any).state;
+          return [focus, selected, cursor];
+        }),
+        [8, ['n8'], 0],
+      );
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

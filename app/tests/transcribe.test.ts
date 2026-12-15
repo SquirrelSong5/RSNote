@@ -85,7 +85,7 @@ function midi(tempoTick = 50) {
     ...row(0, 193, 32, 25, 145, 40, 72, 50, 129, 40, 0),
   ]);
 }
-test('independent Skill installs, source timing, staged arrangement and build budget', async (t) => {
+test('independent Skill installs, source timing, staged arrangement and build materials', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'rsnote skill-'));
   if (!process.env.RSNOTE_KEEP_SKILL_TEST)
     t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -104,6 +104,7 @@ test('independent Skill installs, source timing, staged arrangement and build bu
   };
   function call(args: string[], fail = false, exe = cli) {
     const r = spawnSync(exe, exe === cli ? [...args, '--json'] : args, {
+      windowsHide: true,
       env,
       cwd: dir,
       encoding: 'utf8',
@@ -277,7 +278,13 @@ test('independent Skill installs, source timing, staged arrangement and build bu
     map.notes.map(({ id, ...note }) => note),
   );
   assert.deepEqual(inspect('slow.rsn'), slow);
-  const d = diag('map.rsn', '--build');
+  assert.equal(map.notes[0].midi,45);
+  const extended=(file:string)=>{
+    const out='extended-'+file;
+    call(['build','configure',file,'--range','extended','--out',out]);
+    return out;
+  };
+  const d = diag(extended('map.rsn'), '--build');
   assert.equal(d.lead.outsideCurrentVoice, 1);
   assert.equal(d.build.matches, true);
   assert.equal(d.build.materials.note_block, 4);
@@ -355,42 +362,9 @@ test('independent Skill installs, source timing, staged arrangement and build bu
   assert.equal(inspect('audio.rsn').notes.length, 0);
   call(['import', 'ref.wav', '--into', 'pair.rsn', '--out', 'mix.rsn']);
   const bounds = ['--start', '10', '--end', '30'];
-  call(['stems', 'audio.rsn', '--stem', 'melody', ...bounds, '--analyze', '--out', 'band.wav']);
-  call([
-    'adapt',
-    'preview',
-    'audio.rsn',
-    ...bounds,
-    '--speed',
-    '0.8',
-    '--loops',
-    '2',
-    '--out',
-    'slow.wav',
-  ]);
-  const cand = call(['adapt', 'analyze', 'audio.rsn', ...bounds, '--out', 'raw.json']);
-  assert.ok(cand.notes.length >= 2 && cand.notes[0].t >= 10);
-  writeFileSync(
-    path('checked.json'),
-    JSON.stringify({ revision: cand.revision, notes: [cand.notes[0]] }),
-  );
-  const write = [
-    'adapt',
-    'write',
-    'audio.rsn',
-    '--file',
-    'checked.json',
-    '--mode',
-    'melody',
-    '--voice',
-    'harp',
-    '--revision',
-    cand.revision,
-  ];
-  call([...write, '--dry-run']);
-  call([...write, '--out', 'take.rsn']);
-  assert.equal(inspect('take.rsn', 2).notes.length, 1);
-  call(['adapt', 'write', 'mix.rsn', '--file', 'checked.json', '--dry-run'], true);
+  call(['stems', 'audio.rsn', '--stem', 'melody', ...bounds, '--out', 'band.wav']);
+  call(['import', 'song.nbs', '--track', '2', '--into', 'audio.rsn', '--out', 'take.rsn']);
+  assert.ok(inspect('take.rsn', 2).notes.length);
   for (const mix of ['ref', 'mix', 'score'])
     call([
       'export',
@@ -414,15 +388,18 @@ test('independent Skill installs, source timing, staged arrangement and build bu
   call([...edit, '--out', 'trial.rsn']);
   call([...edit, '--out', 'trial.rsn'], true);
   assert.equal(inspect('lead.rsn').revision, rev);
-  const trial = diag('trial.rsn', '--build', '--start', '0', '--end', '24');
+  assert.match(
+    call(['build', 'materials', 'trial.rsn', '--range', 'vanilla', '--mode', 'natural'], true),
+    /第 1 轨 .*第 0 刻 .*MIDI 45 .*原版调音超出范围/,
+  );
+  const trial = diag(extended('trial.rsn'), '--build', '--start', '0', '--end', '24');
   assert.ok(trial.audibleHits > trial.lead.visibleNotes);
   assert.equal(trial.build.matches, true);
-  assert.equal(call(['build', 'materials', 'trial.rsn', '--mode', 'natural']).hits, 2);
-  assert.ok(existsSync(path('slow.wav')));
+  assert.equal(call(['build', 'materials', 'extended-trial.rsn', '--mode', 'natural']).hits, 2);
+  assert.ok(existsSync(path('band.wav')));
   console.log({
     rows: map.tracks.length,
     duration: map.notes[0].source.duration,
-    detected: cand.notes.map((n) => [n.t, n.midi]),
     hits: d.audibleHits,
     blocks: d.build.blockCount,
     trial: trial.audibleHits,

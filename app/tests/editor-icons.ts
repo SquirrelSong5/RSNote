@@ -1,4 +1,4 @@
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -8,7 +8,7 @@ mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/icons-'));
 console.log(dir);
 writeFileSync(join(dir, 'preferences.json'), JSON.stringify({ directory: dir, auto: false }));
-const app = await _electron.launch({ args: ['.', '--user-data-dir=' + dir] });
+const app = await launchElectron({ profile: dir });
 try {
   const p = await app.firstWindow();
   p.setDefaultTimeout(9000);
@@ -44,7 +44,8 @@ try {
   await p.waitForSelector('#grid');
   await p.waitForSelector('#toast', { state: 'hidden' });
   await toggle('#transport [data-a=play]', true);
-  for (const a of ['adapt:0', 'optimize', 'engineering']) {
+  for (const a of ['adapt:fit', 'engineering']) {
+    if (a === 'adapt:fit') await click('menu:1');
     await click(a);
     await p.waitForSelector('dialog[open]');
     if (a === 'engineering') {
@@ -60,7 +61,7 @@ try {
       assert.equal(await p.locator('.support-grid svg:visible').count(), 1);
       await p.keyboard.press('Escape');
       await p.waitForSelector('#support-menu', { state: 'hidden' });
-    } else await check(a === 'optimize' ? '#op-a' : '#ad-before', 'speaker');
+    } else await check('#ad-before', 'speaker');
     await shot(a.split(':')[0]);
     await p.keyboard.press('Escape');
     await p.waitForSelector('dialog[open]', { state: 'hidden' });

@@ -1,4 +1,7 @@
 export const icons: Record<string, string> = {
+  layers: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  alert: 'M12 3 2 21h20L12 3Zm0 6v5m0 3v.1',
+  sampleHead: 'M3 6l9-4 9 4v12l-9 4-9-4zM3 6l9 4 9-4M12 10v12M5 11v2m4 0v2',
   arrange: 'M3 4h9v4H3zM15 4h6v4h-6zM7 11h13v3H7zM3 17h12v3H3z',
   more: 'M5 12h.1M12 12h.1M19 12h.1',
   left: 'M20 12H4m7-7-7 7 7 7',
@@ -37,6 +40,7 @@ export const icons: Record<string, string> = {
   keys: 'M2 5h20v14H2zM7 5v14m5-14v14m5-14v14M6 5v8m7-8v8',
   note: 'M9 17V5l11-2v12M9 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   flag: 'M5 21V3h13l-3 5 3 5H5',
+  eyeOff: 'M3 3l18 18M4 7Q2 9 2 12q8 11 15 6M8 5q8-3 14 7l-2 3M9 10a3 3 0 0 0 4 5',
   eye: 'M2 12Q12-3 22 12 12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
 };
 export const ic = (n: string, w = 17) =>

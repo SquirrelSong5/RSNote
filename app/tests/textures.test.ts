@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { zipSync } from 'fflate';
 import { voices } from '../domain/catalog.js';
 import { assets, mediaAt, textures, packVersion } from '../native/minecraft.js';
+import { fetchBytes, manifest, transfer, type AssetProgress } from '../native/asset-transfer.ts';
 
 type Files = Map<string, Uint8Array>;
 type Jar = Record<string, Uint8Array>;
@@ -86,6 +87,38 @@ function serve(files: Files, id: string, format: PackFormat, images: Jar, jarId 
   );
 }
 
+test('材质进度使用实际分块和可比长度，压缩响应不误用传输长度', async (t) => {
+  setup(t);
+  for (const encoded of [false, true]) {
+    const log: AssetProgress[] = [];
+    globalThis.fetch = async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(30));
+            controller.enqueue(new Uint8Array(70));
+            controller.close();
+          },
+        }),
+        {
+          headers: encoded
+            ? { 'content-encoding': 'gzip', 'content-length': '25' }
+            : { 'content-length': '100' },
+        },
+      );
+    await fetchBytes(
+      manifest,
+      undefined,
+      undefined,
+      undefined,
+      transfer((p) => log.push(p), '列表'),
+    );
+    assert.ok(log.some((p) => p.received === 30));
+    assert.equal(log.at(-1).received, 100);
+    assert.equal(log.at(-1).total, encoded ? undefined : 100);
+  }
+});
+
 test('version-specific original faces, instrument bases and offline reuse', async (t) => {
   const { root, files, requests } = setup(t);
   const id = '26.1.2';
@@ -115,7 +148,14 @@ test('version-specific original faces, instrument bases and offline reuse', asyn
     { data_major: 90, data_minor: 1, resource_major: 84, resource_minor: 0 },
     images,
   );
-  await assets(root, 'cache', id);
+  const log: AssetProgress[] = [];
+  await assets(root, 'cache', id, root, (progress: AssetProgress) => log.push(progress));
+  const size = files.get('https://piston-meta.mojang.com/client.jar').length;
+  assert.ok(log.some((p) => p.stage === '下载音色' && p.received === 4 && p.total === 4));
+  assert.ok(
+    log.some((p) => p.stage === '下载客户端 JAR' && p.received === size && p.total === size),
+  );
+  assert.deepEqual(log.at(-1), { stage: '正在解压材质' });
   files.clear();
   requests.length = 0;
   const status = await assets(root, 'status', undefined);

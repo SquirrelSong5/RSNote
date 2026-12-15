@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import { pcm } from '../cli/audio.js';
 import { blank, track, clip, note, uid } from '../domain/score.js';
 import { Drafts } from '../native/storage.js';
@@ -61,7 +61,7 @@ await new Drafts(join(profile, 'drafts')).write({
   project,
   view: { z: 16, writing: false },
 });
-const app = await _electron.launch({ args: [dir, '--user-data-dir=' + profile] });
+const app = await launchElectron({ source: dir, profile });
 try {
   const page = await app.firstWindow();
   const errors: string[] = [];
@@ -160,7 +160,10 @@ try {
     );
     writeFileSync(join(dir, key + '.json'), JSON.stringify(data, null, 2));
     const { rows, icons, strips, stack, grids } = data;
-    assert.ok(rows.every((r) => Math.abs(r[3] - rows[2][3]) < 0.1));
+    const headings = await page.locator('#axis .ruler, #axis .tr:has(.labels), #axis .fx-compact, #trackList .aux')
+      .evaluateAll(els => els.map(el => el.getBoundingClientRect().height));
+    assert.ok(headings.length >= 4 && headings.every(h => h === 32), String(headings));
+    assert.ok(rows.every((r,i) => Math.abs(r[3] - (key === 'empty' && i === 1 ? 32 : rows[2][3])) < 0.1));
     assert.ok(icons.every((r) => r[0] === icons[2][0]));
     assert.ok(strips.every((r) => r[0] === strips[2][0] && r[2] === strips[2][2]));
     assert.ok(grids[0].length);
@@ -222,17 +225,58 @@ try {
   await zoomPan('write-zoom');
   await setup(1024, 720, false, 16, true, true);
   await measure('empty');
+  const group = page.locator('.group-rail').first();
+  const fill = () => group.evaluate(el => getComputedStyle(el).backgroundColor);
+  const idle = await fill();
+  await group.locator('span').hover();
+  const background = await fill();
+  assert.notEqual(background, idle);
+  for (const target of ['small', 'button:nth-child(2)', 'button:nth-child(3)', 'button:nth-child(4)']) {
+    await group.locator(target).hover();
+    assert.equal(await fill(), background);
+  }
+  const plus = group.locator('button:nth-child(2)');
+  await plus.click();
+  const popup = page.locator('#popup');
+  const width = async () => (await popup.boundingBox()).width;
+  assert.ok(await width() < 145);
+  assert.equal(await popup.locator('kbd').count(), 0);
+  await page.keyboard.press('Escape');
+  assert.ok(await plus.evaluate(el => el === document.activeElement));
+  assert.equal(await group.locator('button:first-child').getAttribute('aria-expanded'), 'true');
+  await page.click('[data-a="menu:0"]');
+  assert.ok(await popup.locator('kbd').count());
+  await page.keyboard.press('ArrowLeft');
+  const helpWidth = await width();
+  await page.keyboard.press('ArrowLeft');
+  assert.ok(await width() > helpWidth);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await width(), helpWidth);
+  await page.keyboard.press('Escape');
+  const wrapped = await page.evaluate(async () => {
+    const path = './dom.js';
+    const { pop } = await import(path);
+    pop(innerWidth - 1, innerHeight - 1, [['test', '长菜单项'.repeat(45), 'Ctrl+Shift+Z']]);
+    const button = document.querySelector<HTMLElement>('#popup button');
+    const bounds = button.getBoundingClientRect();
+    return button.scrollHeight <= button.clientHeight && button.scrollWidth <= button.clientWidth &&
+      bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight;
+  });
+  assert.ok(wrapped);
+  await page.keyboard.press('Escape');
   await setup(1024, 720, false, 4, false);
   await measure('arrange-light');
   await page.evaluate(() => {
     const { s, render } = window as any;
     s.p.tracks[1].group = s.p.tracks[2].group = '节奏';
+    // Keep the event inside the final few pixels even as the sidebar width changes.
+    s.z=(document.querySelector('#ruler').clientWidth - 4)/47;
     s.p.stage = [{ t: 47, kind: 'pulse', level: 6 }];
     render();
   });
   const edge = await measure('grouped');
   const pin = await page.locator('.fx-pin').boundingBox();
-  assert.equal(pin.x, edge.strips[1][0] + 47 * edge.z);
+  assert.ok(Math.abs(pin.x - edge.strips[1][0] - 47 * edge.z)<.02);
   assert.ok(edge.stack[0][0][0] < pin.x);
   await page.locator('.fx-hit').click();
   assert.equal(await editor.locator('[name=t]').inputValue(), '47');
@@ -255,7 +299,8 @@ try {
   const h = await page
     .locator('.effects,.trackRows .lane')
     .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
-  assert.ok(h.every((n) => Math.abs(n - h[0]) < 0.1));
+  assert.equal(h[0], 32);
+  assert.ok(h.slice(1).every((n) => n >= 54 && Math.abs(n - h[1]) < 0.1));
   assert.deepEqual(errors, []);
 } finally {
   await app.close();

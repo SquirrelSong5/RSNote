@@ -1,4 +1,4 @@
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -24,7 +24,7 @@ await new Drafts(join(dir, 'drafts')).write({
   project,
   view: { z: 18, writing: true },
 });
-const app = await _electron.launch({ args: ['.', '--user-data-dir=' + dir] });
+const app = await launchElectron({ profile: dir });
 try {
   const p = await app.firstWindow();
   p.setDefaultTimeout(6000);
@@ -155,7 +155,7 @@ try {
     assert.deepEqual(s.tracks.slice(1), original.slice(1));
     assert.ok(s.tracks[0].clips.every((c) => c.ns.every((n) => n.i === 2)));
     assert.match(await brush.innerText(), /长笛/);
-    assert.match(await p.locator('[data-a="instrument:0"]').innerText(), /长笛/);
+    assert.match(await p.locator('#trackList [data-r="0"] .voice').innerText(), /长笛/);
     assert.equal(s.history, 1);
     await click('undo');
     assert.deepEqual((await inspect()).tracks, original);
@@ -170,7 +170,8 @@ try {
   await p.click('[data-preview="3"]');
   await voice(3).focus();
   await p.keyboard.press('Enter');
-  await mouse.click(grid.x + 18 * 26.5, grid.y + (12.5 * grid.height) / 25);
+  const middle = await p.locator('[data-midi="66"]').boundingBox();
+  await mouse.click(grid.x + 18 * 26.5, middle.y + middle.height / 2);
   assert.equal(await p.locator('[data-tick="26"]').getAttribute('data-voice-name'), '吉他');
   await p.waitForFunction(() => {
     const { starts } = window as any;
@@ -196,11 +197,14 @@ try {
   await brush.click();
   await checkMenu();
   await shot('narrow-menu');
-  await p.setViewportSize({ width: 1020, height: 575 });
+  // The compact picker fits 575px. Exercise scrolling with an overflowing picker.
+  await p.setViewportSize({ width: 1020, height: 450 });
+  await p.waitForFunction(()=>{const el=document.querySelector('.dbody');return el.scrollHeight>el.clientHeight});
   await p.locator('#brush-menu').hover();
+  const beforeWheel = (await inspect()).y;
   await mouse.wheel(0, 300);
   await p.waitForFunction(() => document.querySelector('.dbody').scrollTop > 0);
-  assert.equal((await inspect()).y, 0);
+  assert.equal((await inspect()).y, beforeWheel);
   await p.keyboard.press('Escape');
   await p.setViewportSize({ width: 1020, height: 660 });
   await click('pencil');
@@ -244,14 +248,14 @@ try {
   for (const writing of [true, false]) {
     if (!writing) await click('arrange');
     const area = writing ? '#lower' : '.trackRows';
-    const obj = writing ? '[data-tick="6"]' : '[data-r="0"] .clip';
+    const obj = writing ? '.ink-track[data-tick="6"]' : '[data-r="0"] .clip';
     const strip = writing ? '#grid' : '.laneInner';
     const header = writing ? '.pkey' : '[data-r="1"] .rail';
     const initial = await inspect();
     await shot(writing ? 'roll-start' : 'arrange-start');
     await p.locator(obj).first().hover();
     await mouse.wheel(0, 48);
-    await p.waitForFunction((a) => document.querySelector(a).scrollTop >= 47, area);
+    await p.waitForFunction(({a,y}) => document.querySelector(a).scrollTop >= y+47, {a:area,y:initial.y});
     const top = (await inspect()).y;
     await mouse.move(writing ? 250 : 90, 260);
     await mouse.wheel(0, 24);
@@ -265,12 +269,12 @@ try {
     await p.keyboard.up('Shift');
     await p.waitForFunction(() => (window as any).state.scroll > 0);
     const shifted = (await inspect()).x;
-    assert.ok(Math.abs(shifted - (60 * top) / 48) < 1);
+    assert.ok(Math.abs(shifted - (60 * (top-initial.y)) / 48) < 1);
     await mouse.wheel(42, 0);
     await p.waitForFunction((shifted) => (window as any).state.scroll > shifted, shifted);
     const moved = await inspect();
-    assert.ok(Math.abs(moved.y - 1.5 * top) < 1);
-    assert.ok(Math.abs(moved.x - (102 * top) / 48) < 1);
+    assert.ok(Math.abs(moved.y - initial.y - 1.5 * (top-initial.y)) < 1);
+    assert.ok(Math.abs(moved.x - (102 * (top-initial.y)) / 48) < 1);
     await shot(writing ? 'roll-moved' : 'arrange-moved');
     console.log({ writing, from: [initial.x, initial.y], to: [moved.x, moved.y], max: moved.max });
     assert.equal(moved.cursor, initial.cursor);
@@ -279,7 +283,8 @@ try {
     await dispatch(header, { shiftKey: true, deltaX: 12, deltaY: 12 });
     assert.equal((await inspect()).x, moved.x + 12);
     await dispatch(strip, { deltaY: -1, deltaMode: 2 });
-    assert.equal((await inspect()).y, 0);
+    assert.equal((await inspect()).y, Math.max(0,moved.y+32-await p.locator(area).evaluate(el=>el.clientHeight)));
+    await dispatch(strip,{deltaY:-1e6});
     for (let i = 0; i < 4; i++) await dispatch(strip, { deltaY: 0.25, deltaX: 0.25 });
     assert.ok(Math.abs((await inspect()).y - 1) < 0.5);
     assert.equal((await inspect()).x, moved.x + 13);
@@ -305,12 +310,13 @@ try {
     assert.ok(
       Math.abs((590 - origin.x + 38) / initial.z - (590 - origin.x + scaled.x) / scaled.z) < 0.1,
     );
+    if (writing) await p.locator('[data-midi="64"]').evaluate(el=>el.scrollIntoView({block:'center'}));
     const first = await center(obj);
-    const last = await center(writing ? '[data-tick="12"]' : '[data-r="1"] .clip');
+    const last = await center(writing ? '.ink-track[data-tick="12"]' : '[data-r="1"] .clip');
     const anchor = await p
       .locator(writing ? '[data-a="hear:17"]' : '[data-r="0"] .rail')
       .boundingBox();
-    assert.ok(Math.abs(anchor.y + anchor.height / 2 - first.y) < 2);
+    assert.ok(writing ? anchor.y<=first.y && first.y<anchor.y+anchor.height : Math.abs(anchor.y + anchor.height / 2 - first.y) < 2);
     const empty = { x: writing ? origin.x + 5 : origin.x + origin.width - 35, y: first.y + 3 };
     await drag(last, empty);
     const picked = async () => (writing ? (await inspect()).selected : (await inspect()).clips);
@@ -341,6 +347,96 @@ try {
   await p.waitForSelector('#grid');
   assert.deepEqual((await inspect()).tracks, original);
   console.log('Reopened mixed track unchanged');
+
+  await p.setViewportSize({ width: 1360, height: 850 });
+  const firstName = p.locator('#trackList [data-r="0"] .name b');
+  const second = p.locator('#trackList [data-r="1"] .rail');
+  const popup = p.locator('#popup');
+  const change = popup.locator('[data-a="instrument:1"]');
+  const options = second.locator('.options');
+  for (const view of ['write', 'arrange']) {
+    await click(view);
+    const voiceInfo = second.locator('.voice');
+    const style = () =>
+      voiceInfo.evaluate((el) => {
+        const css = getComputedStyle(el);
+        return [css.color, css.textDecorationLine, css.backgroundColor];
+      });
+    await firstName.click();
+    const normal = await style();
+    await voiceInfo.hover();
+    assert.deepEqual(await style(), normal);
+    assert.equal(await second.locator('button').count(), view === 'write' ? 4 : 3);
+    assert.equal(
+      await second
+        .locator('.voice, .instrument')
+        .evaluateAll((els) =>
+          els.some((el) =>
+            el.closest('button, [role=button], [data-a], [data-tip], [title], [tabindex]:not(.rail)'),
+          ),
+        ),
+      false,
+    );
+    assert.equal(await second.getAttribute('tabindex'),'0');
+    for (const part of ['.voice span', '.voice small', '.instrumentMark', '.cube']) {
+      await firstName.click();
+      assert.equal((await inspect()).focus, 0);
+      // The cube is decorative and lets pointer events pass through to its parent.
+      const box = await second.locator(part).first().boundingBox();
+      await mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      assert.equal((await inspect()).focus, 1);
+      assert.ok(await popup.isHidden());
+      assert.equal(await p.locator('dialog[open]').count(), 0);
+    }
+    await firstName.click();
+    await second.locator('.instrument').click({ button: 'right' });
+    assert.ok(await change.isVisible());
+    await p.keyboard.press('Escape');
+    await firstName.click();
+    await options.click();
+    assert.equal((await inspect()).focus, 1);
+    assert.deepEqual(
+      await popup.locator('button').evaluateAll((buttons) => buttons.map((b) => b.dataset.a)),
+      ['trackname', 'adapt:health', 'group', 'droptrack'],
+    );
+    await shot(view + '-more');
+    await p.keyboard.press('Escape');
+    assert.ok(await options.evaluate((b) => b === document.activeElement));
+    for (const key of ['Shift+F10', 'ContextMenu']) {
+      await firstName.click();
+      await options.press(key);
+      assert.ok(await change.isVisible());
+      assert.equal((await inspect()).focus, 1);
+      await p.keyboard.press('Escape');
+      assert.ok(await options.evaluate((b) => b === document.activeElement));
+    }
+    await firstName.click();
+    await second.locator('.voice small').click({ button: 'right' });
+    assert.equal((await inspect()).focus, 1);
+    await shot(view + '-context');
+    await change.click();
+    assert.match(await p.innerText('#dialog-title'), /整轨换音色.*伴奏 1/);
+    await p.click('[data-sound="4"]');
+    await p.click('dialog [type=submit]');
+    const changed = await inspect();
+    assert.equal(changed.tracks[1].i, 4);
+    assert.ok(changed.tracks[1].clips.every((c) => c.ns.every((n) => n.i === 4)));
+    assert.deepEqual(
+      changed.tracks.filter((_, i) => i !== 1),
+      original.filter((_, i) => i !== 1),
+    );
+    await shot(view + '-changed');
+    await click('undo');
+    assert.deepEqual((await inspect()).tracks, original);
+    for (const action of ['mute', 'solo']) {
+      await click(action + ':1');
+      assert.equal((await inspect()).tracks[1][action], true);
+      await click('undo');
+      assert.deepEqual((await inspect()).tracks, original);
+    }
+    await firstName.click();
+    console.log(view, 'track selection, context menu, more, voice, undo, mute and solo passed');
+  }
   assert.deepEqual(errors, []);
 } finally {
   await app.close();

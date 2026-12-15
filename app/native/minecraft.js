@@ -1,74 +1,18 @@
 import { unzipSync } from 'fflate';
-import { createHash } from 'node:crypto';
+import { fetchBytes, manifest, sounds, transfer } from './asset-transfer.ts';
 import { join } from 'node:path';
 import { readFile, readdir } from 'node:fs/promises';
 import { supportCatalog, supportById, supportError, supportFaces } from '../domain/support.ts';
 import { voices } from '../domain/catalog.js';
 import { atomic } from './storage.js';
 
-const manifest = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const valid = (v) =>
   typeof v === 'string' && /^(1\.(1[4-9]|2[01])|2[6-9]\.\d{1,2})(\.\d{1,2})?$/.test(v);
-async function fetchBytes(url, sha, size, limit = 8 * 1024 * 1024) {
-  if (
-    !/^https:\/\/(piston-meta\.mojang\.com|piston-data\.mojang\.com|resources\.download\.minecraft\.net)\//.test(
-      url,
-    ) ||
-    size > limit ||
-    (url !== manifest && !/^[a-f0-9]{40}$/.test(sha))
-  )
-    throw Error('资源地址或摘要无效');
-  const response = await fetch(url, {
-    redirect: 'error',
-    signal: AbortSignal.timeout(size > 16 * 1024 * 1024 ? 600000 : 120000),
-  });
-  if (!response.ok) throw Error('官方资源请求失败 ' + response.status);
-  const chunks = [];
-  let total = 0;
-  for await (const part of response.body) {
-    total += part.length;
-    if (total > limit) throw Error('资源过大');
-    chunks.push(part);
-  }
-  const data = Buffer.concat(chunks);
-  if ((size && total !== size) || (sha && createHash('sha1').update(data).digest('hex') !== sha))
-    throw Error('资源校验失败，请重试');
-  return data;
-}
-async function versions() {
-  const data = JSON.parse(await fetchBytes(manifest));
+async function versions(report = undefined) {
+  const data = JSON.parse(
+    await fetchBytes(manifest, undefined, undefined, undefined, transfer(report, '下载版本列表')),
+  );
   return data.versions.filter((v) => v.type === 'release' && valid(v.id));
-}
-async function sounds(idx) {
-  const { objects } = JSON.parse(await fetchBytes(idx.url, idx.sha1, idx.size, 32 * 1024 * 1024));
-  function object(name) {
-    const { hash, size } = objects['minecraft/' + name] ?? {};
-    if (!hash) throw Error('官方索引缺少 ' + name);
-    return fetchBytes(
-      'https://resources.download.minecraft.net/' + hash.slice(0, 2) + '/' + hash,
-      hash,
-      size,
-    );
-  }
-  const events = JSON.parse(await object('sounds.json'));
-  const bank = {},
-    missing = [];
-  for (let j = 0; j < voices.length; j += 4) {
-    await Promise.all(
-      voices.slice(j, j + 4).map(async ({ id }) => {
-        const s = events['block.note_block.' + id]?.sounds[0];
-        if (!s) {
-          missing.push(id);
-          return;
-        }
-        const data = await object('sounds/' + (s.name ?? s).replace(/^minecraft:/, '') + '.ogg');
-        if (data.toString('ascii', 0, 4) !== 'OggS') throw Error('无效音频');
-        bank[id] = data.toString('base64');
-      }),
-    );
-  }
-  if (!bank.harp) throw Error('该版本缺少基础音色');
-  return { bank, missing };
 }
 
 // Vanilla texture stems in side, top, front order. Shared faces reference the same PNG.
@@ -222,22 +166,29 @@ function resourceFormat(format) {
   const resource = format?.resource;
   return pack(resource?.major !== undefined ? [resource.major, resource.minor] : resource);
 }
-async function download(version, cached) {
-  const item = (await versions()).find((v) => v.id === version);
+async function download(version, cached, report) {
+  const item = (await versions(report)).find((v) => v.id === version);
   if (!item) throw Error('请选择受支持的 Java 正式版');
-  const meta = JSON.parse(await fetchBytes(item.url, item.sha1));
+  const meta = JSON.parse(
+    await fetchBytes(item.url, item.sha1, item.size, undefined, transfer(report, '下载版本信息')),
+  );
   if (meta.id !== version) throw Error('资源版本不匹配');
   const audio = cached?.bank
     ? { bank: cached.bank, missing: cached.missing ?? [] }
-    : await sounds(meta.assetIndex);
+    : await sounds(meta.assetIndex, report);
   const client = meta.downloads.client;
   const pngPaths = texturePaths(version);
-  const files = unzipSync(
-    await fetchBytes(client.url, client.sha1, client.size, 128 * 1024 * 1024),
-    {
-      filter: (f) => (f.name === 'version.json' || pngPaths.has(f.name)) && f.originalSize < 131072,
-    },
+  const jar = await fetchBytes(
+    client.url,
+    client.sha1,
+    client.size,
+    128 * 1024 * 1024,
+    transfer(report, '下载客户端 JAR'),
   );
+  report?.({ stage: '正在解压材质' });
+  const files = unzipSync(jar, {
+    filter: (f) => (f.name === 'version.json' || pngPaths.has(f.name)) && f.originalSize < 131072,
+  });
   const info = files['version.json'] ? JSON.parse(Buffer.from(files['version.json'])) : {};
   // Early Java releases append a build hash to the version inside the JAR.
   if (info.id !== undefined && String(info.id).replace(/\s*\/\s*[a-f0-9]{32}$/i, '') !== version)
@@ -344,7 +295,7 @@ export async function mediaAt(dir, legacy = dir, game) {
     missing: source?.missing ?? [],
   };
 }
-export async function assets(dir, action, id, legacy = dir) {
+export async function assets(dir, action, id, legacy = dir, report = undefined) {
   const folder = join(dir, 'versions');
   if (action === 'list') return (await versions()).map((v) => v.id);
   if (action === 'use' || action === 'cache' || action === 'refresh') {
@@ -360,7 +311,7 @@ export async function assets(dir, action, id, legacy = dir) {
         !cached.images ||
         !Object.hasOwn(cached, 'packVersion')
       )
-        await atomic(path, JSON.stringify(await download(id, cached)));
+        await atomic(path, JSON.stringify(await download(id, cached, report)));
     }
     if (id === 'local' && !(await read(join(legacy, 'media.json')))?.bank)
       throw Error('尚无本地素材包');

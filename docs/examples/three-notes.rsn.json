@@ -1,0 +1,57 @@
+{
+  "format": "RSNote-prototype-1",
+  "schema": 1,
+  "project": {
+    "id": "ab005fae-4137-498b-a047-554eed141e88",
+    "revision": "11442f54-3011-4171-b663-df40f3484c19",
+    "name": "片头试音 · 三个 A",
+    "gameVersion": "26.1.2",
+    "buildRange": "heads",
+    "buildLayout": "straight",
+    "tracks": [
+      {
+        "name": "竖琴",
+        "i": 0,
+        "mute": false,
+        "solo": false,
+        "clips": [
+          {
+            "id": "1b",
+            "a": 0,
+            "b": 40,
+            "ns": [
+              {
+                "id": "a28a64a0-5b36-48cc-83a5-9c68d0f562f0",
+                "t": 0,
+                "i": 0,
+                "k": -9,
+                "a": 1
+              },
+              {
+                "id": "a28a64a0-5b36-48cc-83a5-9c68d0f562f1",
+                "t": 12,
+                "i": 0,
+                "k": 15,
+                "a": 1
+              },
+              {
+                "id": "a28a64a0-5b36-48cc-83a5-9c68d0f562f2",
+                "t": 24,
+                "i": 0,
+                "k": 39,
+                "a": 1
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "ref": null,
+    "lyrics": [],
+    "marks": [],
+    "bpm": 100,
+    "meter": 4,
+    "origin": 0,
+    "shift": 0
+  }
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "flute",
+    "root": 60,
+    "file": "录音/flute-C4-sustain.wav",
+    "name": "长笛 C4 持续",
+    "license": "待替换为自有录音授权、演奏者和署名",
+    "layer": {
+      "articulation": "sustain",
+      "velocity": [0, 1],
+      "source": "待替换为普通持续奏原录音编号"
+    }
+  },
+  {
+    "id": "flute",
+    "root": 60,
+    "file": "录音/flute-C4-air-tone.wav",
+    "name": "长笛 C4 气音",
+    "license": "待替换为自有录音授权、演奏者和署名",
+    "layer": {
+      "articulation": "air-tone",
+      "velocity": [0, 1],
+      "source": "待替换为 C4 指法实际气音原录音编号"
+    }
+  }
+]

@@ -1,16 +1,12 @@
-import { _electron } from 'playwright-core';
-import { mkdtempSync, mkdirSync, copyFileSync } from 'node:fs';
+import { launchElectron, useTestMedia } from './headless.ts';
+import { mkdtempSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import assert from 'node:assert/strict';
 mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/pan-'));
-copyFileSync('.local/media.json', join(dir, 'media.json'));
+useTestMedia(dir);
 const executablePath = process.argv[2];
-const app = await _electron.launch(
-  executablePath
-    ? { executablePath, args: ['--user-data-dir=' + dir] }
-    : { args: ['.', '--user-data-dir=' + dir] },
-);
+const app = await launchElectron({ executablePath, profile: dir });
 try {
   const p = await app.firstWindow();
   p.setDefaultTimeout(4000);

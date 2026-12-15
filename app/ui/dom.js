@@ -111,7 +111,7 @@ function pop(x, y, items, trigger = document.activeElement) {
   d.innerHTML = items
     .filter((v) => v !== false)
     .map((v) =>
-      v ? btn(v[0], esc(v[1]) + '<kbd>' + esc(v[2] || '') + '</kbd>', '', '', v[3]) : '<hr>',
+      v ? btn(v[0], esc(v[1]) + (v[2] ? '<kbd>' + esc(v[2]) + '</kbd>' : ''), '', '', v[3]) : '<hr>',
     )
     .join('');
   d.hidden = false;
@@ -126,6 +126,12 @@ function pop(x, y, items, trigger = document.activeElement) {
       if (e.key === 'Escape') e.preventDefault();
       d.hidden = true;
       trigger?.focus({ preventScroll: true });
+      return;
+    }
+    if (trigger?.closest('#menus') && ['ArrowLeft','ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      const menus=Array.from(document.querySelectorAll('#menus button'));
+      menus.at((menus.indexOf(trigger)+(e.key==='ArrowLeft'?-1:1))%menus.length)?.click();
       return;
     }
     const i = commands.indexOf(document.activeElement);

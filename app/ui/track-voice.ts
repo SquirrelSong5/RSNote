@@ -17,7 +17,11 @@ export function outsideRange(notes: Note[], i: number) {
 export function changeTrackVoice(index: number, i: number, keep: boolean) {
   const track = state.p.tracks[index];
   const notes: Note[] = track.clips.flatMap((clip) => clip.ns);
-  if (!keep && outsideRange(notes, i)) {
+  if(keep && notes.some(n=>midi(n.k,i)<0||midi(n.k,i)>127)){
+    alert('保留调音次数会超出 MIDI 0–127，请关闭该选项');
+    return false;
+  }
+  if (!keep && (state.p.buildSoundScheme ?? state.p.buildRange) === 'vanilla' && outsideRange(notes, i)) {
     alert('有音超出目标音域，请换音色或开启“保留调音次数”');
     return false;
   }

@@ -6,6 +6,25 @@ dialog:has(#stage) {
   --ink: var(--tool-accent);
   padding: 2px 1px;
 }
+#stage .stage-outputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+  gap: 6px;
+  max-height: 140px;
+  overflow: auto;
+}
+#stage .stage-outputs label {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#stage .stage-layers summary {
+  cursor: pointer;
+  color: var(--tool-accent);
+  padding-block: 8px;
+}
+#stage .stage-pos {
+  width: 100px;
+}
 #stage .stage-level {
   width: 68px;
 }

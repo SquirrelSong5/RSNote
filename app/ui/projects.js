@@ -11,6 +11,7 @@ import { pause, decodeRef, loadBank } from './audio.js';
 import { $, tip } from './dom.js';
 import { state } from './session.js';
 import { D } from './media.js';
+import { guideProject } from './onboarding.ts';
 import { uid, clamp, all } from '../domain/score.js';
 export function createProject(q) {
   versionDialog(q, (gameVersion, name) => enter({ ...q, name, gameVersion }));
@@ -30,6 +31,7 @@ async function enter(q, view = {}, dirty = false) {
   state.p.revision ??= uid();
   state.focus = clamp(view.focus || 0, 0, state.p.tracks.length - 1);
   state.writing = view.writing !== false;
+  state.gallery = !state.writing;
   state.edit = null;
   state.sel = [];
   state.selected = [];
@@ -63,6 +65,7 @@ async function enter(q, view = {}, dirty = false) {
   const rows = $('.trackRows');
   if (rows) rows.scrollTop = 0;
   render(true);
+  guideProject();
   autosave();
 }
 let timerSave;
@@ -140,6 +143,7 @@ async function home() {
   $('#toast').hidden = true;
   $('#studio').hidden = true;
   $('#home').hidden = false;
+  guideProject();
   document.title = 'RSNote · 红石音乐编辑器';
   drawLandscape();
   invite();

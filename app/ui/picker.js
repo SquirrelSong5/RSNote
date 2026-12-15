@@ -6,7 +6,7 @@ import { bankButton } from './instruments.js';
 import { modal, $, $$ } from './dom.js';
 import { trackNotes, voice, base, pad, track, pitch } from '../domain/score.js';
 import { state } from './session.js';
-function soundPicker(kind, r = state.focus) {
+function soundPicker(kind, r = state.focus, group) {
   const tr = state.p.tracks[r];
   const items = kind === 'instrument' ? tr.clips.flatMap((c) => c.ns) : [];
   let v = tr.i;
@@ -27,12 +27,17 @@ function soundPicker(kind, r = state.focus) {
       '<p id="det"></p>' +
       (kind === 'add'
         ? ''
-        : '<label><input type="checkbox" role="switch" id="keep" checked> 保留调音次数，允许随音色变化八度</label>'),
+        : '<label><input type="checkbox" role="switch" id="keep"> 保留调音次数，允许随音色变化八度</label>'),
     () => {
       if (kind === 'add') {
         let name = $('#trackName').value.trim() || '音轨 ' + pad(state.p.tracks.length + 1);
         update('添加 ' + name, () => {
-          state.p.tracks.push(track(name, v));
+          const added=track(name,v);
+          if (group) {
+            if (state.p.tracks.some(t => t.group || t.aux)) added.group = group;
+            state.folded.delete(group);
+          }
+          state.p.tracks.push(added);
           chooseTrack(state.p.tracks.length - 1);
           state.writing = true;
           state.tool = 'pen';
@@ -49,11 +54,11 @@ function soundPicker(kind, r = state.focus) {
     $('#manageSounds').textContent = '修改「' + base[v] + '」的声音（全工程）…';
     $$('[data-sound]').forEach((b) => b.classList.toggle('on', +b.dataset.sound === v));
     $('#det').textContent =
-      '单击试听　·　' +
+      '单击试听　·　原版 ' +
       pitch(0, v) +
       ' 至 ' +
       pitch(24, v) +
-      (count ? '　·　保留原音高会有 ' + count + ' 个音越界' : '');
+      (count ? '　·　保留原音高会有 ' + count + ' 个音超出原版' : '');
   }
   $$('[data-sound]').forEach(
     (b) =>

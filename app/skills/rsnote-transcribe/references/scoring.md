@@ -4,7 +4,7 @@
 
 ## 谱面先读行，再选声部
 
-桌面用「导入素材」或拖入一份 MIDI/NBS，在映射窗口勾选行、保留映射或指定音色。主页导入新建，工作室内追加轨道。按乐句移八度默认开启，取消为逐音折回。CLI 可先做一份全行对照，选用其中的行重新从原谱导入。只要部分声部时不要把所选行再追加到全行对照里。
+桌面用「导入素材」或拖入一份 MIDI/NBS，在映射窗口勾选行、保留映射或指定音色。主页导入新建，工作室内追加轨道。默认保留原音高，也可显式选择按乐句移八度或逐音折回。CLI 可先做一份全行对照，选用其中的行重新从原谱导入。只要部分声部时不要把所选行再追加到全行对照里。
 
 ```sh
 rsnote import "song.mid" --game 26.1.2 --out "map.rsn"
@@ -33,18 +33,17 @@ rsnote adapt import "lead.rsn" --file "song.nbs" --track 2 --voice bass --revisi
 ```sh
 rsnote import "ref.wav" --game 26.1.2 --out "audio.rsn"
 rsnote inspect "audio.rsn" --json
-rsnote adapt preview "audio.rsn" --start 10 --end 30 --speed 0.8 --loops 2 --out "slow.wav"
-rsnote adapt analyze "audio.rsn" --start 10 --end 30 --out "raw.json"
-rsnote stems "audio.rsn" --stem melody --start 10 --end 30 --analyze --out "band.wav" --json
+rsnote export "audio.rsn" --start 10 --end 30 --mix ref --out "phrase.wav"
+rsnote stems "audio.rsn" --stem melody --start 10 --end 30 --out "band.wav" --json
 ```
 
-音频导入只建立参考，空白旋律轨仍在。CLI 支持 WAV、MP3、Ogg Vorbis、FLAC。按乐句改范围，analyze 一次最多 300 秒。preview 处理参考音频，stems 是可选的近似频段对照。先找强拍与低音换根，再区分主音、泛音、颤音和混响。回听原混音，复核旋律、和弦转位和同音再次起奏。BPM 可能为空或半倍、双倍，置信度只供排序。
+导入 WAV、MP3、Ogg Vorbis 或 FLAC 只建立参考。选短句听强拍与低音换根，再区分主音、泛音、颤音和混响。stems 提供近似频段对照。回听原混音，复核旋律、和弦转位和同音再次起奏。
 
-将 raw.json 的 revision 原样保留，另存 UTF-8 checked.json，只保留校准过的 notes。每项如 `{"t":10,"midi":69,"a":0.55}`，t 已是工程绝对整数刻，不再加选区起点。相邻窗口只取各自负责的起音，接缝处核对上一音是否仍在持续。无可靠候选则不写。以下操作把候选追加为新轨；它不会与已有轨自动去重，也不替换选区。重复试写从相同基线另存。后续乐句若要接到同轨，改用 clip.add 和 note.add，在目标时间留足片段空间。
+用外部 AI 或其他软件听写后，可将核实过的 MIDI 或 NBS 追加到工程。下面假定外部乐谱从整曲起点计时，REV 取自上面的 inspect。若只处理片段，要先对齐起点。也可按 schema 用 edit 的 clip.add 和 note.add 直接写音，时间用工程绝对刻。相邻窗口只取各自负责的起音，接缝处核对上一音是否仍在持续。听不清的先留空。
 
 ```sh
-rsnote adapt write "audio.rsn" --file "checked.json" --mode melody --voice harp --revision REV --dry-run
-rsnote adapt write "audio.rsn" --file "checked.json" --mode melody --voice harp --revision REV --out "take.rsn"
+rsnote adapt import "audio.rsn" --file "checked.mid" --track 1 --voice harp --revision REV --dry-run
+rsnote adapt import "audio.rsn" --file "checked.mid" --track 1 --voice harp --revision REV --out "take.rsn"
 rsnote inspect "take.rsn" --track 2 --start 10 --end 30 --json
 ```
 
@@ -65,7 +64,7 @@ rsnote export "mix.rsn" --start 0 --end 24 --mix mix --audible --out "mix-previe
 
 已有正确参考时跳过导入。重新导入会替换原曲，未指定 `--shift` 时偏移归零。用首、中、尾三个共用重拍核对。若录音重拍在第 8 刻，谱面在第 10 刻，且各处差相同，副本用 edit 操作 `[{"op":"project","shift":2}]` 设绝对偏移。已有偏移时按当前残差修正。越往后差越多，检查拍速或版本。仅部分错位，按段重找锚点。不要同时移动参考和谱面。
 
-对准后才分析缺口。将候选的 t、原 MIDI、音程方向与各轨 inspect、实际 triggers 对照。相差八度、不同音色、相邻刻和 tail 也可能在表达同一声部。已存在的音先核对移拍、力度或配器；只把缺失动机写入新轨。段落不同的录音可作配器参考，不能用全曲统一速度强行对齐。
+对准后才分析缺口。将外部乐谱的起音刻、原 MIDI、音程方向与各轨 inspect、实际 triggers 对照。相差八度、不同音色、相邻刻和 tail 也可能在表达同一声部。已存在的音先核对移拍、力度或配器；只把缺失动机写入新轨。段落不同的录音可作配器参考，不能用全曲统一速度强行对齐。
 
 ## 时序与音域
 

@@ -4,10 +4,22 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run as build } from '../cli/build.ts';
-import { run as optimize } from '../cli/optimize.ts';
 import { buildCircuit } from '../domain/circuit.ts';
+import { buildSettings } from '../domain/build-settings.ts';
 import { budgetSettings } from '../domain/optimize.ts';
 import { blank, clip, note, track, uid } from '../domain/score.js';
+
+test('旧工程布线入口只解析设置，保留底层直线和复用默认值', () => {
+  const p = { ...blank(), revision: uid() };
+  p.tracks[0].clips = [clip(0, 10, [note(0, 0, 12)])];
+  const before = structuredClone(p);
+  const legacy = buildCircuit(p);
+  assert.deepEqual([legacy.routing, legacy.layout], ['compact', 'straight']);
+  const defaults = { routing: 'track', layout: 'snake', support: 'stone', width: 48 };
+  assert.deepEqual(budgetSettings(p), defaults);
+  assert.deepEqual(buildSettings({ ...p, buildWidth: 24 }), { ...defaults, width: 24 });
+  assert.deepEqual(p, before);
+});
 
 // Same seven parts as routing-integration.test.ts, without running its export suite.
 function concert() {
@@ -30,7 +42,7 @@ test('七轨长曲按实际分线推荐折返宽度，保留触发，缩短长�
   const song = concert();
   const widths = new Set<number>();
   for (const routing of ['track', 'compact', 'group', 'instrument'] as const) {
-    const settings = budgetSettings({ ...song, buildRouting: routing });
+    const settings = buildSettings({ ...song, buildRouting: routing });
     widths.add(settings.width);
     const fixed = buildCircuit(song, { ...settings, width: 48 });
     const plan = buildCircuit(song, settings);
@@ -56,46 +68,46 @@ test('按选区起点和空拍计步，遵守独奏、静音、零力度截音�
   const p = blank();
   const pulse = { ...note(0, 0, 0), tail: { kind: 'repeat', step: 1, ticks: 2000 } };
   p.tracks[0].clips = [clip(0, 3000, [pulse])];
-  const full = budgetSettings(p).width;
+  const full = buildSettings(p).width;
   assert.ok(full > 48);
-  assert.equal(budgetSettings(p, { mode: 'natural' }).width, 48);
-  assert.equal(budgetSettings(p, { end: 20 }).width, 48);
-  assert.equal(budgetSettings(p, { layout: 'straight' }).width, 48);
+  assert.equal(buildSettings(p, { mode: 'natural' }).width, 48);
+  assert.equal(buildSettings(p, { end: 20 }).width, 48);
+  assert.equal(buildSettings(p, { layout: 'straight' }).width, 48);
   const second = track('空拍', 0);
   second.clips = [clip(0, 3000, [note(2500, 0, 0)])];
   p.tracks.push(second);
   second.mute = true;
-  assert.equal(budgetSettings(p).width, full);
+  assert.equal(buildSettings(p).width, full);
   p.tracks[0].clips[0].ns.push(note(8, 0, 0, 0));
-  assert.equal(budgetSettings(p).width, 48);
+  assert.equal(buildSettings(p).width, 48);
   second.mute = false;
   p.tracks[0].solo = true;
-  assert.equal(budgetSettings(p).width, 48);
+  assert.equal(buildSettings(p).width, 48);
   p.tracks[0].solo = false;
-  assert.ok(budgetSettings(p).width > 48);
-  assert.equal(budgetSettings(p, { start: 2500 }).width, 48);
-  assert.equal(budgetSettings(p, { end: 2500 }).width, 48);
+  assert.ok(buildSettings(p).width > 48);
+  assert.equal(buildSettings(p, { start: 2500 }).width, 48);
+  assert.equal(buildSettings(p, { end: 2500 }).width, 48);
 });
 
 test('单行和弦不加宽，超长空拍的推荐有上限，手动宽度不受推荐上限约束', () => {
   const p = blank();
   const chord = Array.from({ length: 40 }, (_, i) => note(0, i % 20, i % 25));
   p.tracks[0].clips = [clip(0, 360000, chord)];
-  assert.equal(budgetSettings(p).width, 48);
+  assert.equal(buildSettings(p).width, 48);
   for (const n of chord) n.t = 359999;
-  assert.equal(budgetSettings(p).width, 1024);
-  assert.equal(budgetSettings(p, { width: 2048 }).width, 2048);
+  assert.equal(buildSettings(p).width, 1024);
+  assert.equal(buildSettings(p, { width: 2048 }).width, 2048);
 });
 
-test('建造与预算采用同一推荐值，工程和显式宽度（包括 48）优先', async (t) => {
+test('建造采用推荐宽度，工程和显式宽度（包括 48）优先', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'rsnote-width-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'song.rsn');
   const p = { ...blank(), revision: uid() };
   p.tracks[0].clips = [clip(0, 3000, [note(2500, 0, 0)])];
-  const auto = budgetSettings(p).width;
+  const auto = buildSettings(p).width;
   assert.ok(auto > 48);
-  assert.equal(budgetSettings({ ...p, buildWidth: 48 }).width, 48);
+  assert.equal(buildSettings({ ...p, buildWidth: 48 }).width, 48);
   for (const [saved, explicit, expected] of [
     [undefined, undefined, auto],
     [undefined, 48, 48],
@@ -106,12 +118,10 @@ test('建造与预算采用同一推荐值，工程和显式宽度（包括 48�
     writeFileSync(file, JSON.stringify({ format: 'RSNote-prototype-1', project }));
     const args = explicit ? ['--width', String(explicit)] : [];
     const plan = await build(['plan', file, ...args]);
-    const report = await optimize([file, ...args]);
     assert.ok(typeof plan === 'object' && 'width' in plan && 'size' in plan && 'latency' in plan);
-    assert.ok(typeof report === 'object' && 'budget' in report);
     assert.equal(plan.width, expected);
-    assert.equal(report.budget.width, expected);
-    assert.deepEqual(report.candidates[0].stats.size, plan.size);
-    assert.equal(report.candidates[0].stats.latency, plan.latency);
+    const circuit = buildCircuit(project, buildSettings(project, { width: explicit }));
+    assert.deepEqual(plan.size, circuit.size);
+    assert.equal(plan.latency, circuit.latency);
   }
 });

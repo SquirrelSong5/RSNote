@@ -1,4 +1,7 @@
+import { keyFor, midi } from './pitch.ts';
 import { voices } from './catalog.js';
+import { recordingRequest, usesRecording } from './recording-layers.ts';
+import { requestedSoundRoute } from './sound-scheme.ts';
 const uid = () => crypto.randomUUID(),
   clamp = (v, l, h) => Math.max(l, Math.min(v, h)),
   pad = (n) => String(n).padStart(2, '0'),
@@ -14,9 +17,8 @@ const uid = () => crypto.randomUUID(),
 const voice = voices.map((v) => v.name);
 const base = voices.map((v) => v.label);
 const oct = voices.map((v) => v.octave),
-  midi = (k, i) => 54 + k + 12 * oct[i],
   pitch = (k, i = 0) =>
-    'C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' ')[(k + 6) % 12] + (Math.floor(midi(k, i) / 12) - 1);
+    'C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' ')[midi(k, i) % 12] + (Math.floor(midi(k, i) / 12) - 1);
 const track = (name, i) => ({ name, i, clips: [], mute: false, solo: false }),
   clip = (a, b, ns = []) => ({ id: uid(), a, b, ns }),
   note = (t, i, k, a = 0.5) => ({ id: uid(), t, i, k, a });
@@ -54,9 +56,9 @@ function validTail(t) {
   return (
     t === undefined ||
     (t &&
-      ['hold', 'fade', 'repeat'].includes(t.kind) &&
+      ['hold', 'fade', 'repeat', 'recording'].includes(t.kind) &&
       Number.isInteger(t.ticks) &&
-      t.ticks >= 2 &&
+      t.ticks >= (t.kind === 'recording' ? 1 : 2) &&
       t.ticks <= maxSpan &&
       (t.kind !== 'repeat' || (Number.isInteger(t.step) && t.step >= 1 && t.step < t.ticks)))
   );
@@ -66,13 +68,14 @@ const spacing = [
   2.3, 2.5, 1.8, 2.3, 1.6, 2.2, 3.8, 1, 1, 1, 1.2, 1.4, 1, 1.8, 1.8, 1, 1.2, 1.5, 1.2, 1.5,
 ];
 function pulseStep(n, t) {
+  if (t.kind === 'recording') return Infinity;
   if (t.kind === 'repeat') return t.step;
   return clamp(Math.round(spacing[n.i] * 2 ** ((12 - n.k) / 12)), 1, t.ticks - 1);
 }
 function hits(n, span = spanOf(n)) {
   const out = [{ offset: 0, level: 1 }],
     tail = n.tail;
-  if (!tail || span <= 1) return out;
+  if (!tail || tail.kind === 'recording' || span <= 1) return out;
   const step = pulseStep(n, tail);
   for (let d = step; d < span; d += step) {
     const level =
@@ -91,8 +94,9 @@ function clipSpans(c) {
   // The next written onset on this key takes priority over automatic pulses.
   const next = new Map();
   for (const n of c.ns.filter((n) => vis(c, n)).sort((a, b) => b.t - a.t)) {
-    if (n.tail) spans.set(n.id, Math.max(1, Math.min(n.tail.ticks, (next.get(n.k) ?? c.b) - n.t)));
-    next.set(n.k, n.t);
+    if (n.tail) spans.set(n.id, Math.max(1, Math.min(n.tail.ticks,
+      (n.tail.kind === 'recording' ? c.b : (next.get(midi(n.k, n.i)) ?? c.b)) - n.t)));
+    next.set(midi(n.k, n.i), n.t);
   }
   return spans;
 }
@@ -101,12 +105,24 @@ function spansFor(tr) {
   for (const c of tr.clips) for (const [key, value] of clipSpans(c)) map.set(key, value);
   return map;
 }
-function* triggers(q) {
+/**
+ * @typedef {import('./circuit.ts').CircuitProject['tracks'][number]} PlaybackTrack
+ * @param {{ recordings?: boolean | ((note: PlaybackTrack['clips'][number]['ns'][number], track: PlaybackTrack) => boolean) }} [options]
+ */
+function* triggers(q, options = {}) {
+  const { recordings = false } = options;
   for (const [r, tr] of q.tracks.entries())
     for (const c of tr.clips) {
       const spans = clipSpans(c);
       for (const n of c.ns)
         if (vis(c, n)) {
+          const recorded = typeof recordings === 'function'
+            ? recordings(n, tr)
+            : recordings && usesRecording(q.samples, n.i, recordingRequest(n).articulation);
+          if (recorded) {
+            yield { ...n, r };
+            continue;
+          }
           if (!n.tail) {
             yield { ...n, r };
             continue;
@@ -116,11 +132,11 @@ function* triggers(q) {
         }
     }
 }
-function roomFor(tr, c, n) {
+function roomFor(tr, c, n, recording = n.tail?.kind === 'recording') {
   // Extending a clip must not revive trimmed notes, cover another clip or cross a later key.
   let end = n.t + maxSpan;
   for (const other of tr.clips) if (other.a >= c.b) end = Math.min(end, other.a);
-  for (const m of c.ns) if (m.t > n.t && (m.t >= c.b || m.k === n.k)) end = Math.min(end, m.t);
+  for (const m of c.ns) if (m.t > n.t && (m.t >= c.b || (!recording && midi(m.k, m.i) === midi(n.k, n.i)))) end = Math.min(end, m.t);
   return Math.max(1, end - n.t);
 }
 function commitTail(c, n, tail) {
@@ -137,10 +153,11 @@ function commitTail(c, n, tail) {
 }
 function tailText(n, span) {
   if (!n.tail) return '自然';
+  if (n.tail.kind === 'recording') return '实录 · ' + (span / 10).toFixed(1) + ' 秒';
   return durationNames[n.tail.kind] + ' · ' + (span / 10).toFixed(1) + ' 秒';
 }
 // When an arrangement cut crosses a tail, keep all remaining pulses on the right.
-function splitGesture(c, t) {
+function splitGesture(c, t, samples, scheme = undefined, trackRoute = undefined) {
   delete c.originalEnd;
   const b = structuredClone(c);
   b.id = uid();
@@ -149,9 +166,14 @@ function splitGesture(c, t) {
   b.ns = b.ns.filter((n) => !n.tail || n.t >= t || n.t + spanOf(n) <= t);
   b.ns.forEach((n) => (n.id = uid()));
   for (const n of c.ns)
-    if (n.tail && vis(c, n) && n.t < t && n.t + spanOf(n) > t) {
+    if (n.tail && vis(c, n) && n.t < t && n.t + spanOf(n) > t &&
+      ((scheme && requestedSoundRoute(scheme, trackRoute, n.soundRoute).route === 'vanilla') ||
+        !usesRecording(samples, n.i, recordingRequest(n).articulation))) {
       for (const { offset, level } of hits(n, spans.get(n.id)))
-        if (n.t + offset >= t) b.ns.push(note(n.t + offset, n.i, n.k, n.a * level));
+        if (n.t + offset >= t) {
+          const { tail, ...pulse } = n;
+          b.ns.push({ ...pulse, id: uid(), t: n.t + offset, a: n.a * level });
+        }
     }
   c.b = t;
   return b;
@@ -174,22 +196,22 @@ function modify(q, ids, d, dk = 0, v = null) {
       for (let n of c.ns)
         if (vis(c, n)) {
           if (set.has(n.id)) moves.push({ n, c });
-          else hits.add(n.t + '_' + n.k);
+          else hits.add(n.t + '_' + midi(n.k, n.i));
         }
     for (let { n, c } of moves) {
       const t = n.t + d,
-        k = n.k + dk;
+        key = midi(n.k, n.i) + dk;
       if (
         t < 0 ||
         t + spanOf(n) > 360000 ||
-        k < 0 ||
-        k > 24 ||
-        (hits.has(t + '_' + k) && (d || dk))
+        key < 0 ||
+        key > 127 ||
+        (hits.has(t + '_' + key) && (d || dk))
       )
         return false;
-      hits.add(t + '_' + k);
+      hits.add(t + '_' + key);
       n.t = t;
-      n.k = k;
+      n.k = keyFor(key, v ?? n.i);
       if (v != null) n.i = v;
       const a = Math.min(c.a, t),
         b = Math.max(c.b, t + 1);
@@ -229,6 +251,7 @@ const heard = (r, q) => !q.tracks[r].mute && (!q.tracks.some((t) => t.solo) || q
 
 export {
   midi,
+  keyFor,
   clamp,
   uid,
   bytes,

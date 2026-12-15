@@ -16,7 +16,7 @@ export function assistantDialog() {
         <label><input type="radio" name="skill" value="rsnote" checked>基础 Skill</label>
         <label><input type="radio" name="skill" value="rsnote-transcribe">创作助手</label>
       </div>
-      <span>基础 Skill 用于编曲、试听和导出，创作助手用于扒谱与改编。安装后请重新打开助手。</span>
+      <span>基础 Skill 用于编曲、试听和导出，创作助手用于听写校对与改编。安装后请重新打开助手。</span>
     </div>
     <div id="skill-target" class="choices" role="group" aria-label="选择助手"></div>
     <p class="skill-path" role="status"></p>

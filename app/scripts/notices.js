@@ -21,6 +21,7 @@ function applicationSource(dest) {
     'rsnote.py',
     ...skillPaths,
     'scripts/build-cli.js',
+    'scripts/bundle-desktop.ts',
     'scripts/compile.ts',
     'scripts/icons.js',
     'scripts/notices.js',

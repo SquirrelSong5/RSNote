@@ -145,6 +145,44 @@ dialog:has(#samples) {
 .sample-row {
   margin-bottom: 5px;
 }
+#sample-percussion {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+#sample-downloads strong {
+  white-space: nowrap;
+}
+#sample-roots {
+  margin: 16px 0 8px;
+}
+#sample-roots .disclosure-toggle {
+  min-height: 36px;
+  padding-block: 6px;
+}
+#sample-roots .disclosure-body {
+  padding-block: 6px;
+}
+#sample-public {
+  flex-basis: 160px;
+  max-width: 100%;
+}
+#sample-layer-selection:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+#sample-root-range {
+  width: 8rem;
+}
+#sample-credit,
+#sample-homepage {
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #sample-public::picker-icon {
+    transition: transform 230ms;
+  }
+}
 .sample-file {
   margin: 8px 0;
   background: var(--well);

@@ -1,9 +1,11 @@
-import { _electron } from 'playwright-core';
+import { launchElectron } from './headless.ts';
 import { join, resolve } from 'node:path';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
+import { requireHostedDesktop } from './isolated.ts';
+requireHostedDesktop('Packaged Electron');
 mkdirSync('test-output/shots', { recursive: true });
 const profile = mkdtempSync(resolve('test-output/live-'));
 const mac = process.platform === 'darwin';
@@ -11,13 +13,14 @@ const root =
   process.env.RSNOTE_DIST || resolve(mac ? 'release/RSNote.app' : 'release/RSNote-win-x64');
 const cli = join(root, mac ? 'Contents/Resources/bin/rsnote' : 'bin/rsnote.exe');
 const launch = () =>
-  _electron.launch({
+  launchElectron({
     executablePath: join(root, mac ? 'Contents/MacOS/RSNote' : 'RSNote.exe'),
-    args: ['--user-data-dir=' + profile],
+    profile,
   });
 const run = (args, ops) =>
   JSON.parse(
     execFileSync(cli, [...args, '--json'], {
+      windowsHide: true,
       env: { ...process.env, RSNOTE_PROFILE: profile },
       input: JSON.stringify(ops ?? []),
       encoding: 'utf8',

@@ -1,0 +1,43 @@
+{
+  "format": "rsnote-structure",
+  "version": 1,
+  "name": "观察器与竖向活塞样本",
+  "dataVersion": 4554,
+  "blocks": [
+    {"x": -3, "y": -2, "z": -1, "id": "minecraft:stone", "props": {}},
+    {"x": -3, "y": -1, "z": -1, "id": "minecraft:observer", "props": {"facing": "east", "powered": "false"}},
+    {"x": -4, "y": -1, "z": -1, "id": "minecraft:sticky_piston", "props": {"facing": "up", "extended": "false"}},
+    {"x": -4, "y": 0, "z": -1, "id": "minecraft:slime_block", "props": {}},
+    {"x": -1, "y": -2, "z": 1, "id": "minecraft:stone", "props": {}},
+    {"x": -1, "y": -1, "z": 1, "id": "minecraft:comparator", "props": {"facing": "east", "mode": "subtract", "powered": "false"}},
+    {"x": 0, "y": -1, "z": 1, "id": "minecraft:barrel", "props": {"facing": "up", "open": "false"},
+      "nbt": {"type": "compound", "value": {
+        "id": {"type": "string", "value": "minecraft:barrel"},
+        "Items": {"type": "list", "element": "compound", "value": [
+          {"type": "compound", "value": {
+            "Slot": {"type": "byte", "value": 0},
+            "id": {"type": "string", "value": "minecraft:redstone"},
+            "count": {"type": "int", "value": 12}
+          }}
+        ]},
+        "LootTableSeed": {"type": "long", "value": "9223372036854775807"},
+        "rsnote_test_payload": {"type": "compound", "value": {
+          "marker": {"type": "string", "value": "文字📦\u0000样本"},
+          "signedByte": {"type": "byte", "value": -7},
+          "signedShort": {"type": "short", "value": -2048},
+          "bytes": {"type": "byteArray", "value": [-128, 0, 127]},
+          "ints": {"type": "intArray", "value": [-2147483648, 0, 2147483647]},
+          "longs": {"type": "longArray", "value": ["-9223372036854775808", "9007199254740993"]},
+          "empty": {"type": "list", "element": "end", "value": []},
+          "__proto__": {"type": "double", "value": "0x7ff800000000002a"}
+        }}
+      }}
+    },
+    {"x": -4, "y": 1, "z": -1, "id": "minecraft:air", "props": {}}
+  ],
+  "ports": [
+    {"name": "origin", "kind": "anchor", "x": -4, "y": -1, "z": -1},
+    {"name": "observe", "kind": "input", "x": -3, "y": -1, "z": -1, "tick": 0},
+    {"name": "signal", "kind": "output", "x": -1, "y": -1, "z": 1, "track": 0}
+  ]
+}

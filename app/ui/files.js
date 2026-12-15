@@ -1,6 +1,6 @@
 import { checkProposal } from '../domain/proposal.js';
 import { validate } from '../domain/validate.js';
-import { startTrial, adjust } from './trial.js';
+import { startTrial, adjust, startProposal } from './trial.js';
 
 import { chooseTrack } from './workspace.js';
 import { output, enter } from './projects.js';
@@ -22,7 +22,7 @@ function exportDlg() {
     async (f) => {
       const ext = $('#format').value,
         [a, b] = $('#extent').selectedIndex ? state.range : [0, length()],
-        ns = Array.from(triggers(state.p))
+        ns = Array.from(triggers(state.p, { recordings: ext === 'wav' }))
           .filter((n) => n.t >= a && n.t < b && (!$('#audible').checked || heard(n.r, state.p)))
           .map((n) => ({ ...n, t: n.t - a }));
       if (
@@ -36,14 +36,16 @@ function exportDlg() {
       submit.disabled = true;
       submit.textContent = '处理中…';
       try {
+        const warnings = [];
         const data =
           ext === 'wav'
-            ? await wav(ns, b - a, a)
+            ? await wav(ns, b - a, a, warnings)
             : ext === 'mid'
               ? writeMidi(ns, state.p)
               : writeNbs(ns, state.p);
         if (!(await output(state.p.name + '.' + ext, data))) return false;
-        tip('已生成 ' + ext.toUpperCase() + ' · ' + ns.length + ' 次触发');
+        tip('已生成 ' + ext.toUpperCase() + ' · ' + ns.length + ' 次触发' +
+          (warnings.length ? ' · ' + warnings[0] + (warnings.length > 1 ? '，共 ' + warnings.length + ' 类时值差异' : '') : ''));
       } finally {
         submit.disabled = false;
         submit.textContent = '导出';
@@ -53,7 +55,7 @@ function exportDlg() {
   );
   const desc = () =>
     ($('#loss').textContent = [
-      '单声道 32 kHz，保留两秒尾音。使用当前试听音色，未模拟地图中的距离与环境声。',
+      '单声道 32 kHz，保留完整实录尾音。旧音色保留两秒余量。',
       '按起音换算，音长固定。音色近似，鼓音转通用打击乐，多于 15 个旋律声部时可能共享通道。',
       'NBS 6 · 每秒 10 刻。同刻和弦拆成多层。片段、标记和自定义音色不写入。',
     ][$('#format').selectedIndex]);
@@ -84,6 +86,12 @@ async function readInput(files) {
     if (ext === 'rsnp') {
       if (!state.p) throw Error('请先打开修改建议对应的工程');
       const a = JSON.parse(await f.text());
+      if (a?.format === 'RSNote-proposal-2') {
+        pause();
+        state.writing = true;
+        startProposal(a);
+        return;
+      }
       const { ns, v } = checkProposal(a, state.p);
       pause();
       state.writing = true;

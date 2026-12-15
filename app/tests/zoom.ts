@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
+import { launchBrowser } from './headless.ts';
 import { pcm } from '../cli/audio.js';
 
 // Run from app with RSNOTE_TEST_CHROME set. Exercise the source UI without the desktop shell.
@@ -48,7 +48,7 @@ const bundle = await build({
     },
   ],
 });
-const browser = await chromium.launch({ executablePath: process.env.RSNOTE_TEST_CHROME });
+const browser = await launchBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 1320, height: 860 } });
   page.setDefaultTimeout(4000);
@@ -59,7 +59,7 @@ try {
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>' + body }),
   );
   await page.goto('https://localhost/');
-  for (const file of ['ui', 'studio', 'controls', 'cues'])
+  for (const file of ['ui', 'studio', 'controls', 'cues', 'roll', 'workspace'])
     await page.addStyleTag({ content: readFileSync('ui/' + file + '.css', 'utf8') });
   await page.evaluate(
     (wav) => {

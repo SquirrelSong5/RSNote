@@ -1,9 +1,14 @@
+import { readLayoutRule } from './layout-rule.ts';
+import { readSpatialLayout } from './spatial-layout.ts';
 import { checkCues } from './cues.ts';
 import { supportBlocks } from './circuit-check.ts';
 import { readStage } from './stage.ts';
+import { readShow } from './show.ts';
 import { validateSamples } from './samples.ts';
+import { validArticulation } from './recording-layers.ts';
+import { soundSchemes, soundRoutes } from './sound-scheme.ts';
 import { voices } from './catalog.js';
-import { validTail, clamp, spanOf } from './score.js';
+import { midi, validTail, clamp, spanOf } from './score.js';
 export const validId = (v) => typeof v === 'string' && /^[a-f0-9-]{1,64}$/i.test(v);
 const int = (n, min = 0, max = 360000) => Number.isInteger(n) && n >= min && n <= max;
 const label = (s) => typeof s === 'string' && s.length <= 1024;
@@ -62,6 +67,14 @@ export function validate(data) {
     check(validId(id) && !ids.has(id), '重复或非法编号');
     ids.add(id);
   }
+  if(q.buildRange!==undefined) check(['vanilla','extended','heads'].includes(q.buildRange),'音域方案');
+  if (q.buildSoundMode !== undefined)
+    check(['legacy', 'recordings', 'hybrid'].includes(q.buildSoundMode), '实录分配方案');
+  if (q.buildSoundScheme !== undefined)
+    check(soundSchemes.includes(q.buildSoundScheme), '播放方案');
+  if (q.buildRelease !== undefined) check(['natural', 'exact'].includes(q.buildRelease), '收音方式');
+  if (q.buildRule !== undefined) readLayoutRule(q.buildRule);
+  if (q.buildSpatial !== undefined) readSpatialLayout(q.buildSpatial);
   if (q.buildRouting !== undefined)
     check(['track', 'compact', 'instrument', 'group'].includes(q.buildRouting), '布线方式');
   if (q.buildSupport !== undefined) check(supportBlocks.includes(q.buildSupport), '布线支撑方块');
@@ -69,6 +82,7 @@ export function validate(data) {
   if (q.buildWidth !== undefined) check(int(q.buildWidth, 1, 360000), '布线宽度');
   checkCues(q.cues);
   if (q.stage !== undefined) readStage(q.stage);
+  if (q.show !== undefined) readShow(q.show);
   validateSamples(
     q.samples,
     voices.map((v) => v.id),
@@ -81,6 +95,7 @@ export function validate(data) {
         (tr.group === undefined ||
           (typeof tr.group === 'string' && tr.group.trim().length > 0 && tr.group.length <= 40)) &&
         int(tr.i, 0, 19) &&
+        (tr.soundRoute === undefined || soundRoutes.includes(tr.soundRoute)) &&
         Array.isArray(tr.clips) &&
         tr.clips.length <= 30000 &&
         [tr.solo, tr.mute, tr.aux].every((x) => x === undefined || typeof x === 'boolean'),
@@ -101,12 +116,14 @@ export function validate(data) {
         unique(n.id);
         check(
           int(n.i, 0, 19) &&
-            int(n.k, 0, 24) &&
+            Number.isInteger(n.k) && int(midi(n.k,n.i),0,127) &&
             int(n.t, -360000) &&
             Number.isFinite(n.a) &&
             n.a >= 0 &&
             n.a <= 1 &&
-            validTail(n.tail),
+            validTail(n.tail) &&
+            (n.soundRoute === undefined || soundRoutes.includes(n.soundRoute)) &&
+            (n.articulation === undefined || validArticulation(n.articulation)),
           '音符',
         );
         hits += spanOf(n);

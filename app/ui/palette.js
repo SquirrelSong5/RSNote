@@ -1,11 +1,13 @@
+import { rowTop, rowMidi, keys, allowWrite, writable } from './roll-pitch.ts';
 import { overviewHit } from './roll-overview.ts';
 import { preview } from './audio.js';
 import { x } from './timeline.js';
-import { tint, voiceName } from './instruments.js';
+import { trackColor } from './roll-tracks.ts';
+import { voiceName } from './instruments.js';
 import { $, tip } from './dom.js';
-import { fmt, free, vis, clip, note } from '../domain/score.js';
+import { fmt, free, vis, clip, note, midi, keyFor } from '../domain/score.js';
 import { curr, update } from './history.js';
-import { render, currentNotes, drumKey } from './workspace.js';
+import { drumKey } from './workspace.js';
 import { state } from './session.js';
 function clearDrop() {
   $('#ghostCell')?.remove();
@@ -20,12 +22,14 @@ function locate(e, idx) {
   if (!area) return;
   const tile = el.closest('[data-n]'),
     rect = area.getBoundingClientRect();
-  const existing = tile ? currentNotes().find((n) => n.id === tile.dataset.n) : overviewHit(area, e)?.note;
+  const part = overviewHit(area,e);
+  const existing = part?.note;
   const t =
     existing?.t ?? Math.max(0, Math.floor((e.clientX - rect.left + state.scroll) / state.z + 1e-7));
-  const k = existing?.k ?? 24 - Math.floor((e.clientY - rect.top) / state.rowH);
-  if (k < 0 || k > 24) return;
-  return { area, t, k, tile, existing, i: idx };
+  const m = rowMidi(e.clientY-rect.top);
+  if(m<0 || m>=keys)return;
+  const k=existing?.k ?? keyFor(m,idx);
+  return { area, t, k, m, tile, existing, r: part?.r, i: idx };
 }
 function hoverTone(e, i) {
   clearDrop();
@@ -33,29 +37,30 @@ function hoverTone(e, i) {
   if (!hit) return;
   const { t, k, area, tile } = hit;
   if (tile) tile.classList.add('dropTile');
-  $('[data-a="hear:' + k + '"]')?.classList.add('overKey');
-  if (!hit.existing && state.tool === 'pen') {
+  $('[data-midi="' + hit.m + '"]')?.classList.add('overKey');
+  if (!hit.existing && writable(k) && state.tool === 'pen') {
     const box = document.createElement('div');
     box.id = 'ghostCell';
     area.append(box);
     box.style.cssText =
       '--ink:' +
-      tint(i) +
+      trackColor(state.focus) +
       ';left:' +
       x(t) +
       'px;width:' +
       Math.max(1, state.z - 1) +
       'px;top:' +
-      ((24 - k) * state.rowH + 1) +
+      (rowTop(hit.m)+1) +
       'px;height:' +
       (state.rowH - 2) +
       'px';
   }
   const v = hit.existing?.i ?? i,
-    label = voiceName(v) + '　' + drumKey(k, v) + '　' + fmt(t) + '  ·  ' + t + ' 刻';
+    label = state.p.tracks[hit.r ?? state.focus].name + " · " + voiceName(v) + '　' + drumKey(k, v) + '　' + fmt(t) + '  ·  ' + t + ' 刻';
   if ($('#hover')) $('#hover').textContent = label;
 }
-function writeAt(t, k, i) {
+function writeAt(t, k, i, play = true) {
+  if (!allowWrite(k)) return;
   const tr = curr(),
     here = tr.clips.find((c) => c.a <= t && t < c.b);
   // Nearby notes form a phrase. Keep gaps and previously trimmed material intact.
@@ -74,7 +79,7 @@ function writeAt(t, k, i) {
       return free(tr, a, b, [c.id]) && !c.ns.some((n) => !vis(c, n) && n.t >= a && n.t < b);
     });
   }
-  if (dest?.ns.some((n) => n.t === t && n.k === k && vis(dest, n))) return tip('此格已有音符');
+  if (dest?.ns.some((n) => n.t === t && midi(n.k,n.i) === midi(k,i) && vis(dest, n))) return tip('此格已有音符');
   update('写入' + voiceName(i) + ' · ' + fmt(t), () => {
     if (!dest) {
       dest = clip(t, Math.min(t + 5, ...tr.clips.filter((c) => c.a > t).map((c) => c.a)));
@@ -88,16 +93,10 @@ function writeAt(t, k, i) {
     state.selected = [n.id];
     state.tool = 'pen';
     if (state.mode === 'ref') state.mode = 'mix';
-  });
-  preview(i, k);
+  }, !play);
+  if(play)preview(i,k);
 }
 document.addEventListener('pointerleave', clearDrop);
-window.addEventListener('blur', () => {
-  clearDrop();
-  if (state.drag?.kind === 'resizeNote') {
-    state.drag = null;
-    render();
-  }
-});
+window.addEventListener('blur', clearDrop);
 
 export { clearDrop, locate, writeAt, hoverTone };

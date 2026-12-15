@@ -1,4 +1,5 @@
 import { validate } from '../domain/validate.js';
+import { showPreviewEnd } from '../domain/show.ts';
 import { autosave } from './projects.js';
 import { render, revealTrack } from './workspace.js';
 import { uid } from '../domain/score.js';
@@ -18,10 +19,16 @@ function length() {
 }
 // Stage hits extend navigation and playback, without padding audio exports.
 export function timelineLength() {
-  return (state.p.stage ?? []).reduce((end, event) => Math.max(end, event.t + 1), length());
+  return (state.p.stage ?? []).reduce((end, event) => Math.max(end, event.t + 1), Math.max(length(), showPreviewEnd(state.p.show)));
 }
 function snap() {
   return {
+    buildRule: structuredClone(state.p.buildRule),
+    buildSpatial: structuredClone(state.p.buildSpatial),
+    buildRange: state.p.buildRange,
+    buildSoundMode: state.p.buildSoundMode,
+    buildSoundScheme: state.p.buildSoundScheme,
+    buildRelease: state.p.buildRelease,
     buildRouting: state.p.buildRouting,
     buildSupport: state.p.buildSupport,
     buildLayout: state.p.buildLayout,
@@ -29,6 +36,7 @@ function snap() {
     cues: state.p.cues,
     samples: state.p.samples,
     stage: state.p.stage,
+    show: state.p.show,
     tracks: structuredClone(state.p.tracks),
     marks: structuredClone(state.p.marks),
     bpm: state.p.bpm,
@@ -46,7 +54,7 @@ function push(label, s = snap()) {
   if (state.historyList.length > 32) state.historyList.shift();
   state.future = [];
 }
-function update(label, fn) {
+function update(label, fn, keepPreview = false) {
   if (state.trial) return tip('先采用或放弃试改');
   const prior = snap(),
     focus = state.focus;
@@ -63,10 +71,10 @@ function update(label, fn) {
     return;
   }
   push(label, prior);
-  changed();
+  changed(keepPreview);
 }
-function changed() {
-  hush();
+function changed(keepPreview = false) {
+  if(!keepPreview)hush();
   state.p.revision = uid();
   state.dirty = true;
   refreshAudio();

@@ -1,0 +1,200 @@
+// Run from app after npm run compile. Uses the hidden, muted Electron adapter.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { strFromU8, unzipSync } from 'fflate';
+import { launchElectron } from './headless.ts';
+import { threeRouteProject } from './playback-circuit-fixture.ts';
+
+mkdirSync('test-output', { recursive: true });
+const profile = mkdtempSync(resolve('test-output/playback-plan-'));
+console.log('Evidence: ' + profile);
+const project = threeRouteProject();
+const old = { ...project, buildSoundScheme: undefined, name: '未配置方案的旧工程' };
+const tracks = JSON.stringify(project.tracks);
+const fixture = (filename: string, score: typeof project | typeof old) => {
+  const path = join(profile, filename);
+  writeFileSync(path, JSON.stringify({ format: 'RSNote-prototype-1', schema: 1, project: score,
+    view: { z: 16, writing: true } }));
+  return path;
+};
+const imported = fixture('import.rsn', project);
+const older = fixture('old.rsn', old);
+writeFileSync(join(profile, 'preferences.json'), JSON.stringify({ directory: profile, auto: false }));
+const app = await launchElectron({ profile });
+try {
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(7000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('dialog', async e => { errors.push(e.message()); await e.dismiss(); });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('#entries [data-a=open]').waitFor();
+  await page.setInputFiles('#file', imported);
+  const entry = page.getByRole('button', { name: '播放方案', exact: true });
+  async function open() {
+    await entry.click();
+    await page.locator('dialog[open] #playback-scheme').waitFor();
+  }
+  await entry.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#playback-scheme').waitFor();
+  assert.equal(await page.inputValue('#playback-scheme'), 'auto');
+  assert.match(await page.innerText('#playback-summary'), /原声 15 · 借底座 2 · 头颅 1 · 需资源包/);
+  assert.equal(await page.locator('#playback-issues .disclosure-toggle svg').count(), 1);
+  await page.locator('#playback-issues .disclosure-toggle').press('Enter');
+  assert.equal(await page.locator('#playback-issues .disclosure-toggle').getAttribute('aria-expanded'), 'true');
+  await page.locator('#playback-issues .disclosure-toggle').press('Enter');
+  const song = async () => page.evaluate(async () => {
+    const path = './session.js';
+    return (await import(path)).state.p;
+  });
+  const close = async () => {
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({ state: 'hidden' });
+  };
+  const shot = async (name: string) => {
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.allSettled(document.querySelector('dialog').getAnimations({ subtree: true })
+        .map(animation => animation.finished));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    await page.screenshot({ path: join(profile, name + '.png') });
+  };
+  await page.evaluate(() => document.documentElement.dataset.theme = 'light');
+  await shot('writing-light-desktop');
+  await page.click('#playback-source');
+  await page.locator('#eng-play[aria-label=暂停]').waitFor();
+  assert.equal(await page.isChecked('#eng-listen input[value=source]'), true);
+  await close();
+  await open();
+  await page.click('#playback-next');
+  assert.match(await page.innerText('#playback-notes'), /头颅发声[^\n]*\n[^\n]*上方占 1 格/);
+  await page.getByRole('listitem').filter({ hasText: '18 刻' }).getByRole('button', { name: '定位' }).click();
+  assert.ok(await page.locator('#grid [data-n].picked, #grid [data-n].selected').count() ||
+    await page.evaluate(async () => {
+      const path = './session.js';
+      return (await import(path)).state.selected.length === 1;
+    }));
+  await open();
+  await page.selectOption('#playback-scheme', 'custom');
+  assert.equal(await page.locator('#playback-track-route option:checked').textContent(), '跟随工程');
+  assert.equal(await page.locator('#playback-note-route option:checked').textContent(), '跟随音轨');
+  await page.selectOption('#playback-track-route', 'head');
+  assert.match(await page.innerText('#playback-notes'), /头颅发声 · 音轨指定/);
+  await page.selectOption('#playback-note-route', 'auto');
+  assert.match(await page.innerText('#playback-notes'), /自动分配，跳过音轨指定/);
+  await page.selectOption('#playback-note-route', '');
+  assert.match(await page.innerText('#playback-notes'), /头颅发声 · 音轨指定/);
+  await page.selectOption('#playback-track-route', '');
+  assert.match(await page.innerText('#playback-notes'), /· 工程方案/);
+  await close();
+  const selectable = project.tracks[0].clips[0].ns.filter(n => n.t === 16 || n.t === 17);
+  async function selectNotes() {
+    await page.click('[data-a=pointer]');
+    for (const [i, note] of selectable.entries())
+      await page.locator(`#grid [data-n="${note.id}"]`).click(i ? { modifiers: ['Shift'] } : {});
+  }
+  await selectNotes();
+  await open();
+  await page.selectOption('#playback-note-route', 'head');
+  assert.equal((await song()).tracks[0].clips[0].ns.filter(n => n.soundRoute === 'head').length, 2);
+  await close();
+  await entry.focus();
+  await page.keyboard.press('Control+z');
+  assert.equal(JSON.stringify((await song()).tracks), tracks);
+  await page.keyboard.press('Control+Shift+z');
+  assert.equal((await song()).tracks[0].clips[0].ns.filter(n => n.soundRoute === 'head').length, 2);
+  await page.setViewportSize({ width: 1020, height: 720 });
+  await page.evaluate(() => document.documentElement.dataset.theme = 'dark');
+  await selectNotes();
+  await open();
+  await shot('custom-dark-narrow');
+  assert.equal(await page.locator('.playback-panel').evaluate(e => e.scrollWidth <= e.clientWidth), true);
+  await page.click('#playback-output');
+  await page.locator('#eng-play[aria-label=暂停]').waitFor();
+  assert.equal(await page.isChecked('#eng-listen input[value=output]'), true);
+  assert.match(await page.innerText('#eng-detail-summary'), /原声 15 · 借底座 1 · 头颅 2/);
+  await page.click('#eng-closeup');
+  await shot('structure-output-dark-narrow');
+  const bundlePath = join(profile, 'custom-output.zip');
+  await destination(bundlePath);
+  await page.selectOption('#eng-format', 'bundle');
+  await page.click('#eng-export');
+  await page.getByText(/已导出/, { exact: false }).filter({ visible: true }).first().waitFor();
+  const bundle = unzipSync(readFileSync(bundlePath));
+  const resources = unzipSync(bundle['resources.zip']);
+  assert.deepEqual(Object.keys(JSON.parse(strFromU8(resources['assets/minecraft/sounds.json']))),
+    ['block.note_block.flute']);
+  const heads = JSON.parse(strFromU8(resources['assets/rsnote/sounds.json']));
+  assert.ok(Object.hasOwn(heads, 'note.harp.87'));
+  assert.ok(bundle['structure.nbt']);
+  await page.selectOption('#eng-scheme', 'no-heads');
+  assert.equal((await song()).buildSoundScheme, 'custom');
+  assert.match(await page.innerText('#eng-detail-summary'), /未分配 1/);
+  await page.selectOption('#eng-scheme', 'heads');
+  assert.match(await page.innerText('#eng-detail-summary'), /头颅 18/);
+  await page.selectOption('#eng-scheme', 'vanilla');
+  assert.equal(await page.isDisabled('#eng-export'), true);
+  assert.equal(await page.isDisabled('#eng-play'), false);
+  assert.equal(await page.isChecked('#eng-listen input[value=source]'), true);
+  assert.match(await page.innerText('#eng-empty'), /D♯6 超出竖琴的原版音域.*自动混合/);
+  assert.match(await page.innerText('#eng-issues'), /MIDI 87.*调音 0–24/);
+  assert.doesNotMatch(await page.innerText('#eng-issues'), /更改目标版本/);
+  await page.click('#eng-play');
+  await page.locator('#eng-play[aria-label=暂停]').waitFor();
+  await page.click('#eng-play');
+  await page.click('#eng-apply');
+  assert.equal((await song()).buildSoundScheme, 'vanilla');
+  await shot('structure-conflict-dark-narrow');
+  await close();
+  await entry.focus();
+  await page.keyboard.press('Control+z');
+  assert.equal((await song()).buildSoundScheme, 'custom');
+  await page.keyboard.press('Control+Shift+z');
+  assert.equal((await song()).buildSoundScheme, 'vanilla');
+  const saved = join(profile, 'saved.rsn');
+  await destination(saved);
+  await page.keyboard.press('Control+Shift+s');
+  await page.waitForFunction(() => !document.querySelector('#project')?.textContent?.endsWith('*'));
+  assert.equal(JSON.parse(readFileSync(saved, 'utf8')).project.buildSoundScheme, 'vanilla');
+  await page.setInputFiles('#file', saved);
+  await page.waitForFunction(async () => {
+    const path = './session.js';
+    return (await import(path)).state.historyList.length === 0;
+  });
+  await open();
+  assert.equal(await page.inputValue('#playback-scheme'), 'vanilla');
+  await page.selectOption('#playback-scheme', 'custom');
+  assert.equal((await song()).tracks[0].clips[0].ns.filter(n => n.soundRoute === 'head').length, 2);
+  await close();
+  const draftId = (await song()).id;
+  await page.click('#menus [data-a="menu:0"]');
+  await page.click('#popup [data-a=home]');
+  await page.locator(`[data-a="recent:${draftId}"]`).click();
+  await open();
+  assert.equal(await page.inputValue('#playback-scheme'), 'custom');
+  assert.equal((await song()).tracks[0].clips[0].ns.filter(n => n.soundRoute === 'head').length, 2);
+  await close();
+  await page.setInputFiles('#file', older);
+  await page.waitForFunction(() => document.title.startsWith('未配置方案的旧工程'));
+  await open();
+  assert.equal(await page.inputValue('#playback-scheme'), '');
+  assert.equal((await song()).buildSoundScheme, undefined);
+  await close();
+  await page.click('[data-a=engineering]');
+  await page.locator('dialog[open] #eng-scheme').waitFor();
+  assert.equal(await page.inputValue('#eng-scheme'), '');
+  assert.ok(await page.locator('#eng-legacy-range input').count() >= 6);
+  await close();
+  assert.deepEqual(errors, []);
+} finally {
+  await app.close();
+}
+
+async function destination(path: string) {
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+  }, path);
+}

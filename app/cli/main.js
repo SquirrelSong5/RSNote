@@ -13,7 +13,15 @@ import { Drafts } from '../native/storage.js';
 import { manageSkill } from '../native/skills.js';
 import { skillTargets } from '../domain/skill-targets.ts';
 import manifest from '../package.json' with { type: 'json' };
-import { skillName } from '../native/skill-files.ts';
+import { bundledSkills, skillName } from '../native/skill-files.ts';
+import { fileURLToPath } from 'node:url';
+
+// The bundled Vorbis encoder is valid JS that V8 rejects as asm.js. Keep stderr parseable for --json.
+const emitWarning = process.emitWarning;
+process.emitWarning = (warning, ...rest) =>
+  /Invalid asm\.js/.test(String(warning?.message ?? warning))
+    ? undefined
+    : emitWarning.call(process, warning, ...rest);
 
 const help = `RSNote ${manifest.version} · 红石音乐命令行
 
@@ -24,13 +32,14 @@ const help = `RSNote ${manifest.version} · 红石音乐命令行
                 原曲也支持 WAV、Ogg Vorbis、FLAC。--shift 负值提前，正值推迟原曲
   rsnote import 歌词.lrc (--game 26.1.2 或 --into 工程.rsn) --out 新.rsn
   rsnote import MIDI或NBS (--game 26.1.2 或 --into 工程.rsn) [--audio 原曲.wav [--shift 刻]] [--lyrics 歌词.lrc]
-                [--track N] [--voice ID] [--fit phrase|note] --out 新.rsn
+                [--track N] [--voice ID] [--fit preserve|phrase|note] --out 新.rsn
                 多轨选配用 --parts 1=harp,3 替代 --track 和 --voice。MIDI 新建取首个选中源行首音的有效速度，追加保留工程速度
-  rsnote triggers 工程.rsn [范围] [--audible] [--proposal 建议.rsnp]
-  rsnote play 工程.rsn [范围] [--mix score|mix|ref] [--loops N] [--proposal 建议.rsnp]
-  rsnote export 工程.rsn [范围] [--audible] [--proposal 建议.rsnp] --out 新.wav|.mid|.nbs
+  rsnote triggers 工程.rsn [范围] [--audible] [--proposal 建议.rsnp [采纳]]
+  rsnote play 工程.rsn [范围] [--mix score|mix|ref] [--loops N] [--proposal 建议.rsnp [采纳]]
+  rsnote export 工程.rsn [范围] [--audible] [--proposal 建议.rsnp [采纳]] --out 新.wav|.mid|.nbs
                 WAV 可加 --mix score|mix|ref，指定 --track 时不含独立人声和音效
-  rsnote apply 工程.rsn --proposal 建议.rsnp --out 新.rsn
+                --side before|after 对比原稿或建议，默认 after，两侧同起点同长度
+  rsnote apply 工程.rsn --proposal 建议.rsnp [采纳] --out 新.rsn
   rsnote undo|redo 工程.rsn --out 新.rsn   从上一次原位修改的 .bak 恢复
   rsnote drafts | rsnote recover 草稿ID --out 新.rsn
   rsnote projects list [--search 关键词]  查询最近工程和草稿的名称、路径与 ID
@@ -42,29 +51,39 @@ const help = `RSNote ${manifest.version} · 红石音乐命令行
   rsnote assets cache 26.1.2            仅缓存音色与材质，不切换默认来源
   rsnote assets use 26.1.2|local|builtin  切换旧工程默认来源
   rsnote stems --help                   本地声部分离和独奏
-  rsnote optimize --help                编曲与材料预算
-  rsnote optimize 工程.rsn --preview minimal --out 试听.wav   未达标也可试听
   rsnote samples --help                 自定义音色、公共采样与存档资源包
                 samples add 使用 --file 时可加 --license 授权说明
   rsnote build --help                   布线、校验、材料、分层、调音、空间试听和结构导出
   rsnote build configure 工程.rsn 布线选项 --out 新.rsn [--revision 版本]
+  rsnote build sound 工程.rsn --json      查看保存的声音方案、逐轨逐音覆盖和实际分配
+  rsnote build --help                    查看五种方案的设置、覆盖及原谱和输出试听
+  rsnote build plan 工程.rsn [布线选项]     生成完整线路，保留可听范围内的延音触发
+  rsnote build materials 工程.rsn          查看材料清单
   rsnote build check 工程.rsn [布线选项]   查看 valid、issues 和分线 lanes
   rsnote build bundle 工程.rsn [布线选项] --out 交付包.zip
-  rsnote adapt --help                   节奏音域适配与辅助扒谱
+  rsnote adapt --help                   整曲变速、移调与音乐体检
   rsnote cues --help                    人声与独立音效
+  rsnote layout --help                  三维模块、连接、校验与跨工程自定义红石布局
+  rsnote structure --help               自由编辑方块、带类型 NBT 与离线 Java 世界副本
   rsnote stage --help                   舞台事件与数据包
+  rsnote show --help                    结构演出预览、观众视角与审阅
   rsnote community --help               作品库、改编与分享
+  rsnote timing --help                  音尾、按刻收音与独立时序数据
   rsnote doctor                         检查版本、位置与 Skill 状态
   rsnote voices                         列出音色 ID 和底座
   rsnote [inspect] 工程.rsn [范围]       读取概览和生效的布线设置，指定音轨时返回音符
   rsnote propose 工程.rsn --track N [范围] [修改] --out 新文件.rsnp
+  rsnote propose 工程.rsn --tracks 1,3 [范围] [修改] --out 新文件.rsnp   多轨时间段试改
+  rsnote propose 工程.rsn --ops 操作.json [--tracks 1,3] [范围] --out 新文件.rsnp
+                操作限 note.set、note.add、note.copy、note.delete，--ops - 从标准输入读取
   rsnote skill status|install [--target 目标] [--name rsnote|rsnote-transcribe]
 
 范围  --track 从 1 开始   --start 起始刻（含）  --end 结束刻（不含）
-修改  --shift 偏移刻数（1 刻 = 0.1 秒）  --voice 音色 ID
+修改  --shift 偏移刻数（1 刻 = 0.1 秒）  --transpose 半音（可为负）  --voice 音色 ID
+采纳  --only 1,3 按操作序号   --tracks 1,3 按轨   --accept-start 刻 --accept-end 刻 按原稿范围
       --revision 预期版本   --dry-run 仅检查，不写文件（适用于 propose、new、recover、
       edit、apply、import、undo、redo、export，其他命令见各自帮助）
-布线  build 和 optimize 优先用显式参数，其次用工程设置，缺省 track、snake、stone
+布线  build 优先用显式参数，其次用工程设置，缺省 track、snake、stone
       未指定宽度时，蛇形折返短曲默认 48 格，长曲按实际范围和分线推荐宽度。
       直线默认 48 格。用 --width 48 固定宽度。
       --routing track|compact|instrument|group  按音轨、同刻复用、按音色、按分组（未分组各自独立）
@@ -99,14 +118,20 @@ const optionNames = [
   'loops',
   'mix',
   'search',
+  'tracks',
+  'transpose',
+  'only',
+  'accept-start',
+  'accept-end',
+  'side',
 ];
 function parse(args) {
   const options = Object.fromEntries(optionNames.map((k) => [k, { type: 'string' }]));
-  // util.parseArgs otherwise treats a negative shift as the next option.
+  // util.parseArgs otherwise treats a negative shift or transpose as the next option.
   const normalized = [];
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--shift' && /^-\d+$/.test(args[i + 1]))
-      normalized.push('--shift=' + args[++i]);
+    if ((args[i] === '--shift' || args[i] === '--transpose') && /^-\d+$/.test(args[i + 1]))
+      normalized.push(args[i] + '=' + args[++i]);
     else normalized.push(args[i]);
   }
   const { positionals, values, tokens } = parseArgs({
@@ -184,6 +209,11 @@ async function versionStatus(game) {
   };
 }
 
+// The packaged CLI embeds its Skills. A source checkout reads the same files beside it.
+const skillFiles = () =>
+  typeof RSNOTE_SKILLS === 'undefined'
+    ? bundledSkills(fileURLToPath(new URL('..', import.meta.url)))
+    : RSNOTE_SKILLS;
 function run(args) {
   const modules = {
     cues: () => import('./cues.ts'),
@@ -192,8 +222,12 @@ function run(args) {
     samples: () => import('./samples.ts'),
     build: () => import('./build.ts'),
     adapt: () => import('./adapt.ts'),
+    layout: () => import('./layout.ts'),
+    structure: () => import('./structure.ts'),
     stage: () => import('./stage.ts'),
+    show: () => import('./show.ts'),
     community: () => import('./community.ts'),
+    timing: () => import('./timing.ts'),
   };
   const rest = args.filter((a) => a !== '--json');
   if (Object.hasOwn(modules, rest[0])) {
@@ -206,7 +240,7 @@ function run(args) {
   if (v.help && p[0] === 'skill')
     return [
       'rsnote skill status|install [--target 目标] [--name rsnote|rsnote-transcribe]',
-      '默认 agents 和 rsnote。扒谱可单独安装，同名内容不同则保留原件。',
+      '默认 agents 和 rsnote。创作助手可单独安装，同名内容不同则保留原件。',
       ...Object.entries(skillTargets).map(([id, { name, root, env }]) =>
         [id.padEnd(14), name.padEnd(20), '~/' + root + '/skills/<name>',
           root === '.agents' ? '（共享）' : env ? '（可设置 ' + env + '）' : ''].join(' ').trimEnd(),
@@ -237,7 +271,7 @@ function run(args) {
   for (const k of Object.keys(v))
     if (k !== 'json' && !allowed[cmd].includes(k)) throw Error('此命令不接受 --' + k);
   const name = skillName(v.name);
-  const skills = (target, action) => manageSkill(RSNOTE_SKILLS[name], target, action, name);
+  const skills = (target, action) => manageSkill(skillFiles()[name], target, action, name);
   if (cmd === 'doctor')
     return {
       version: manifest.version,
@@ -263,6 +297,9 @@ const args = process.argv.slice(2);
 Promise.resolve()
   .then(() => run(args))
   .then((result) => {
+    // Every command reports the written file as an absolute path, whatever form --out took.
+    if (result && typeof result === 'object' && typeof result.out === 'string' && result.out)
+      result = { ...result, out: resolve(result.out) };
     console.log(
       typeof result === 'string'
         ? result
@@ -272,7 +309,17 @@ Promise.resolve()
   .catch((error) => {
     console.error(
       args.includes('--json')
-        ? JSON.stringify({ error: error.message })
+        ? JSON.stringify({
+            error: error.message,
+            ...(error.path && error.code && error.name === 'LayoutError'
+              ? { code: error.code, path: error.path }
+              : {}),
+            ...(error.name === 'StructureError'
+              ? { code: error.code, position: error.position, operation: error.operation }
+              : {}),
+            ...(error.name === 'BuildSoundError' ? { code: error.code } : {}),
+            ...(error.issues ? { issues: error.issues } : {}),
+          })
         : 'rsnote · ' + error.message,
     );
     process.exitCode = 1;

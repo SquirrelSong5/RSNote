@@ -1,7 +1,6 @@
-import { _electron } from 'playwright-core';
+import { launchElectron, useTestMedia } from './headless.ts';
 import { resolve, join } from 'node:path';
 import {
-  copyFileSync,
   existsSync,
   readFileSync,
   mkdirSync,
@@ -12,6 +11,8 @@ import assert from 'node:assert/strict';
 import { readNbs } from '../domain/codecs.js';
 import { blank, clip, note, uid } from '../domain/score.js';
 import { voices } from '../domain/catalog.js';
+import { requireHostedDesktop } from './isolated.ts';
+requireHostedDesktop('Packaged Electron');
 mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/bank-'));
 const project = blank();
@@ -25,10 +26,10 @@ project.tracks[0].clips = [
   ),
 ];
 writeFileSync(join(dir, 'bank.rsn'), JSON.stringify({ format: 'RSNote-prototype-1', project }));
-copyFileSync('.local/media.json', join(dir, 'media.json'));
-const app = await _electron.launch({
+useTestMedia(dir);
+const app = await launchElectron({
   executablePath: resolve(process.env.RSNOTE_DIST || 'release/RSNote-win-x64', 'RSNote.exe'),
-  args: ['--user-data-dir=' + dir],
+  profile: dir,
 });
 try {
   const page = await app.firstWindow();

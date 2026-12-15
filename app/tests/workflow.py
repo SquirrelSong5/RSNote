@@ -1,6 +1,9 @@
 """Exercise real clicks, drags and browser downloads against the offline build."""
 from pathlib import Path
 import json,sys,wave
+import os
+if not os.environ.get('RSNOTE_TEST_CDP') or sys.argv[-1] != os.environ['RSNOTE_TEST_CDP']:
+    raise SystemExit('Run via npm run e2e with an isolated hidden Electron profile')
 from playwright.sync_api import sync_playwright
 out=Path('test-output/studio-flow')
 out.mkdir(exist_ok=True,parents=True)
@@ -34,9 +37,10 @@ def pos(t,k):
 def drag(xy,ab):
     m.move(*xy);m.down();m.move(*ab,steps=9);m.up()
 def tone(i):
+    page.check('#keep')
     page.locator(f'[data-voice="{i}"]').click()
 def tiles():
-    return page.locator('#grid [data-n]').evaluate_all('els=>els.map(x=>[+x.dataset.tick,+x.dataset.key,x.dataset.voiceName])')
+    return page.locator('#grid .ink-track[data-n]').evaluate_all('els=>els.map(x=>[+x.dataset.tick,+x.dataset.key,x.dataset.voiceName])')
 def new():
     click('new')
     page.click('[data-choice="26.1.2"]')
@@ -79,13 +83,15 @@ def run():
     click('redo');assert [10,15,'钟琴'] in tiles()
     click('undo');click('hear:12')
     m.click(*pos(35,12))
-    click('instrument:0');page.locator('[data-sound="4"]').click();submit()
+    page.locator('#trackList [data-r="0"] .voice').click(button='right')
+    click('instrument:0');page.locator('[data-sound="4"]').click();page.check('#keep');submit()
     assert all(v[2]=='贝斯' for v in tiles())
     click('undo')
     assert [35,12,'长笛'] in tiles()
     initial=zoom();click('more');assert zoom()>initial
     click('less');assert abs(zoom()-initial)<.3
-    click('add')
+    page.locator('[data-a^="groupplus:"]').first.click()
+    page.locator('#popup [data-a^="inGroup:"]').click()
     page.locator('[data-sound="4"]').click()
     submit()
     assert '贝斯' in page.locator('[data-a="brush"]').inner_text()
@@ -143,7 +149,9 @@ def more():
     z=zoom();click('arrange');page.locator('.clip').first.click();page.keyboard.press('Control+d')
     assert page.locator('.clip').count()==2
     first=box('.clip')
+    page.keyboard.down('Shift')
     drag((first['x']+38,first['y']+18),(first['x']+38+z,first['y']+18))
+    page.keyboard.up('Shift')
     # Moving into another clip must leave both untouched.
     assert box('.clip')['x']==first['x']
     rule=box('#ruler')
@@ -160,8 +168,8 @@ def more():
     print('adjacent notes, whole-track timbre, drag, delete, undo, duplicate, split, overlap prevention and trim recovery OK')
     m.click(*ruler(3),button='right')
     page.locator('#popup').get_by_text('添加标记',exact=True).click()
-    page.fill('#text','换乐器')
-    page.locator('dialog button[type=submit]').click()
+    page.fill('#new-marker','换乐器')
+    page.keyboard.press('Enter')
     assert page.locator('.flag').inner_text()=='换乐器'
     click('home')
     page.wait_for_selector('[data-a=new]')
@@ -169,8 +177,7 @@ def more():
         click('sample');page.wait_for_selector('#ruler',timeout=8000)
         rule=box('#ruler')
         lane(1);z=zoom()
-        page.select_option('#ghost','0')
-        assert page.locator('.tile.ghost').count()>0
+        assert page.locator('.tile[data-track="0"]:not(.ink-track)').count()>0
         click('solo:0');click('solo:1')
         drag((rule['x']+16*z,rule['y']+13),(rule['x']+115*z,rule['y']+13))
         page.keyboard.press('l');click('selectrange')
@@ -210,8 +217,7 @@ def more():
     click('sample')
     page.wait_for_selector('#grid')
     assert len(tiles())>=20
-    page.select_option('#ghost','1')
-    assert page.locator('.tile.ghost').count()>0
+    assert page.locator('.tile[data-track="1"]:not(.ink-track)').count()>0
     click('play');page.wait_for_timeout(360);click('play')
     click('arrange');click('fit')
     assert page.locator('.clip').count()==31

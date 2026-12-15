@@ -3,8 +3,6 @@ import { dlg, modal, onModalClose, tip, esc, tool } from './dom.js';
 import { state } from './session.js';
 import { audioRef, ctx, pause } from './audio.js';
 import { output } from './projects.js';
-import { fmt } from '../domain/score.js';
-import { analyze } from '../domain/adapt-audio.ts';
 import {
   separate,
   stemAudio,
@@ -42,19 +40,16 @@ export function stemsDialog() {
     <div class="btn-row">
       ${tool({ id: 'stem-play' }, '循环试听', { icon: 'speaker', size: 14, cls: 'white' })}
       <button type="button" class="light" id="stem-stop" disabled>停止</button>
-      <button type="button" class="light" id="stem-analysis">辅助扒谱</button>
       <button type="button" class="light" id="stem-export">导出 WAV</button>
     </div>
     <output role="status">选好声部后直接试听。播放时可切换声部，比较同一位置。</output>
-    <div id="stem-notes"></div>
   </div>`,
     undefined,
   );
   const root = document.querySelector<HTMLElement>('#stems')!;
   const button = (key: string) => root.querySelector<HTMLButtonElement>('#stem-' + key)!;
   const [start, end] = Array.from(root.querySelectorAll('input'));
-  const status = root.querySelector('output')!,
-    notes = root.querySelector('#stem-notes')!;
+  const status = root.querySelector('output')!;
   const active = () =>
     root.isConnected && dlg.open && state.p === p && p.revision === revision && ref === audioRef;
   let key: Stem = 'melody',
@@ -74,8 +69,7 @@ export function stemsDialog() {
   function reset() {
     stop();
     parts = null;
-    status.textContent = '已更改范围，请重新试听或分析。';
-    notes.textContent = '';
+    status.textContent = '已更改范围，请重新试听。';
   }
   start.oninput = end.oninput = reset;
   button('all').onclick = () => {
@@ -92,7 +86,7 @@ export function stemsDialog() {
     await new Promise((resolve) => setTimeout(resolve, 0));
     if (!active()) throw Error('工程已更改，请重新打开');
   }
-  async function act(action: 'play' | 'analysis' | 'export', keepPosition = false) {
+  async function act(action: 'play' | 'export', keepPosition = false) {
     root.inert = true;
     try {
       if (!active()) throw Error('工程已更改，请重新打开');
@@ -126,42 +120,9 @@ export function stemsDialog() {
         source.start(0, (ctx.currentTime - origin) % buf.duration);
         button('stop').disabled = false;
         status.textContent = `正在循环 · ${label} · ${buf.duration.toFixed(2)} 秒`;
-      } else if (action === 'export') {
+      } else {
         const ok = await output(p.name + '-' + key + '.wav', stemWave(pcm));
         status.textContent = ok ? '已导出单声道 WAV · ' + label : '已取消导出';
-      } else {
-        const result = await analyze(pcm, checkpoint);
-        if (!active()) return;
-        status.textContent = `${label} · BPM ${result.bpm ?? '未确定'} · ${result.notes.length} 个候选音，仅供听辨，不写入工程`;
-        notes.textContent = result.notes
-          .map((n) => {
-            const name =
-              'C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' ')[n.midi % 12] +
-              (Math.floor(n.midi / 12) - 1);
-            return `${fmt(n.t)}　${n.t} 刻　${name}　置信度 ${Math.round(n.confidence * 100)}%`;
-          })
-          .join('\n');
-        const transfer = document.createElement('button');
-        transfer.className = 'light';
-        transfer.type = 'button';
-        transfer.textContent = '到谱面校对候选音';
-        transfer.onclick = async () => {
-          const { adaptDialog } = await import('./adapt.ts');
-          if (!active()) return;
-          dlg.addEventListener(
-            'close',
-            () =>
-              adaptDialog({
-                analysis: result,
-                start: start.valueAsNumber,
-                end: end.valueAsNumber,
-                label,
-              }),
-            { once: true },
-          );
-          dlg.close();
-        };
-        notes.prepend(transfer, document.createTextNode('\n'));
       }
     } catch (e) {
       stop();
@@ -176,12 +137,10 @@ export function stemsDialog() {
     key,
     (id: Stem) => {
       key = id;
-      notes.textContent = '';
       status.textContent = '已选 · ' + stemNames[key];
       if (source) void act('play', true);
     },
     'data-stem',
   );
-  for (const action of ['play', 'analysis', 'export'] as const)
-    button(action).onclick = () => void act(action);
+  for (const action of ['play', 'export'] as const) button(action).onclick = () => void act(action);
 }

@@ -1,4 +1,6 @@
-import { clip, moveClip, spanOf, trackNotes, uid } from '../domain/score.js';
+import { visibleTrack } from './roll-tracks.ts';
+import { allowWrite } from './roll-pitch.ts';
+import { midi, clip, moveClip, spanOf, trackNotes, uid } from '../domain/score.js';
 import type { Score, Note } from '../domain/community.ts';
 import { state } from './session.js';
 import { update, curr } from './history.js';
@@ -35,11 +37,11 @@ function selectAll() {
 // build one new clip per phrase, including chords with different tail lengths.
 function insertNotes(row: Track, notes: Note[]) {
   const clips = [...row.clips].sort((a, b) => a.a - b.a);
-  const occupied = new Set(trackNotes(row).map((n) => n.t + '_' + n.k));
+  const occupied = new Set(trackNotes(row).map((n) => n.t + '_' + midi(n.k,n.i)));
   let index = 0;
   let gap: Clip | undefined;
   for (const n of notes.sort((a, b) => a.t - b.t)) {
-    const key = n.t + '_' + n.k;
+    const key = n.t + '_' + midi(n.k,n.i);
     if (occupied.has(key)) return '目标位置已有同音高音符';
     occupied.add(key);
     while (clips[index]?.b <= n.t) {
@@ -78,6 +80,8 @@ function paste(parts: Part[], duplicate = false) {
   const changed = new Set<Track>();
   for (const part of parts) {
     const r = tracks[oneTrack && !duplicate ? state.focus : part.row];
+    if (state.writing && r && !visibleTrack(tracks.indexOf(r))) return tip('请先显示目标音轨');
+    if (state.writing && 'note' in part && !allowWrite(part.note.k)) return;
     if (!r || state.folded.has(groupName(r))) return tip('目标音轨不存在或已折叠');
     if ('clip' in part) {
       const c = structuredClone(part.clip);

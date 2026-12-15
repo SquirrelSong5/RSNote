@@ -2,14 +2,13 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, resolve, join } from 'node:path';
 import { homedir } from 'node:os';
 import { validate } from '../domain/validate.js';
-import { analyze } from '../domain/adapt-audio.ts';
 import { separate, stemAudio, stemNames, stemWave, type Stem } from '../domain/stems.ts';
 import { decode } from './audio.js';
 
-const help = `rsnote stems 工程.rsn|音频文件 --stem bass|melody|drums|treble|original [--start 刻 --end 刻] [--analyze] [--out 新.wav]
+const help = `rsnote stems 工程.rsn|音频文件 --stem bass|melody|drums|treble|original [--start 刻 --end 刻] --out 新.wav
 本地 DSP 近似分离，依次为低频、中频、瞬态、高频和原曲对照。支持 WAV、MP3、FLAC、Ogg Vorbis。
 工程按原曲偏移对齐，音频从 0 刻起算，终点不含。默认处理整段交集，最多 300 秒或 1600 万采样。
-至少指定 --out 或 --analyze，输出单声道 WAV 或返回候选音高、节拍与和弦。禁止覆盖。`;
+导出单声道 WAV，禁止覆盖。`;
 
 function read(path: string) {
   const stat = statSync(path);
@@ -48,16 +47,16 @@ export async function run(args: string[]) {
   const options = new Map<string, string>();
   for (let i = 0; i < rest.length; i++) {
     const key = rest[i];
-    if (!['--start', '--end', '--stem', '--out', '--analyze'].includes(key) || options.has(key))
+    if (!['--start', '--end', '--stem', '--out'].includes(key) || options.has(key))
       throw Error('无效或重复选项 ' + key);
-    const value = key === '--analyze' ? 'true' : rest[++i];
+    const value = rest[++i];
     if (!value || value.startsWith('--')) throw Error('缺少参数 ' + key);
     options.set(key, value);
   }
   const stem = options.get('--stem') as Stem,
     out = options.get('--out');
-  if (!Object.hasOwn(stemNames, stem) || (!out && !options.has('--analyze'))) throw Error(help);
-  if (out && extname(out).toLowerCase() !== '.wav') throw Error('请指定 --out 新文件.wav');
+  if (!Object.hasOwn(stemNames, stem) || !out) throw Error(help);
+  if (extname(out).toLowerCase() !== '.wav') throw Error('请指定 --out 新文件.wav');
   const tick = (key: string, fallback: number) => {
     const value = options.get(key);
     if (value === undefined) return fallback;
@@ -69,8 +68,7 @@ export async function run(args: string[]) {
   if (end <= start) throw Error('终点须晚于起点');
   const { bytes, shift, revision } = source(path);
   const audio = stemAudio(await separate(await decode(bytes), shift, start, end), stem);
-  const analysis = options.has('--analyze') ? await analyze(audio) : undefined;
-  if (out) writeFileSync(out, stemWave(audio), { flag: 'wx', flush: true });
+  writeFileSync(out, stemWave(audio), { flag: 'wx', flush: true });
   return {
     revision,
     method: '本地 DSP 近似分离',
@@ -80,7 +78,6 @@ export async function run(args: string[]) {
     seconds: audio.data.length / audio.sampleRate,
     sampleRate: audio.sampleRate,
     channels: 1,
-    out: out && resolve(out),
-    analysis,
+    out: resolve(out),
   };
 }

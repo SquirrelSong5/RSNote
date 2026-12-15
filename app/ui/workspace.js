@@ -1,3 +1,7 @@
+import {refreshClipHover} from './clip-range.ts';
+import { noteLabel, tuning, revealNote } from './roll-pitch.ts';
+import { syncRollTracks } from './roll-tracks.ts';
+import { resetScore } from './roll-overview.ts';
 import { voiceName } from './instruments.js';
 import { keyboard } from './roll.js';
 import { sidebar } from './tracks.js';
@@ -11,23 +15,26 @@ import { state } from './session.js';
 import { rail, x, axis, arrange, overview, head } from './timeline.js';
 import { $, btn, ic, esc, on } from './dom.js';
 import { curr, findClip } from './history.js';
-import { trackNotes, pitch, clamp, fmt, base, all } from '../domain/score.js';
+import { trackNotes, clamp, fmt, base, all } from '../domain/score.js';
+import { syncRollDrag, rollDrag } from './roll-drag.ts';
+import { drawResizeHint } from './articulation.js';
+import { playbackButton } from './playback-display.ts';
 const currentNotes = () => trackNotes(curr());
 const gridX = () => $('#ruler')?.getBoundingClientRect().left ?? rail();
 const viewWidth = () => Math.max(1, $('#workspace').clientWidth - rail() - 8);
-const drumKey = (k, i) => ([7, 8, 9].includes(i) ? '调音 ' + k : pitch(k, i));
+const drumKey = noteLabel;
 const ink = () => curr().i;
 function resetTools() {
   state.writing = true;
   clearDrop();
 }
 function chooseTrack(r) {
+  state.gallery = false;
   if (state.focus !== r) {
     state.focus = r;
     state.sel = [];
     state.selected = [];
     state.edit = null;
-    if (state.guide === r) state.guide = -1;
   }
 }
 function revealTrack() {
@@ -36,6 +43,7 @@ function revealTrack() {
 }
 function changeView(write, t) {
   state.writing = write;
+  state.gallery = !write;
   state.sel = [];
   state.selected = [];
   state.edit = null;
@@ -60,9 +68,11 @@ function openRoll(id, t) {
 }
 function render(reset = false) {
   if (!state.p || $('#studio').hidden) return;
-  if (state.guide === state.focus) state.guide = -1;
+  syncRollTracks();
+  resetScore();
   clearDrop();
   $('#studio').classList.toggle('writing', state.writing);
+  $('#studio').classList.toggle('overview-mode', state.gallery);
   $('#arrange').hidden = state.writing;
   $('#lower').hidden = !state.writing;
   document.title = state.p.name + ' · RSNote';
@@ -75,11 +85,10 @@ function render(reset = false) {
     .join('');
   $('#edit-tools').innerHTML =
     btn('undo', ic('undo'), '撤销 · Ctrl Z', '', !state.historyList.length || !!state.trial) +
-    btn('redo', ic('redo'), '重做 · Ctrl Shift Z', '', !state.future.length || !!state.trial) +
-    btn('adapt:0', ic('adjust', 16) + '节奏与音域', '整曲适配 · 调整速度与移调，或切换到 AI 辅助', '', !!state.trial);
+    btn('redo', ic('redo'), '重做 · Ctrl Shift Z', '', !state.future.length || !!state.trial);
   showSaveStatus();
   $('#structure-launch').innerHTML =
-    btn('optimize', '材料预算', '估算音符盒用量，比较编曲方案', '', !!state.trial) +
+    playbackButton() +
     btn('engineering', '在结构编辑器中打开', '三维预览与结构导出', 'light', !!state.trial);
   prepareZoom();
   $('#transport').innerHTML = tools();
@@ -94,13 +103,13 @@ function render(reset = false) {
       drumKey(n.k, n.i) +
       '　' +
       fmt(n.t) +
-      (state.pro ? ' · 调音 ' + n.k + ' 次 · ' + base[n.i] : '')
+      (state.pro ? ' · ' + tuning(n.k,n.i) + ' · ' + base[n.i] : '')
     : state.selected.length
       ? '已选 ' + state.selected.length + ' 个音符'
       : state.sel.length
         ? '已选 ' + state.sel.length + ' 个片段'
         : '';
-  const info = state.writing
+  const info = state.gallery ? '叠层　·　'+state.p.tracks.length+' 轨' : state.writing
     ? esc(curr().name) +
       (curr().name === voiceName(ink()) ? '' : '  /  ' + esc(voiceName(ink()))) +
       '　·　' +
@@ -120,23 +129,36 @@ function render(reset = false) {
       ' 个音</b><span class="trial-scope">' +
       esc(state.trial.counts) +
       '</span>' +
-      btn('early', '提前 1 刻') +
-      btn('late', '推迟 1 刻') +
-      btn('pitchdown', '调音 −1') +
-      btn('pitchup', '调音 +1') +
-      '<span id="delta">' +
-      (state.trial.d > 0 ? '+' : '') +
-      state.trial.d +
-      ' 刻 · 移调 ' +
-      state.trial.k +
-      (state.trial.v == null ? '' : ' · ' + esc(voiceName(state.trial.v))) +
-      '</span><div class="fill"></div><div class="switch">' +
+      (state.trial.proposal
+        ? btn(
+            'trialops',
+            '操作 ' +
+              (state.trial.proposal.only?.length ?? state.trial.proposal.a.ops.length) +
+              '/' +
+              state.trial.proposal.a.ops.length,
+            '选择要采纳的操作',
+          ) +
+          '<span id="delta">' +
+          esc(state.trial.summary) +
+          '</span>'
+        : btn('early', '提前 1 刻') +
+          btn('late', '推迟 1 刻') +
+          btn('pitchdown', '调音 −1') +
+          btn('pitchup', '调音 +1') +
+          '<span id="delta">' +
+          (state.trial.d > 0 ? '+' : '') +
+          state.trial.d +
+          ' 刻 · 移调 ' +
+          state.trial.k +
+          (state.trial.v == null ? '' : ' · ' + esc(voiceName(state.trial.v))) +
+          '</span>') +
+      '<div class="fill"></div><div class="switch">' +
       btn('before', '改前', '', on(state.before)) +
       btn('after', '改后', '', on(!state.before)) +
       '</div>' +
       btn('discard', '放弃') +
-      btn('accept', '采用', '', 'white', !state.trial.d && !state.trial.k && state.trial.v == null)
-    : btn('adapt:3', ic('pulse', 16) + '音乐体检', '检查全曲并定位重合音、起音偏差与过密触发') +
+      btn('accept', '采用', '', 'white', !state.trial.proposal && !state.trial.d && !state.trial.k && state.trial.v == null)
+    : btn('adapt:health', ic('pulse', 16) + '音乐体检', '检查整个工程并定位问题，包括静音轨与折叠组', '', false, undefined, '音乐体检') +
       '<span class="status">' +
       info +
       '</span><span id="hover"></span><div class="fill"></div>' +
@@ -150,20 +172,27 @@ function render(reset = false) {
       detail +
       '</span>' +
       (n ? durationButton(n) : '') +
-      (state.selected.length || state.sel.length ? btn('del', '删除') : '') +
-      (state.sel.length || state.selected.length ? btn('trial', '试改所选', '', 'light') : '');
+      (state.selected.length || state.sel.length ? btn('recording', ic('wave', 14) + '奏法与力度') : '') +
+      (state.sel.length || state.selected.length ? btn('trial', '试改所选', '仅调整所选音符的时间与音高', 'light') +
+        btn({ 'data-a': 'selectionOptions', 'aria-controls': 'popup' }, ic('more', 16), '所选音符或片段的更多操作') : '');
   sidebar();
   renderViewport();
-  if (reset) revealTrack();
+  if (reset) {
+    revealTrack();
+    revealNote();
+  }
 }
 export function renderViewport() {
   syncZoom();
   state.timeLines = axis();
+  syncRollDrag();
   keyboard();
-  if (!state.writing) arrange(state.timeLines);
+  if (!state.writing) {arrange(state.timeLines);refreshClipHover()}
   else $('#arrange').innerHTML = '';
   overview();
   head();
+  const d = rollDrag();
+  if (d?.resize && d.moved && state.writing) drawResizeHint(d.point, d.resize, d.dt);
 }
 
 export {

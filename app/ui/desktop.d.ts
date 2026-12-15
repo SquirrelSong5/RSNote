@@ -3,6 +3,8 @@ import type { community } from '../native/community.ts';
 declare global {
   interface Window {
     desktop: {
+      platform: NodeJS.Platform;
+      layoutLibrary(request: import('../native/layout-library.ts').Request): Promise<ReturnType<typeof import('../native/layout-library.ts').layoutLibrary>>;
       skill(
         target: string,
         action: 'install' | 'status',
@@ -16,9 +18,10 @@ declare global {
         value: import('../domain/cues.ts').CueInput,
       ): Promise<import('../domain/cues.ts').Cue>;
       sample(action: 'add', value: SampleInput): Promise<Sample>;
+      sample(action: 'instrument', value: SampleInput & import('../domain/recorded-public-sound.ts').PublicSelection): Promise<Sample[]>;
       sample(
         action: 'cache',
-        key: string,
+        key: string | import('../domain/recorded-public-sound.ts').PublicDownloadRequest,
       ): Promise<import('../native/sample-cache.ts').DownloadStatus>;
       sample(
         action: 'status',
@@ -27,9 +30,21 @@ declare global {
       sample(action: 'import', value: Uint8Array): Promise<Sample[]>;
       sample(action: 'export', value: SamplePack): Promise<Uint8Array>;
       sample(action: 'install', value: SamplePack): Promise<string | false>;
-      assets(action: 'cache' | 'refresh', version: string): Promise<{ version: string }>;
+      assets(
+        action: 'cache' | 'refresh',
+        version: string,
+        request?: string,
+      ): Promise<{ version: string }>;
+      onAssetProgress(
+        fn: (
+          request: string,
+          progress: import('../native/asset-transfer.ts').AssetProgress,
+        ) => void,
+      ): void;
       textures(game: string, ids: string[]): Promise<Record<string, [string, string, string]>>;
       zip(files: Record<string, Uint8Array>): Promise<Uint8Array>;
+      circuitPack(plan: import('../domain/circuit.ts').CircuitPlan, pack: SamplePack): Promise<Uint8Array>;
+      media(game?: string): Promise<{ bank?: Record<string,string> }>;
       community: typeof community;
       save(envelope: unknown, as: boolean): Promise<boolean>;
     };

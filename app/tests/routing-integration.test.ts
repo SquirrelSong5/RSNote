@@ -5,10 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { run } from '../cli/build.ts';
+import { readDoc, workflow } from '../cli/workflow.js';
+import { serialize } from '../native/storage.js';
+import { fullScore, blockEvents } from './full-score.ts';
 import { loadPlan } from '../cli/build-plan.ts';
 import { voices } from '../domain/catalog.js';
 import { buildCircuit, supportBlocks } from '../domain/circuit.ts';
-import { optimize } from '../domain/optimize.ts';
 import { blank, clip, note, track, uid } from '../domain/score.js';
 import { laneIndex, noteIndex, planJSON, planManifest } from '../ui/engineering-data.ts';
 
@@ -94,7 +96,7 @@ async function reassemble(file: string, out: string, plan: CircuitPlan) {
 
 // Walk forward from the button using only reassembled block states. A repeater
 // faces its input. No lane length, bend coordinates or delay compensation formula.
-function replay(song: Song, p: CircuitPlan, at: Awaited<ReturnType<typeof reassemble>>['at']) {
+function trace(p: CircuitPlan, at: Awaited<ReturnType<typeof reassemble>>['at']) {
   const start = at(p.start.x, p.start.y, p.start.z);
   assert.equal(start.id, 'stone_button');
   const pulses = new Map([[start, { tick: 0, power: 15, lane: -1 }]]);
@@ -128,6 +130,11 @@ function replay(song: Song, p: CircuitPlan, at: Awaited<ReturnType<typeof reasse
     }
   }
   assert.equal(pulses.size, p.blocks.filter((b) => b.y === 2).length);
+  return pulses;
+}
+
+function replay(song: Song, p: CircuitPlan, at: Awaited<ReturnType<typeof reassemble>>['at']) {
+  const pulses = trace(p, at);
   const source = new Map(
     song.tracks.flatMap((tr, r) => tr.clips[0].ns.map((n) => [n.id, { ...n, r }] as const)),
   );
@@ -163,7 +170,7 @@ function replay(song: Song, p: CircuitPlan, at: Awaited<ReturnType<typeof reasse
   assert.equal(p.reset, p.latency + 2549 + 10);
 }
 
-test('七轨 255 秒和弦工程：从 CLI 分片重放，核对分线、预算、材料和桌面清单', async (t) => {
+test('七轨 255 秒和弦工程：从 CLI 分片重放，核对分线、材料和桌面清单', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'rsnote-routing-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const song = concert();
@@ -212,15 +219,7 @@ test('七轨 255 秒和弦工程：从 CLI 分片重放，核对分线、预算�
       [p.routing, p.layout, p.width, p.support, p.hits, p.ticks],
       [routing, layout, width, support, 1552, 2550],
     );
-    if (!legacy) {
-      assert.ok(p.size.x <= width);
-      const { report } = optimize(project, { blocks: 1552, protect: 0, width });
-      const full = report.candidates[0];
-      assert.ok(full.feasible);
-      assert.deepEqual(full.stats.lanes, p.lanes);
-      assert.deepEqual(full.stats.materials, p.materials);
-      assert.deepEqual(full.stats.size, p.size);
-    }
+    if (!legacy) assert.ok(p.size.x <= width);
     const { at, tiles } = await reassemble(json, join(dir, name + '.nbt'), p);
     replay(song, p, at);
     const csv = join(dir, name + '.csv');
@@ -261,4 +260,81 @@ test('七轨 255 秒和弦工程：从 CLI 分片重放，核对分线、预算�
       }),
     );
   }
+});
+
+test('旧工程完整保留同刻复音和延音，逐音核对保存、施工与原版结构', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'rsnote-full-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'old.rsn'),
+    saved = join(dir, 'saved.rsn');
+  const { project, expected } = fullScore();
+  assert.equal(expected.length, 838);
+  const events = expected.map(({ id, t, r, i, k }) => [id, t, r, i, k]);
+  const raw = JSON.stringify({ format: 'RSNote-prototype-1', project });
+  writeFileSync(file, raw);
+  const doc = readDoc(file).doc;
+  assert.deepEqual(doc.project, project);
+  writeFileSync(saved, serialize(doc));
+  assert.deepEqual(readDoc(saved).doc.project, project);
+  const hits = await workflow('triggers', [saved], { audible: true });
+  assert.ok(Array.isArray(hits));
+  assert.deepEqual(
+    hits.filter((n) => n.a > 0),
+    expected,
+  );
+  const json = join(dir, 'plan.json');
+  await run(['plan', saved, '--out', json]);
+  const { plan } = loadPlan(json, { mode: 'full', start: 0, end: Infinity });
+  assert.deepEqual(blockEvents(plan.blocks), events);
+  const materials = await run(['materials', file]);
+  assert.ok(typeof materials === 'object' && 'materials' in materials);
+  assert.equal(materials.materials.note_block, expected.length);
+  assert.deepEqual(materials.materials, plan.materials);
+  for (const cmd of ['layers', 'tune']) {
+    const table = await run([cmd, file]);
+    assert.ok(typeof table === 'object' && 'layers' in table);
+    assert.deepEqual(blockEvents(table.layers.flatMap((l) => l.blocks)), events);
+  }
+  const range = await run(['plan', file, '--start', '1', '--end', '829', '--routing', 'compact']);
+  assert.ok(typeof range === 'object' && 'blocks' in range);
+  assert.deepEqual(
+    blockEvents(range.blocks),
+    events.filter(([, t]) => Number(t) >= 1 && Number(t) < 829),
+  );
+  const { at } = await reassemble(json, join(dir, 'full.nbt'), plan);
+  const pulses = trace(plan, at);
+  const actual = noteIndex(plan.blocks).notes.map((n) => {
+    const block = at(n.x, n.y, n.z);
+    return [
+      n.noteId,
+      pulses.get(block).tick - plan.latency,
+      n.r,
+      block.props.instrument,
+      Number(block.props.note),
+    ];
+  });
+  assert.deepEqual(
+    actual,
+    expected.map(({ id, t, r, i, k }) => [id, t, r, voices[i].id, k]),
+  );
+  assert.equal(readFileSync(file, 'utf8'), raw);
+  assert.deepEqual(readDoc(saved).doc.project, project);
+});
+
+test('超出真实触发上限拒绝建造，不截断或改写工程', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'rsnote-limit-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'large.rsn'),
+    out = join(dir, 'plan.json');
+  const project = { ...blank(), revision: uid() };
+  const ns = Array.from({ length: 17 }, (_, k) => ({
+    ...note(0, 0, k),
+    tail: { kind: 'repeat', ticks: 6000, step: 1 },
+  }));
+  project.tracks[0].clips = [clip(0, 6000, ns)];
+  const raw = serialize({ format: 'RSNote-prototype-1', project });
+  writeFileSync(file, raw);
+  await assert.rejects(run(['plan', file, '--out', out]), /触发过多/);
+  assert.throws(() => readFileSync(out), { code: 'ENOENT' });
+  assert.equal(readFileSync(file, 'utf8'), raw);
 });

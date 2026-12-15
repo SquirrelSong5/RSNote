@@ -1,5 +1,14 @@
+import { editSpatialLayout } from './spatial-editor.ts';
+import { bindDisclosures } from './disclosure.ts';
+import { rangeBar, rangeSummary, outputBank, legacyAssets, recordingDetails, recordingLabel, releaseAvailability, releaseLabel } from './engineering-range.ts';
+import { recordingDiagnostic } from './recording-note.ts';
+import { eventsFor, setSoundScheme, type SoundMode, type SoundScheme, type Trigger } from '../domain/sound-plan.ts';
+import { allocationDisplay, pitchIssue } from './playback-display.ts';
+import { locatePlaybackNote } from './playback-locate.ts';
+import { voices } from '../domain/catalog.js';
 import { deliverProject } from '../domain/delivery.ts';
 import { requireTarget, writePlacement, writeSchematic } from '../domain/schematic.ts';
+import { activeDownload, downloadAssets, progressText } from './asset-download.ts';
 import { openSupportMenu, paintSupport } from './support-menu.ts';
 import {
   buildCircuit,
@@ -7,20 +16,23 @@ import {
   writeLitematic,
   writeStructures,
 } from '../domain/circuit.ts';
-import { budgetSettings } from '../domain/optimize.ts';
+import { buildSettings } from '../domain/build-settings.ts';
+import { exportIntro } from './engineering-intro.ts';
 import { baseId } from '../domain/circuit-check.ts';
 import { voiceName } from './instruments.js';
-import { fmt, clamp, modify } from '../domain/score.js';
+import { fmt, clamp, modify, pitch, midi } from '../domain/score.js';
 import { dlg, esc, ic } from './dom.js';
 import { state } from './session.js';
 import { pause, ctx, bank, loadBank, cueBuffer } from './audio.js';
 import { update } from './history.js';
 import releases from '../domain/releases.json' with { type: 'json' };
-import { chooseTrack, changeView, viewWidth } from './workspace.js';
 import { D } from './media.js';
 import { output } from './projects.js';
+import { guideConstruction, guideExport } from './onboarding.ts';
 import { player } from './engineering-player.ts';
-import { viewer, loadTextures, blockIcons } from './engineering-view.ts';
+import { mountShow, showButton, showTools } from './engineering-show.ts';
+import { showPreviewEnd } from '../domain/show.ts';
+import { viewer, loadTextures, blockIcons, headTextures } from './engineering-view.ts';
 import {
   buildSheet,
   laneIndex,
@@ -34,6 +46,7 @@ import {
   states,
   structures,
   tuning,
+  soundId,
 } from './engineering-data.ts';
 
 import type {
@@ -45,22 +58,23 @@ import type {
   CircuitPosition as Point,
 } from '../domain/circuit.ts';
 import type { NoteBlock } from './engineering-data.ts';
-type Project = CircuitProject & {
+type Project = Omit<CircuitProject, 'tracks'> & {
   revision?: string;
   cues?: import('../domain/cues.ts').Cue[];
   stage?: unknown[];
+  show?: import('../domain/show.ts').Show;
   buildWidth?: number;
   buildLayout?: CircuitOptions['layout'];
   buildRouting?: CircuitRouting;
   buildSupport?: string;
   samples?: import('../domain/samples.ts').Sample[];
-  tracks: { name: string }[];
+  tracks: (CircuitProject['tracks'][number] & { name: string })[];
 };
 type Control<K extends string> = K extends 'canvas' | 'marks'
   ? HTMLCanvasElement
-  : K extends 'routing' | 'layer' | 'scope' | 'format' | 'game' | 'mode' | 'layout'
+    : K extends 'routing' | 'layer' | 'scope' | 'format' | 'game' | 'mode' | 'layout' | 'target' | 'scheme'
     ? HTMLSelectElement
-    : K extends 'follow' | 'space' | 'stack' | 'time' | 'width'
+    : K extends 'follow' | 'space' | 'stack' | 'time' | 'width' | 'release'
       ? HTMLInputElement
       : K extends
             | 'support'
@@ -99,6 +113,8 @@ function template(q: Project, range: [number, number]) {
       <select id="eng-format" aria-label="导出格式">
         <option value="litematic">投影 · .litematic</option>
         <option value="bundle">交付包 · 结构与演出</option>
+        <option value="pack" hidden>音色资源包 · .zip</option>
+        <option value="intro">片头音色展示区 · .zip</option>
         <option value="schem">WorldEdit · .schem</option>
         <option value="mcfunction">放置函数 · .mcfunction</option>
         <option value="nbt">原版结构 · .nbt / .zip</option>
@@ -110,6 +126,7 @@ function template(q: Project, range: [number, number]) {
       <button data-a="dismiss" aria-label="关闭">${ic('close')}</button>
     </div>
     <div class="eng-bar">
+      ${showButton()}
       <select id="eng-scope" aria-label="建造范围"><option value="all">全曲 · 可听轨</option>
         ${range ? `<option selected value="range">选区 · ${range[0]} 至 ${range[1]} 刻</option>` : ''}</select>
       <select id="eng-routing" aria-label="分线">
@@ -119,16 +136,19 @@ function template(q: Project, range: [number, number]) {
       <select id="eng-layout" aria-label="布线"><option value="straight">直线布线</option><option value="snake">蛇形布线</option></select>
       <label id="eng-span" hidden>宽度 <input id="eng-width" type="number" required min="1" max="360000"></label>
       <button type="button" id="eng-recommend" data-tip="恢复推荐宽度，随分线、范围和延音调整"></button>
-      <select id="eng-mode" aria-label="延音"><option value="full">保留补触发</option><option value="natural">仅自然音</option></select>
+      <button id="eng-library" aria-haspopup="dialog">${ic('arrange')}布局库</button>
+      <select id="eng-mode" aria-label="延音" data-tip="保留补触发会把乐谱延音所需的额外敲击也做进结构。仅自然音只在每个音符开头敲一次，适合减少线路。实录的音尾另由录音和淡出设置决定。"><option value="full">保留补触发</option><option value="natural">仅自然音</option></select>
       <span class="fill"></span>
-      <button id="eng-apply" class="light" data-tip="保存分线、布线、宽度和支撑材料，可在乐谱撤销">${ic('save')}保存到工程</button>
+      <button id="eng-apply" class="light" data-tip="保存音域、分线、布线、宽度和支撑材料，可在乐谱撤销">${ic('save')}保存到工程</button>
     </div>
+    ${rangeBar(q)}
     <div class="eng-body">
       <div class="eng-left">
         <nav id="eng-lanes" aria-label="音轨与线路"></nav>
         <div class="eng-scene">
           <canvas id="eng-canvas" tabindex="0" aria-label="三维结构 · 拖动旋转，右键平移，滚轮缩放，空格播放"></canvas>
           <canvas id="eng-marks" aria-hidden="true"></canvas>
+          <canvas hidden id="eng-frame" tabindex="0" aria-label="演出几何预览 · 空格播放"></canvas>
           <div class="eng-tools">
             <button id="eng-fit">全景</button><button id="eng-top">俯视</button><button id="eng-home">起点</button>
             <button id="eng-out" aria-label="缩小">${ic('minus')}</button><button id="eng-in" aria-label="放大">${ic('plus')}</button>
@@ -146,6 +166,7 @@ function template(q: Project, range: [number, number]) {
           <div class="eng-guide">拖动旋转 · 右键平移 · 滚轮缩放 · 点选查看</div>
         </div>
         <div class="eng-inspect">
+          ${showTools}
           <div id="eng-info"></div>
           <label id="eng-replace" data-tip="统一替换支撑和导电方块，保留音符盒与乐器垫块">
             <span>支撑与导电</span>
@@ -161,7 +182,7 @@ function template(q: Project, range: [number, number]) {
           <output id="eng-clock"></output>
           <input id="eng-time" type="range" aria-label="播放位置">
           <label><input type="checkbox" role="switch" id="eng-follow" checked>跟随</label>
-          <label><input type="checkbox" role="switch" id="eng-space">空间试听</label>
+          <label><input type="checkbox" role="switch" id="eng-space" data-tip="开启时，输出试听会根据音符盒的位置改变左右声道，部分音会随距离变轻。关闭时居中播放。只影响试听。">空间试听</label>
         </div>
       </div>
       <div class="eng-side">
@@ -185,13 +206,14 @@ function template(q: Project, range: [number, number]) {
   </section>`;
 }
 
-export function engineering() {
-  if (!state.p || dlg.open) return;
+export function engineering(listen?: 'source' | 'output') {
+  if (!state.p || (dlg.open && !dlg.querySelector('.playback-panel'))) return;
   pause();
   const q: Project = state.p,
     range = state.range;
   dlg.innerHTML = template(q, range);
-  dlg.showModal();
+  dlg.removeAttribute('aria-labelledby');
+  if (!dlg.open) dlg.showModal();
   const root = dlg.firstElementChild as HTMLElement,
     el = <K extends string>(id: K) => root.querySelector<Control<K>>('#eng-' + id);
   let plan: Plan,
@@ -208,8 +230,34 @@ export function engineering() {
     activeLane: HTMLElement,
     panel = 'materials',
     page = 0;
-  if (q.cues?.length || q.stage?.length || q.samples?.length) el('format').value = 'bundle';
-  const initial = budgetSettings(q, { start: range?.[0], end: range?.[1] });
+  let returnedToScore = false;
+  const initial = buildSettings(q, { start: range?.[0], end: range?.[1] });
+  const radio = (id:string, value:string) => root.querySelector<HTMLInputElement>(`#eng-${id} input[value="${value}"]`);
+  const original = radio('listen','source'), result = radio('listen','output');
+  const legacy = legacyAssets(q) ? 'legacy' : 'vanilla';
+  let draftRange = q.buildRange ?? (q.samples?.some(sample => sample.layer) ? 'vanilla' : undefined);
+  let draftSoundMode = q.buildSoundMode ?? 'legacy', preferSource = listen === 'source';
+  let draftScheme = q.buildSoundScheme;
+  const scheme = el('scheme');
+  const legacyChoices = el('legacy-range');
+  function showScheme() {
+    scheme.value = draftScheme ?? '';
+    legacyChoices.hidden = !!draftScheme;
+  }
+  showScheme();
+  let draftRelease = q.buildRelease ?? 'natural';
+  const release = el('release');
+  release.checked = draftRelease === 'exact';
+  const savedChoice = draftSoundMode === 'hybrid' ? 'hybrid'
+    : draftSoundMode === 'recordings' ? draftRange === 'heads' ? 'recording-heads' : 'recordings'
+    : draftRange ?? legacy;
+  radio('range', savedChoice).checked = true;
+  if (legacyAssets(q) && draftRange !== 'vanilla') el('format').value = 'bundle';
+  bindDisclosures(el('detail'));
+  el('detail-summary').setAttribute('aria-live','polite');
+  let getOutput: ReturnType<typeof outputBank>, getVanilla: ReturnType<typeof outputBank>;
+  let heads: Block[], source: Trigger[] = [], needsPack = false;
+  const timbre = (i:number) => plan.pureVanilla ? voices[i].name : voiceName(i);
   el('layout').value = initial.layout;
   el('routing').value = initial.routing;
   el('support').value = initial.support;
@@ -218,16 +266,28 @@ export function engineering() {
   const scene = viewer(el('canvas'), el('marks'), pick, () => (el('follow').checked = false));
   const audio = player(
     ctx,
-    () => bank,
+    () => original.checked ? bank : getOutput(),
     (b) => (el('space').checked ? scene.sound(b) : { gain: 1, pan: 0 }),
     display,
     onPlay,
     (err) => message(err.message),
+    () => original.checked,
+    q.samples,
+    () => !original.checked && plan.sounds.soundScheme ? getVanilla() : undefined,
   );
+  const show = mountShow(root, q, () => audio.position() ?? tick, follow, (next) => {
+    if (state.p === q) update('更改演出锁定', () => (q.show = next));
+  });
+  function follow() {
+    scene.follow(!show.active && audio.playing && el('follow').checked ? audio.position : undefined);
+  }
   onPlay(false);
   function onPlay(on: boolean, start?: number) {
     // Centre the requested tick even while audio buffers are still decoding.
-    scene.follow(on && el('follow').checked ? () => audio.position() ?? start : undefined);
+    scene.follow(
+      !show.active && on && el('follow').checked ? () => audio.position() ?? start : undefined,
+    );
+    show.playback(on);
     el('play').innerHTML = ic(on ? 'pause' : 'play');
     el('play').dataset.tip = (on ? '暂停' : '播放') + ' · 空格';
     el('play').setAttribute('aria-label', on ? '暂停' : '播放');
@@ -237,6 +297,7 @@ export function engineering() {
   }
   function display(t: number) {
     tick = t;
+    show.draw();
     el('time').value = String(t);
     el('clock').textContent = fmt(t) + ' · ' + t + ' 刻';
     const group = groups.get(t) ?? [];
@@ -244,17 +305,61 @@ export function engineering() {
   }
   const clips = () => (q.cues ?? []).filter((c) => c.t >= from && c.t < options().end);
   function toggle() {
-    if (audio.playing) audio.stop();
-    else if (notes.length) audio.start(notes, tick >= end ? from : tick, end, clips(), cueBuffer);
+    if (audio.playing) {
+      const paused = Math.floor((audio.position() ?? tick) * 2) / 2;
+      audio.stop();
+      if (show.active) display(paused);
+    }
+    else if (!el('play').disabled) audio.start(original.checked ? source : notes, tick >= end ? from : tick, end, plan.pureVanilla && !original.checked ? [] : clips(), cueBuffer);
   }
+  function listening() {
+    el('space').disabled = original.checked;
+    el('play').disabled = el('time').disabled = el('back').disabled =
+      original.checked ? original.disabled : result.disabled;
+  }
+  el('listen').onchange = () => {
+    const playing = audio.playing;
+    preferSource = original.checked;
+    listening();
+    seek(Math.floor(audio.position() ?? tick), playing);
+  };
+  scheme.onchange = () => {
+    draftScheme = (scheme.value || undefined) as SoundScheme | undefined;
+    showScheme();
+    rebuild(true);
+    if (needsPack) el('format').value = 'bundle';
+  };
+  legacyChoices.onchange = () => {
+    const value = legacyChoices.querySelector<HTMLInputElement>('input:checked').value;
+    const modes: Record<string, [CircuitOptions['range'], SoundMode]> = {
+      legacy: [undefined, 'legacy'], vanilla: ['vanilla', 'legacy'],
+      extended: ['extended', 'legacy'], heads: ['heads', 'legacy'],
+      recordings: ['extended', 'recordings'], hybrid: ['extended', 'hybrid'],
+      'recording-heads': ['heads', 'recordings'],
+    };
+    [draftRange, draftSoundMode] = modes[value];
+    rebuild(true);
+    if (needsPack) el('format').value='bundle';
+  };
+  el('closeup').onclick = () => {
+    const head = heads.find(h=>h.sound === selection?.sound) ?? heads[0];
+    if (!head) return;
+    if (show.active) el('show').click();
+    if (el('layer').value !== 'all') { el('layer').value='all'; layer(); }
+    locate(head);
+    scene.closeUp(head);
+  };
+  release.onchange = () => {
+    draftRelease = release.checked ? 'exact' : 'natural';
+    rebuild(true);
+  };
   el('play').onclick = toggle;
-  el('follow').onchange = () =>
-    scene.follow(audio.playing && el('follow').checked ? audio.position : undefined);
+  el('follow').onchange = follow;
   function seek(t: number, restart: boolean) {
     audio.stop();
     display(t);
     if (restart && tick < end) toggle();
-    else if (el('follow').checked) scene.follow(tick);
+    else if (!show.active && el('follow').checked) scene.follow(tick);
   }
   el('time').oninput = () => seek(+el('time').value, audio.playing);
   el('back').onclick = () => seek(from, false);
@@ -275,7 +380,7 @@ export function engineering() {
   el('out').onclick = () => scene.zoom(1 / 1.4);
   el('home').onclick = () => locate(plan.start);
   function inspect(b: Partial<Block>) {
-    selection = b;
+    selection = b?.id === 'player_head' ? {...b,...b.sound} : b;
     scene.mark(b as Point);
     const replace = b && b.id === plan.support && !index.isBase(b);
     el('replace').hidden = !!b && !replace;
@@ -289,11 +394,16 @@ export function engineering() {
         : null;
     activeLane?.classList.add('on');
     activeLane?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-    el('locate').hidden = !Number.isFinite(b?.t);
+    el('locate').hidden = !Number.isFinite(selection?.t);
     el('up').hidden = el('down').hidden = !b?.noteId;
-    el('up').disabled = b?.k === 24;
-    el('down').disabled = b?.k === 0;
+    el('up').disabled = isNote(b ?? {}) && midi(b.k,b.i) === 127;
+    el('down').disabled = isNote(b ?? {}) && midi(b.k,b.i) === 0;
     const info = el('info');
+    const recording = el('recording-details');
+    recording.hidden = !b?.sound?.recording;
+    recording.textContent = b?.sound?.recording
+      ? ['当前选中录音', recordingDetails(q, b.sound), soundId(b)].filter(Boolean).join(' · ')
+      : '';
     if (!b) {
       info.title = '';
       info.textContent = plan.blocks.length
@@ -301,25 +411,49 @@ export function engineering() {
         : '没有可建造的方块';
       return;
     }
-    const details = isNote(b)
-      ? `${b.t} 刻 · ${trackName(b.r)} · ${index.line(b) + 1} 线 · ${tuning(b, voiceName(b.i))}`
+    const eventLabel = !b.sound || b.sound.recording || plan.sounds.soundScheme || plan.range === 'vanilla'
+      ? '' : ' · ' + soundId(b);
+    const details = b.id === 'player_head'
+      ? `${b.sound.t} 刻 · ${trackName(b.sound.r)} · ${timbre(b.sound.i)} · ${pitch(b.sound.k,b.sound.i)}` + eventLabel
+      : isNote(b)
+      ? `${b.t} 刻 · ${trackName(b.r)} · ${index.line(b) + 1} 线 · ${tuning(b, timbre(b.i))}` + eventLabel
       : index.isBase(b)
-        ? '乐器垫块 · 保留音色'
+        ? plan.range==='heads' ? '可见底座 · 实际由头颅事件发声' : '乐器垫块 · 保留音色'
         : states(b);
-    info.textContent = (b.id ? label(b.id) : '位置') + '　' + coord(b) + '　' + details;
+    const allocation = b.sound && plan.sounds.soundScheme ? allocationDisplay(b.sound) : undefined;
+    const source = allocation ? ' · ' + [allocation.actual, allocation.source].filter(Boolean).join(' · ')
+      : b.sound && plan.range!=='vanilla'
+      ? ' · 底座 '+label(baseId(b.sound.slot))+' · '+recordingLabel(q,b.sound) : '';
+    info.textContent = (b.id ? label(b.id) : '位置') + '　' + coord(b) + '　' + details + source;
+    if (allocation) {
+      const detail = document.createElement('small');
+      detail.className = 'eng-detail-text';
+      detail.textContent = [allocation.detail, eventLabel ? '' : soundId(b), recordingLabel(q, b.sound)]
+        .filter(Boolean).join(' · ');
+      info.append(detail);
+    }
     info.title = info.textContent;
   }
   function pick(b: Block) {
     inspect(b);
-    if (b && isNote(b)) {
-      display(b.t);
-      audio.preview(b);
+    if (b && (isNote(b) || b.id === 'player_head')) {
+      display(selection.t);
+      const note = isNote(b) ? b : groups.get(selection.t)?.find(n=>n.noteId===selection.noteId);
+      const written = original.checked
+        ? source.find(n => n.id === selection.noteId && n.t === selection.t)
+          ?? source.find(n => n.id === selection.noteId)
+        : undefined;
+      audio.preview(original.checked ? written : note);
     }
   }
   function locate(b: Partial<Block>) {
     audio.stop();
     if (Number.isFinite(b.t)) display(clamp(b.t, from, end));
-    if (!Number.isFinite(b.x)) b = groups.get(b.t)?.[0];
+    if (!Number.isFinite(b.x)) {
+      const note = b.noteId ? groups.get(b.t)?.find(n=>n.noteId===b.noteId) : groups.get(b.t)?.[0];
+      if (!note && b.noteId) return toScore(b);
+      b = note;
+    }
     if (!b) return;
     if (!inLayer(b)) {
       el('layer').value = 'all';
@@ -327,8 +461,7 @@ export function engineering() {
     }
     const target = b.id ? b : (plan.blocks.find((n) => coord(n) === coord(b)) ?? b);
     scene.focus(target as Point);
-    inspect(target);
-    if (isNote(target)) audio.preview(target);
+    pick(target as Block);
   }
   for (const step of [-1, 1]) {
     el(step === 1 ? 'up' : 'down').onclick = () => {
@@ -346,14 +479,11 @@ export function engineering() {
       message('已同步修改谱面及该音符的补音，可在编辑器撤销。');
     };
   }
-  el('locate').onclick = () => {
-    const b = selection;
-    dlg.close();
-    if (q.tracks[b.r]) chooseTrack(b.r);
-    state.scroll = Math.max(0, b.t * state.z - viewWidth() * 0.25);
-    state.followPlayhead = true;
-    changeView(true, b.t);
-  };
+  el('locate').onclick = () => toScore(selection);
+  function toScore(b:Partial<Block>) {
+    returnedToScore = true;
+    locatePlaybackNote(b.r, b.t, b.noteId);
+  }
   function inLayer(b: Partial<Point>) {
     const v = el('layer').value;
     return v === 'all' || (el('stack').checked ? b.y <= +v : b.y === +v);
@@ -374,7 +504,7 @@ export function engineering() {
       selector.value === 'all' ? groups : noteIndex(visible).groups,
       initial,
       // A wide snake layout can fit all lanes without any actual bends.
-      plan.layout === 'straight' || notes.every((b) => b.z <= plan.lanes[index.line(b)].z + 1),
+      plan.layout === 'straight' || (!plan.rule && !plan.spatial && notes.every((b) => b.z <= plan.lanes[index.line(b)].z + 1)),
     );
     inspect(null);
     display(tick);
@@ -398,11 +528,11 @@ export function engineering() {
     const nav = el('lanes');
     nav.innerHTML = index.lanes
       .map(({ tracks, instruments, z, hits }, i) => {
-        const timbres = instruments.map(voiceName).join('、');
+        const timbres = instruments.map(timbre).join('、');
         return tracks
           .map((r) => {
             const name = trackName(r);
-            return `<button data-lane="${i}" data-track="${r}" data-tip="${esc(name)} · 入口 Z = ${z} · ${hits} 次触发 · ${esc(timbres)}">
+            return `<button data-lane="${i}" data-track="${r}" data-tip="${esc(name)} · ${plan.rule ? '局部' : ''}入口 Z = ${z} · ${hits} 次触发 · ${esc(timbres)}">
           <small>${i + 1} 线</small><span>${esc(name)}</span>${plan.routing === 'instrument' ? esc(timbres) : ''}
         </button>`;
           })
@@ -418,21 +548,36 @@ export function engineering() {
   }
   function renderIssues() {
     const box = el('issues');
+    const events = new Map(plan.sounds.events.map(e => [e.noteId, e]));
     box.hidden = !plan.issues.length;
     box.replaceChildren(
-      ...plan.issues.map((b) => {
+      ...plan.issues.slice(0,100).map((b) => {
         const point = [b.x, b.y, b.z].every(Number.isFinite);
         const entrance = !point && Number.isFinite(b.z);
         const pos = point ? coord(b) : entrance ? '入口 Z = ' + b.z : '';
-        const time = Number.isFinite(b.t) ? b.t + ' 刻' : '';
+        const general = b.code === 'pack' || b.code === 'target';
+        const time = general ? '' : Number.isFinite(b.t) ? b.noteId ? (notes.length ? '定位' : '回到乐谱') : b.t + ' 刻' : '';
         const item = document.createElement(pos || time ? 'button' : 'p');
         item.className = 'eng-' + b.level;
         const severity = { error: '错误', warning: '警告', info: '提示' }[b.level];
-        item.textContent = [severity, b.message, time, pos].filter(Boolean).join(' · ');
+        const pitchProblem = pitchIssue(b, events.get(b.noteId));
+        const reason = pitchProblem?.headline ?? (general ? b.message.split(' · ').slice(-1)[0]
+          : b.code?.startsWith('recording-') ? recordingDiagnostic(b.message)
+          : b.code === 'timing-base' ? b.message.replace('按刻收音', releaseLabel) : b.message);
+        const fix = !pitchProblem && 'fix' in b ? b.fix : '';
+        item.textContent = [severity, reason, fix && !reason.includes(String(fix)) ? fix : '', time, pos]
+          .filter(Boolean).join(' · ');
+        if (pitchProblem?.detail) {
+          const detail = document.createElement('small');
+          detail.className = 'eng-detail-text';
+          detail.textContent = pitchProblem.detail;
+          item.append(detail);
+        }
         if (pos || time) item.onclick = () => locate(entrance ? { ...plan.start, z: b.z } : b);
         return item;
       }),
     );
+    if(plan.issues.length>100) box.append('仅显示前 100 项，共 '+plan.issues.length+' 项。');
     box.scrollTop = 0;
   }
   function icon(id: string) {
@@ -442,7 +587,8 @@ export function engineering() {
     for (const cell of el('list').querySelectorAll<HTMLElement>('[data-block]')) {
       const id = cell.dataset.block;
       const url = icons?.get(id);
-      const text = label(id) + (url ? '' : icons ? ' · 缺少原版材质' : ' · 读取中');
+      const head = id === 'player_head';
+      const text = label(id) + (url ? head ? ' · 资源包贴图示意' : '' : icons ? head ? ' · 默认外观仅显示轮廓' : ' · 缺少原版材质' : ' · 读取中');
       cell.setAttribute('aria-label', text);
       cell.dataset.tip = text;
       if (url) {
@@ -450,7 +596,7 @@ export function engineering() {
         img.alt = '';
         img.src = url;
         cell.replaceChildren(img);
-      } else cell.textContent = icons ? '缺图' : '加载中';
+      } else cell.textContent = icons ? head ? '轮廓' : '缺图' : '加载中';
     }
   }
 
@@ -490,9 +636,10 @@ export function engineering() {
       return populate(
         rows,
         (b) => {
-          const base = baseId(b.i);
-          return `${icon(b.id)}${icon(base)}<div>${esc(tuning(b, voiceName(b.i)))}
+          const base = baseId(b.sound?.slot ?? b.i);
+          return `${icon(b.id)}${icon(base)}<div>${esc(tuning(b, timbre(b.i)))}
             <small>${esc(label(base))} · ${esc(trackName(b.r))}</small>
+            ${b.sound?.recording ? `<small>${esc(recordingLabel(q, b.sound))}</small>` : ''}
             <small>${index.line(b) + 1} 线 · ${coord(b)}</small></div><b>${b.t} 刻</b>`;
         },
         (b) => locate(b),
@@ -531,6 +678,9 @@ export function engineering() {
       start,
       end,
       mode: el('mode').value === 'natural' ? 'natural' : 'full',
+      range: draftRange,
+      soundMode: draftSoundMode,
+      soundScheme: draftScheme ?? null,
       layout: el('layout').value === 'snake' ? 'snake' : 'straight',
       routing: el('routing').value as CircuitRouting,
       support: el('support').value,
@@ -538,68 +688,129 @@ export function engineering() {
     };
   }
   function suggest(width = recommendedWidth(q, options())) {
-    el('recommend').hidden = el('layout').value !== 'snake';
+    el('recommend').hidden = !!(q.buildRule || q.buildSpatial) || el('layout').value !== 'snake';
     el('recommend').textContent = '推荐 ' + width;
     if (autoWidth) el('width').value = String(width);
   }
   function saved(opts: CircuitOptions) {
-    const settings = budgetSettings(q, { width: q.buildWidth ?? initial.width });
+    const settings = buildSettings(q, { width: q.buildWidth ?? initial.width });
     return (
-      opts.layout === settings.layout &&
-      (q.buildWidth === undefined ? autoWidth : opts.width === settings.width) &&
-      opts.routing === settings.routing &&
-      opts.support === settings.support
+      opts.support === settings.support &&
+      draftVersion === q.gameVersion &&
+      opts.range === q.buildRange &&
+      opts.soundMode === (q.buildSoundMode ?? 'legacy') &&
+      draftScheme === q.buildSoundScheme &&
+      draftRelease === (q.buildRelease ?? 'natural') &&
+      (!!(q.buildRule || q.buildSpatial) || (
+        opts.layout === settings.layout &&
+        (q.buildWidth === undefined ? autoWidth : opts.width === settings.width) &&
+        opts.routing === settings.routing
+      ))
     );
   }
-  el('apply').onclick = () => {
+  el('apply').onclick = async () => {
     const opts = options();
-    if (state.p !== q || saved(opts) || plan.issues.some((b) => b.level === 'error')) return;
+    if (state.p !== q || saved(opts) || el('apply').disabled) return;
     audio.stop();
+    const versionChanged = draftVersion !== q.gameVersion;
     update('保存结构设置', () => {
-      q.buildRouting = opts.routing;
+      q.gameVersion = draftVersion;
       q.buildSupport = opts.support;
+      q.buildRange = opts.range;
+      q.buildSoundMode = opts.soundMode === 'legacy' ? undefined : opts.soundMode;
+      setSoundScheme(q, draftScheme ?? null);
+      q.buildRelease = draftRelease === 'exact' ? 'exact' : undefined;
+      if (q.buildRule || q.buildSpatial) return;
+      q.buildRouting = opts.routing;
       q.buildLayout = opts.layout;
       q.buildWidth = opts.width;
     });
     autoWidth = q.buildWidth === undefined;
     el('apply').disabled = saved(opts);
     message(saved(opts) ? '结构设置已写入工程，可回到乐谱撤销。' : '未能保存结构设置。');
+    if (versionChanged && saved(opts)) {
+      try {
+        await loadBank(q.gameVersion, q.samples);
+        if (state.p === q && draftVersion === q.gameVersion) {
+          getOutput = outputBank(q,plan);
+          el('version').textContent = versionLabel(q);
+        }
+      } catch(error) { message(error.message); }
+    }
+  };
+  el('library').onclick = () => {
+    audio.stop();
+    editSpatialLayout(q, options(), ({ rule, spatial }) => {
+      if (state.p !== q || state.trial) return false;
+      update(rule || spatial ? '应用自定义布局' : '恢复内置布局', () => {
+        q.buildRule = rule;
+        q.buildSpatial = spatial;
+      });
+      if (q.buildRule !== rule || q.buildSpatial !== spatial) return false;
+      suggest();
+      rebuild();
+      message('布局已写入工程，可回到乐谱撤销。');
+      return true;
+    });
   };
   const download = el('download'),
     game = el('game');
-  let downloading = false;
+  let downloading = false, draftVersion = q.gameVersion;
+  const target = el('target');
+  target.value = q.gameVersion ?? '';
+  target.onchange = () => {
+    if (state.p !== q || !target.value || downloading) return;
+    draftVersion = target.value;
+    rebuild();
+  };
   game.onchange = () => (download.disabled = !game.value);
-  download.onclick = async () => {
-    if (downloading) return;
-    const version = q.gameVersion || game.value;
-    if (!version) return;
-    downloading = game.disabled = download.disabled = true;
-    download.textContent = '正在从 Mojang 下载…';
+  download.onclick = () => {
+    const version = draftVersion || game.value;
+    if (version && !downloading) startDownload(version);
+  };
+  function startDownload(version: string) {
+    const job = downloadAssets(version, 'refresh');
+    if (!downloading) void followDownload(version, job);
+    return job;
+  }
+  async function followDownload(version: string, job: ReturnType<typeof downloadAssets>) {
+    const initial = draftVersion;
+    const current = () =>
+      root.isConnected && dlg.open && state.p === q && draftVersion === initial;
+    downloading = target.disabled = game.disabled = download.disabled = true;
+    job.subscribe((progress) => {
+      if (current()) download.textContent = progressText(progress);
+    });
     message('');
     try {
-      await window.desktop.assets('refresh', version);
-      if (!root.isConnected || !dlg.open || state.p !== q) return;
+      await job.done;
+      if (!current()) return;
+      download.textContent = '正在读取材质…';
       audio.stop();
-      const setting = !q.gameVersion;
-      if (setting) update('游戏版本', () => (q.gameVersion = version));
+      const setting = !draftVersion;
+      if (setting) draftVersion=version;
       if (setting) rebuild();
       else await textures(++generation);
+      getOutput = outputBank(q,plan);
+      getVanilla = outputBank(q,plan,true);
+      if (!root.isConnected || !dlg.open || state.p !== q || q.gameVersion !== version) return;
       await loadBank(version, q.samples);
-      el('version').textContent = versionLabel(q);
+      if (state.p === q && q.gameVersion === version) el('version').textContent = versionLabel(q);
     } catch (error) {
-      message('资源加载失败 · ' + error.message);
+      if (current()) message('资源加载失败 · ' + error.message);
     } finally {
-      downloading = game.disabled = download.disabled = false;
-      download.textContent = q.gameVersion ? '从 Mojang 下载' : '设置版本并从 Mojang 下载';
+      downloading = target.disabled = game.disabled = download.disabled = false;
+      download.textContent = draftVersion ? '从 Mojang 下载' : '预览版本并从 Mojang 下载';
     }
-  };
+  }
   async function textures(id: number) {
+    const version = draftVersion;
     const target = el('cache');
     download.hidden = game.hidden = true;
     target.textContent = plan.blocks.length ? '正在读取原版材质…' : '';
     const { images, missing } = await loadTextures(
-      q.gameVersion,
-      Object.keys(plan.materials),
+      version,
+      Object.keys(plan.materials).filter(id=>id!=='player_head'),
       (game, ids) => window.desktop.textures(game, ids),
       async (url) => {
         const img = new Image();
@@ -608,22 +819,24 @@ export function engineering() {
         return img;
       },
     );
-    if (generation !== id) return;
-    scene.textures(images);
-    icons = blockIcons(plan.blocks, images);
+    if (generation !== id || draftVersion !== version || state.p !== q || !root.isConnected)
+      return;
+    const surfaces = headTextures(images, version, heads);
+    scene.textures(surfaces);
+    icons = blockIcons(plan.blocks, surfaces);
     paintSupport(el('support'), icons.get(plan.support));
     paintIcons();
     el('texture').classList.toggle('eng-missing', !!missing.length);
     download.hidden = !missing.length;
-    game.hidden = !missing.length || !!q.gameVersion;
+    game.hidden = !missing.length || !!version;
     if (!downloading) {
-      download.disabled = !q.gameVersion && !game.value;
-      download.textContent = q.gameVersion ? '从 Mojang 下载' : '设置版本并从 Mojang 下载';
+      download.disabled = !version && !game.value;
+      download.textContent = version ? '从 Mojang 下载' : '预览版本并从 Mojang 下载';
     }
     target.textContent = missing.length
       ? `缺少 ${missing.length} 种原版材质，仅显示缺失面的轮廓。也可到「文件 → 游戏版本」下载`
       : plan.blocks.length
-        ? '原版材质 · ' + q.gameVersion
+        ? '原版材质 · ' + version
         : '';
     target.title = missing.map(label).join('、');
   }
@@ -633,34 +846,82 @@ export function engineering() {
     audio.stop();
     message('');
     const opts = options();
-    el('span').hidden = opts.layout !== 'snake';
+    el('layout').hidden = el('routing').hidden = !!(q.buildRule || q.buildSpatial);
+    el('library').lastChild.textContent = q.buildSpatial ? '立体 · 布局库' : q.buildRule ? '平面 · 布局库' : '布局库';
+    el('span').hidden = !!(q.buildRule || q.buildSpatial) || opts.layout !== 'snake';
     if (opts.layout === 'straight' && !el('width').validity.valid) {
       opts.width = q.buildWidth ?? 48;
       el('width').value = String(opts.width);
     }
-    plan = buildCircuit(q, opts);
+    const preview = {...q,gameVersion:draftVersion,buildRange:opts.range,buildSoundMode:opts.soundMode,
+      buildSoundScheme:draftScheme,
+      buildRelease:draftRelease === 'exact' && (draftScheme || opts.soundMode !== 'legacy') ? 'exact' as const : undefined};
+    plan = buildCircuit(preview, opts);
+    // Invalid layout inputs can stop the build before sound planning.
+    plan.sounds ??= { range: opts.range ?? 'vanilla', events: [], issues: [] };
+    const { available, help } = releaseAvailability(plan);
+    release.parentElement.hidden = !available;
+    if (el('release-help').textContent !== help) el('release-help').textContent = help;
+    target.value = draftVersion ?? '';
+    el('version').textContent=draftVersion===q.gameVersion ? versionLabel(q) : '预览 Java '+draftVersion;
+    const summary = rangeSummary(plan,preview,opts.end);
+    needsPack = summary.pack;
+    el('detail-summary').textContent = summary.summary +
+      (plan.pureVanilla && (q.cues?.length || q.stage?.length) ? ' · 不含音频与舞台' : '');
+    el('explain').textContent = summary.explain;
+    const pack = el('format').querySelector<HTMLOptionElement>('option[value=pack]');
+    pack.hidden = draftScheme ? !needsPack : plan.range === 'vanilla' || (opts.soundMode !== 'legacy' && !needsPack);
+    if (pack.hidden && el('format').value === 'pack') el('format').value='bundle';
+    if (!generation && needsPack) el('format').value='bundle';
+    getOutput = outputBank(q,plan);
+    getVanilla = outputBank(q,plan,true);
+    heads = plan.blocks.filter(b=>b.id==='player_head');
+    el('closeup').hidden = !heads.length;
+    const raw = eventsFor({...q, buildSoundScheme:undefined},opts.start,opts.end,'full','recordings');
+    source = typeof raw === 'string' ? [] : raw;
+    show.bind(plan);
     paintSupport(el('support'));
     ({ notes, groups } = noteIndex(plan.blocks));
+    const changed = notes.filter(n=>summary.affected.delete(n.noteId));
+    let next = 0;
+    el('changed').hidden = !changed.length;
+    el('changed').onclick = () => {
+      if (show.active) el('show').click();
+      locate(changed[next++ % changed.length]);
+    };
     index = laneIndex(plan, notes);
     renderLanes();
     from = opts.start;
-    end = Math.max(from + plan.ticks, ...clips().map((c) => c.t + Math.ceil(c.duration * 10)));
+    end = Math.max(from + plan.ticks, Math.min(opts.end, showPreviewEnd(q.show)), ...clips().map((c) => c.t + Math.ceil(c.duration * 10)));
+    if (source.length) end = Math.max(end,source.at(-1).t+1);
     if (!keepView || tick < from || tick >= end)
       tick = state.cursor >= from && state.cursor < end ? Math.floor(state.cursor) : from;
+    el('time').step = q.show ? '0.5' : '1';
     el('time').min = String(from);
     el('time').max = String(end);
     const bad = plan.issues.find((b) => b.level === 'error');
-    for (const id of ['play', 'time', 'back', 'home', 'export'] as const)
-      el(id).disabled = !notes.length || !!bad;
+    el('home').disabled = !notes.length || !!bad;
+    el('export').disabled = result.disabled = el('home').disabled || plan.sounds.issues.some(i=>i.code==='target');
+    original.disabled = !source.length && !clips().length;
+    if(result.disabled || (preferSource && !original.disabled)) original.checked = true;
+    else result.checked = true;
+    listening();
     el('empty').hidden = !!plan.blocks.length;
-    el('empty').textContent = bad?.message ?? '';
+    const blockedSound = bad?.noteId && plan.sounds.events.find(e => e.noteId === bad.noteId);
+    el('empty').textContent = pitchIssue(bad, blockedSound)?.headline ?? bad?.message ?? '';
     const { x, y, z } = plan.size;
     el('count').hidden = !plan.blocks.length;
     el('count').textContent =
       `${x} × ${y} × ${z}　·　${plan.lanes.length} 条线　·　${plan.blocks.length.toLocaleString()} 块　·　${notes.length.toLocaleString()} 次触发` +
-      (clips().length ? ' · ' + clips().length + ' 段音频' : '');
+      (clips().length && !plan.pureVanilla ? ' · ' + clips().length + ' 段音频' : '');
     renderIssues();
-    el('apply').disabled = !!bad || saved(opts);
+    guideConstruction(root, {
+      version:draftVersion,
+      pack:needsPack,
+      heads:heads.length,
+      issues:plan.issues.filter(issue=>issue.level==='error').map(issue=>issue.message),
+    });
+    el('apply').disabled = (!!bad && !plan.sounds.issues.includes(bad)) || saved(opts);
     el('layer').innerHTML =
       '<option value="all">全部层</option>' +
       [...new Set(plan.blocks.map((b) => b.y))]
@@ -670,8 +931,8 @@ export function engineering() {
     icons = null;
     scene.textures(new Map());
     textures(++generation);
-    if (keepView && plan.blocks.length) el('layer').value = level;
-    layer(!keepView);
+    if (keepView && plan.blocks.length && [...el('layer').options].some(o=>o.value===level)) el('layer').value = level;
+    layer(!keepView || !visible?.length);
     if (previous)
       inspect(
         plan.blocks.find((b) => b.x === previous.x && b.y === previous.y && b.z === previous.z),
@@ -694,42 +955,61 @@ export function engineering() {
     audio.stop();
     openSupportMenu(
       root,
-      q.gameVersion,
+      draftVersion,
       el('support').value,
       (id) => {
         el('support').value = id;
         rebuild(true);
       },
-      () => download.click(),
+      startDownload,
+      () => (state.p === q && dlg.open && root.isConnected ? draftVersion : undefined),
     );
   };
   el('export').onclick = async () => {
     audio.stop();
     const format = el('format').value,
       current = plan,
+      project = {...q, gameVersion:current.gameVersion, buildSoundScheme:current.sounds.soundScheme},
       button = el('export');
     button.disabled = true;
     message('正在生成文件…');
     try {
       let name = current.name,
         data: Uint8Array;
-      if (['bundle', 'nbt', 'litematic'].includes(format) && q.gameVersion)
-        requireTarget(current, q.gameVersion);
-      if (format === 'bundle') {
+      let deliveryFiles: string[] = [];
+      if (['bundle', 'nbt', 'litematic'].includes(format) && current.gameVersion)
+        requireTarget(current, current.gameVersion);
+      if (format === 'intro') {
+        const intro = await exportIntro(current, project);
+        name += '-片头音色.zip';
+        data = intro.data;
+        if (dlg.open && root.isConnected && plan === current)
+          message((await output(name, data)) ? intro.message : '已取消片头导出');
+        return;
+      } else if (format === 'bundle') {
         name += '-交付包.zip';
         data = await deliverProject(
           current,
-          q,
+          project,
           options().end,
-          (files) => window.desktop.zip(files),
+          (files) => {
+            if (Object.hasOwn(files, '使用说明.txt')) deliveryFiles = Object.keys(files);
+            return window.desktop.zip(files);
+          },
           (pack) => window.desktop.sample('export', pack),
+          (plan,pack) => window.desktop.circuitPack(plan,pack),
         );
+      } else if (format === 'pack') {
+        name += '-音色资源包.zip';
+        data = await window.desktop.circuitPack(current, {
+          name:current.name, gameVersion:current.gameVersion, samples:q.samples ?? [], cues:clips(),
+        });
       } else if (format === 'schem') {
         name += '.schem';
-        data = await gzip(writeSchematic(current, q.gameVersion));
+        data = await gzip(writeSchematic(current, current.gameVersion));
       } else if (format === 'mcfunction') {
         name += '.mcfunction';
-        data = writePlacement(current, q.gameVersion);
+        data = writePlacement(current, current.gameVersion);
       } else if (format === 'litematic') {
         name += '.litematic';
         data = await gzip(writeLitematic(current));
@@ -741,23 +1021,27 @@ export function engineering() {
         data = result.data;
       } else if (format === 'json') {
         name = 'rsnote-plan.json';
-        data = planJSON(planManifest(current, q, options()));
+        data = planJSON(planManifest(current, project, options()));
       } else {
         const materials = format === 'materials';
         name += materials ? '-材料.csv' : '-建造调音.csv';
         data = buildSheet(current, q, materials);
       }
-      if (dlg.open && root.isConnected && plan === current)
+      if (dlg.open && root.isConnected && plan === current) {
+        const saved = await output(name, data);
+        if (saved && format === 'bundle' && deliveryFiles.length)
+          guideExport({ version: current.gameVersion, files: deliveryFiles });
         message(
-          (await output(name, data))
+          saved
             ? '已导出 ' +
                 name +
-                ((q.samples?.length || q.cues?.length || q.stage?.length) &&
+                ((needsPack || (!current.pureVanilla && legacyAssets(q))) &&
                 ['schem', 'mcfunction', 'nbt', 'litematic'].includes(format)
                   ? ' · 要同时导出音色、人声和演出，请选交付包。'
                   : '')
             : '已取消导出',
         );
+      }
     } catch (err) {
       message(err.message);
     } finally {
@@ -769,11 +1053,17 @@ export function engineering() {
     () => {
       generation++;
       audio.stop();
+      show.close();
       scene.close();
       root.remove();
+      if (listen && !returnedToScore)
+        document.querySelector<HTMLElement>('[data-a=playback-plan]')?.focus({ preventScroll: true });
     },
     { once: true },
   );
   rebuild();
+  const pending = activeDownload(q.gameVersion);
+  if (pending) void followDownload(q.gameVersion, pending);
   el('canvas').focus();
+  if (listen === 'source' && !original.disabled || listen === 'output' && !result.disabled) toggle();
 }

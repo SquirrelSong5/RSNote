@@ -1,7 +1,8 @@
-import { supportDataVersion, supportError } from './support.ts';
+import { supportError } from './support.ts';
+import { circuitVersion, skullData, spongeEntities, usesCopper } from './circuit-nbt.ts';
 import { voices } from './catalog.js';
 import { baseId, supportBlocks } from './circuit-check.ts';
-import { checkCircuit, type CircuitBlock, type CircuitPlan } from './circuit.ts';
+import type { CircuitBlock, CircuitPlan } from './circuit.ts';
 import releases from './releases.json' with { type: 'json' };
 
 const allowed = new Set([
@@ -10,6 +11,7 @@ const allowed = new Set([
   'redstone_wire',
   'repeater',
   'note_block',
+  'player_head',
   ...voices.map((_, i) => baseId(i)),
 ]);
 
@@ -19,7 +21,9 @@ export function requireTarget(plan: CircuitPlan, gameVersion: string) {
     throw Error('施工导出需要已支持的 Java 1.16.5 或更新正式版。');
   const problem = supportError(plan.support ?? 'stone', gameVersion);
   if (problem) throw Error(problem);
-  const copper = plan.blocks.some((b) => b.i >= 16);
+  if ((plan.range === 'heads' || plan.range === 'extended') && gameVersion !== plan.gameVersion)
+    throw Error('请按施工图的游戏版本生成配套资源包。');
+  const copper = usesCopper(plan);
   if (copper && release > releases.indexOf('26.1'))
     throw Error('铜号音色需要 Java 26.1 或更新版本。');
   return copper;
@@ -27,14 +31,11 @@ export function requireTarget(plan: CircuitPlan, gameVersion: string) {
 function validate(plan: CircuitPlan, gameVersion: string) {
   const issue = plan.issues.find((i) => i.level === 'error');
   if (issue) throw Error(issue.message);
-  const copper = requireTarget(plan, gameVersion);
+  requireTarget(plan, gameVersion);
   const { x, y, z } = plan.size;
   if (![x, y, z, x * y * z].every((v) => Number.isSafeInteger(v) && v > 0))
     throw Error('线路尺寸无效。');
-  const error = checkCircuit(plan)[0];
-  if (error) throw Error(error.message);
-  // Match the minimum block-state schema used by the other circuit writers.
-  return Math.max(supportDataVersion(plan.support), copper ? 4786 : 2586);
+  return circuitVersion(plan);
 }
 
 function state({ id, props }: CircuitBlock) {
@@ -56,7 +57,10 @@ export function writePlacement(plan: CircuitPlan, gameVersion: string): Uint8Arr
   validate(plan, gameVersion);
   const lines = [...plan.blocks]
     .sort((a, b) => a.y - b.y)
-    .map((b) => `setblock ~${b.x} ~${b.y} ~${b.z} ${state(b)} keep\n`);
+    .map((b) => {
+      const nbt = b.id === 'player_head' ? JSON.stringify(skullData(b, plan)) : '';
+      return `setblock ~${b.x} ~${b.y} ~${b.z} ${state(b)}${nbt} keep\n`;
+    });
   return new TextEncoder().encode(lines.join(''));
 }
 
@@ -99,14 +103,19 @@ function header(plan: CircuitPlan, version: number, palette: Map<string, number>
   tag(10, 'Palette');
   for (const [key, index] of palette) number(key, index);
   bytes.push(0);
-  for (const key of ['BlockEntities', 'Entities']) {
-    tag(9, key);
-    bytes.push(10);
-    int(0);
-  }
+  tag(9, 'Entities');
+  bytes.push(10);
+  int(0);
+  const entities = spongeEntities(plan);
+  const prefix = Uint8Array.from(bytes);
+  bytes.length = 0;
   tag(7, 'BlockData');
   int(length);
-  return bytes;
+  const result = new Uint8Array(prefix.length + entities.length + bytes.length);
+  result.set(prefix);
+  result.set(entities, prefix.length);
+  result.set(bytes, prefix.length + entities.length);
+  return result;
 }
 
 /** Sponge v2, uncompressed Java NBT. The file writer must gzip once. */
