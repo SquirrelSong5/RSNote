@@ -1,3 +1,4 @@
+import { guideContent } from './mode-guide.ts';
 import { markerHint } from './marker-button.ts';
 import { materialHint } from './track-bases.ts';
 
@@ -67,15 +68,20 @@ function anchor(el: HTMLElement) {
   const label = el.closest('label');
   return el.dataset.tip && label?.control === el ? label : el;
 }
+let pinned = false;
 function hide() {
+  if (pinned) owner?.setAttribute('aria-pressed', 'false');
+  pinned = false;
   clearTimeout(timer);
-  if (owner && bubble.matches(':popover-open')) {
+  if (owner) {
     const descriptions = owner.getAttribute('aria-describedby')?.split(/\s+/).filter(id => id && id !== 'hint');
     if (descriptions?.length) owner.setAttribute('aria-describedby', descriptions.join(' '));
     else owner.removeAttribute('aria-describedby');
   }
   if (bubble.matches(':popover-open')) bubble.hidePopover();
   bubble.hidden = true;
+  bubble.classList.remove('mode-tip');
+  bubble.style.removeProperty('max-height');
   owner = null;
 }
 function show(el: HTMLElement) {
@@ -95,7 +101,11 @@ function show(el: HTMLElement) {
     k.textContent = key.replace('Ctrl', platform === 'darwin' ? '⌘' : 'Ctrl');
     bubble.append(k);
   }
-  materialHint(bubble, el);
+  const selector = el.dataset.modeGuide;
+  if (selector) {
+    bubble.classList.add('mode-tip');
+    bubble.innerHTML = guideContent(document.querySelector<HTMLSelectElement>('#' + selector)?.value ?? '');
+  } else materialHint(bubble, el);
   const descriptions = el.getAttribute('aria-describedby');
   el.setAttribute('aria-describedby', descriptions ? descriptions + ' hint' : 'hint');
   (el.closest('dialog') || document.body).append(bubble);
@@ -103,6 +113,26 @@ function show(el: HTMLElement) {
   bubble.showPopover();
   const rect = anchor(el).getBoundingClientRect();
   const { offsetHeight: h, offsetWidth: w } = bubble;
+  if (selector) {
+    // Keep the control visible so a second click always dismisses the guide.
+    const dialog = el.closest('dialog')?.getBoundingClientRect();
+    const edge = dialog && innerWidth - dialog.right >= w + 15 ? dialog.right : rect.right;
+    const rightSpace = innerWidth - edge - 15;
+    const leftSpace = rect.left - 16;
+    const beside = Math.max(rightSpace, leftSpace) >= w;
+    const above = rect.top - 16;
+    const below = innerHeight - rect.bottom - 16;
+    const max = beside ? innerHeight - 16 : Math.max(above, below);
+    const x = beside ? rightSpace >= w ? edge + 7 : rect.left - w - 7
+      : Math.min(innerWidth - w - 8, Math.max(8, rect.right - w));
+    const y = beside ? Math.max(8, Math.min(innerHeight - h - 8, rect.top - 32))
+      : below >= h || below >= above ? rect.bottom + 7 : rect.top - Math.min(max, h) - 7;
+    bubble.style.maxHeight = max + 'px';
+    bubble.style.left = x + 'px';
+    bubble.style.top = y + 'px';
+    bubble.scrollTop = 0;
+    return;
+  }
   // Keep the ruler's marker hint on the rail, clear of the waveform.
   const right = action === 'mark' ? rect.right : innerWidth - 8;
   bubble.style.left =
@@ -111,10 +141,18 @@ function show(el: HTMLElement) {
     Math.max(8, rect.bottom + h + 14 > innerHeight ? rect.top - h - 7 : rect.bottom + 7) + 'px';
 }
 function queue(e: PointerEvent | FocusEvent) {
-  if (!(e.target instanceof Element)) return;
+  if (pinned || !(e.target instanceof Element)) return;
+  if (bubble.contains(e.target)) {
+    clearTimeout(timer);
+    return;
+  }
   const control = e.target.closest('label')?.control;
   const el = e.target.closest<HTMLElement>('button,[data-tip]') || (control?.dataset.tip && control);
-  if (el === owner) return;
+  if (!el && owner?.dataset.modeGuide && bubble.matches(':popover-open') && e.type === 'pointerover') return;
+  if (el === owner) {
+    if (bubble.matches(':popover-open')) clearTimeout(timer);
+    return;
+  }
   hide();
   if (!el || ('buttons' in e && e.buttons) || (el.closest('#popup') && el.dataset.a !== 'reference')) return;
   owner = el;
@@ -122,15 +160,30 @@ function queue(e: PointerEvent | FocusEvent) {
 }
 document.addEventListener('pointerover', queue);
 document.addEventListener('pointerout', (e) => {
-  if (owner && !(e.relatedTarget instanceof Node && anchor(owner).contains(e.relatedTarget))) hide();
+  if (pinned) return;
+  if (!owner || (e.relatedTarget instanceof Node && anchor(owner).contains(e.relatedTarget))) return;
+  if (owner.dataset.modeGuide && bubble.matches(':popover-open')) {
+    // Give the pointer time to cross the gap into a scrollable tooltip.
+    clearTimeout(timer);
+    timer = setTimeout(hide, 180);
+  } else hide();
 });
 document.addEventListener('focusin', (e) => {
   if (e.target instanceof Element && e.target.matches(':focus-visible')) queue(e);
 });
 document.addEventListener('keydown', (e) => {
+  if (owner?.dataset.modeGuide && bubble.matches(':popover-open')) {
+    if (['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+      e.preventDefault();
+      e.stopPropagation();
+      bubble.scrollBy(0, (e.key.startsWith('Page') ? bubble.clientHeight * 0.8 : 36) * (e.key.endsWith('Up') ? -1 : 1));
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') return;
+  }
   // Dismiss a setting's help before the modal itself.
   if (
-    e.key === 'Escape' && owner?.matches('input[data-tip],select[data-tip]') &&
+    e.key === 'Escape' && owner?.matches('input[data-tip],select[data-tip],[data-mode-guide]') &&
     owner.closest('dialog') && bubble.matches(':popover-open')
   ) {
     e.preventDefault();
@@ -139,7 +192,28 @@ document.addEventListener('keydown', (e) => {
   hide();
 }, true);
 for (const type of ['pointerdown', 'focusout', 'change', 'scroll', 'click', 'wheel', 'close'])
-  document.addEventListener(type, hide, true);
+  document.addEventListener(type, (event) => {
+    if (event.target instanceof Element) {
+      const button = event.target.closest<HTMLElement>('[data-mode-guide]');
+      if (button && (type === 'click' || type === 'pointerdown')) {
+        if (type === 'pointerdown') return;
+        const dismiss = pinned && button === owner;
+        hide();
+        if (!dismiss) {
+          owner = button;
+          show(button);
+          pinned = true;
+          button.setAttribute('aria-pressed', 'true');
+        }
+        return;
+      }
+      if (bubble.classList.contains('mode-tip') && bubble.contains(event.target)) {
+        if (type === 'pointerdown' && (event as PointerEvent).pointerType === 'mouse') event.preventDefault();
+        return;
+      }
+    }
+    hide();
+  }, true);
 for (const type of ['resize', 'blur']) window.addEventListener(type, hide);
 new MutationObserver(() => {
   if (owner && !owner.isConnected) hide();

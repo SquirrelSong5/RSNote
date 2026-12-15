@@ -6,11 +6,11 @@ import { btn, ic } from './dom.js';
 import { state } from './session.js';
 
 export const schemes: Record<SoundScheme, [string, string]> = {
-  vanilla: ['纯原版', '只用游戏自带的声音，无需资源包。每种乐器可写 25 个音高。'],
+  vanilla: ['纯原版', '只用游戏自带的声音，无需资源包。每种乐器能播放 25 个音高。'],
   auto: ['自动混合', '优先用原声，超出音域时借用其他底座，仍不够再用头颅。'],
-  'no-heads': ['禁用头颅', '只用底座扩展音域。扩展时需要资源包，音符盒上方留空。'],
+  'no-heads': ['禁用头颅', '保留原声，音域不够时只借底座，音符盒上方留空。'],
   heads: ['全部头颅', '每个音符盒上放一个头颅，使用资源包播放指定声音。'],
-  custom: ['自定义', '单独指定音轨或音符的发声方式，其余自动分配。'],
+  custom: ['自定义', '一条音轨可以写主旋律，另一条写伴奏。你可以让它们用不同的方式发声。'],
 };
 export const routeLabel: Record<SoundRoute, string> = {
   auto: '自动分配', vanilla: '游戏原声', base: '资源包底座', head: '头颅发声',

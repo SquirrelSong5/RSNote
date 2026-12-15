@@ -139,3 +139,43 @@
 #invite .never {
   color: light-dark(var(--light-muted), #bdbdbd);
 }
+
+.mode-picker, .mode-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mode-picker select {flex: 1}
+.mode-guide {
+  flex: none;
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--lo);
+}
+.mode-guide[aria-pressed=true] {background: var(--onbg);color: var(--fg)}
+#hint.mode-tip {
+  display: block;
+  width: min(402px, calc(100vw - 16px));
+  max-width: none;
+  max-height: calc(100vh - 16px);
+  padding: 15px 16px;
+  font-size: 13px;
+  background: var(--panel);
+  color: var(--fg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+#hint.mode-tip strong {font-size: 15px}
+.mode-stacks {display: grid;grid-template-columns: repeat(3,1fr);margin: 10px 0;gap: 5px}
+.mode-stacks > div {display:grid;justify-items:center;gap:2px;background:var(--bed);border-radius:var(--radius-control);padding:6px 0}
+#hint .mode-stacks .guide-block {height:64px;width:58px}
+.mode-tip small, .mode-example, .mode-limit {font-size:12px;color:var(--lo)}
+.mode-table {margin:10px -6px}
+.mode-table > div {display:grid;grid-template-columns:60px 1fr;gap:8px;padding:6px;border-radius:var(--radius-control)}
+.mode-table [aria-current] {background:var(--onbg)}
+.mode-table small {display:block;font-weight:400}
+.mode-limit {border-top:1px solid var(--edge);padding-top:10px}

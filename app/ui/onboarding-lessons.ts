@@ -1,3 +1,4 @@
+import { blockDrawing } from './mode-guide.ts';
 ﻿import { esc, ic } from './dom.js';
 
 export type Receipt = { version?: string; files: string[] };
@@ -87,27 +88,6 @@ export const mixedExplanation = details(
   '原版、底座和头颅可以一起用吗？',
   '<p>在「沿用旧方案」里的「实录 · 允许补充头颅」，原版范围内的普通音保留原版发声。匹配的实录优先用可借的底座，放不下的实录才补头颅，需要配套资源包。该方案中，普通音超出原版音域或所需实录缺样仍会提示。</p><p>原版底座也能被声音包换声，方块一样不代表声音一样。卷帘允许写入的音高和建造时的声音分配由不同设置决定。点「保存到工程」才会记住结构预览设置，可回乐谱撤销。</p>',
 );
-
-function blockDrawing(base: 'dirt' | 'glowstone', label: string) {
-  const texture =
-    base === 'dirt'
-      ? '<path class="guide-dirt-specks" d="M15 56l4 2m8 1 4 2m-6 2 3 1m23-5 4-2m5-3 4-2m-23 10 4-2"/>'
-      : '<path class="guide-glowstone-specks" d="m13 53 7 2v5l-7-3zm12 5 9 3v5l-9-3zm21 3 8-3v5l-8 3zm13-5 8-3v4l-8 4z"/>';
-  return (
-    '<svg class="guide-block guide-block-' +
-    base +
-    '" viewBox="0 0 80 72" role="img" aria-label="上方是音符盒，下方是' +
-    label +
-    '">' +
-    '<path class="guide-base-top" d="M40 35 71 47 40 60 9 47Z"/>' +
-    '<path class="guide-base-side" d="M9 47 40 60v11L9 58ZM40 60l31-13v11L40 71Z"/>' +
-    texture +
-    '<path class="guide-box-top" d="M40 1 71 13 40 26 9 13Z"/>' +
-    '<path class="guide-box-side" d="M9 13 40 26v22L9 35ZM40 26l31-13v22L40 48Z"/>' +
-    '<path class="guide-box-grille" d="m18 13 22-9 22 9-22 9zm9-3 23 9m-15-13 23 9m-31 2 23-9m-15 13 23-10"/>' +
-    '</svg>'
-  );
-}
 
 function bands() {
   return (

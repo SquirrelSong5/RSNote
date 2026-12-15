@@ -1,3 +1,4 @@
+import { modeGuideButton } from './mode-guide.ts';
 import { disclosure } from './disclosure.ts';
 import { hasHeadSkin } from '../domain/head-skin.ts';
 import { headSince, type SoundEvent } from '../domain/sound-plan.ts';
@@ -81,6 +82,7 @@ export function rangeBar(q: CircuitProject & { cues?: unknown[]; stage?: unknown
   return `<div class="eng-sound">
     <div id="eng-range">
       <label>播放方案<select id="eng-scheme" aria-label="结构播放方案">${schemeOptions('旧工程音域方案')}</select></label>
+      ${modeGuideButton('eng-scheme')}
     <div class="segmented" role="radiogroup" aria-label="旧工程音域方案" id="eng-legacy-range">
       ${choice('vanilla', '纯原版', '用游戏原版音符盒发声，无需资源包。每种音色只有 25 档调音，超出的音会阻止导出。输出不含工程录音、声音片段和舞台。')}
       ${legacyAssets(q) ? choice('legacy', '工程音色', '沿用工程已有的旧采样和声音片段，有自定义声音时需要资源包。音符盒仍受原版调音和底座数量限制。') : ''}

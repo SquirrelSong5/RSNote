@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { launchElectron } from './headless.ts';
+import { track } from '../domain/score.js';
 import { threeRouteProject } from './playback-circuit-fixture.ts';
 
 mkdirSync('test-output', { recursive: true });
@@ -30,6 +31,48 @@ try {
   page.on('dialog', async e => { errors.push(e.message()); await e.dismiss(); });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('#entries [data-a=open]').waitFor();
+  await page.context().setOffline(true);
+  await page.click('#entries [data-a=new]');
+  await page.click('#game [data-choice="26.1.2"]');
+  await page.selectOption('#new-mode','custom');
+  const guide = page.locator('#hint.mode-tip:popover-open');
+  const help = page.locator('[data-mode-guide=new-mode]');
+  await help.hover();
+  await guide.waitFor();
+  assert.equal(await guide.locator('.mode-stacks svg').count(), 3);
+  assert.equal(await guide.locator('.mode-table > div').count(), 5);
+  assert.match(await guide.locator('[aria-current]').innerText(), /自定义/);
+  await shot('mode-guide-new');
+  await page.locator('#hint .mode-stacks').hover();
+  await page.waitForTimeout(240);
+  assert.ok(await guide.isVisible());
+  await help.click();
+  await page.mouse.move(2,2);
+  assert.ok(await guide.isVisible());
+  await page.keyboard.press('Escape');
+  assert.ok(!await guide.isVisible() && await page.isVisible('#new-mode'));
+  await page.locator('#offline').check();
+  await page.click('dialog [type=submit]');
+  await page.click('#transport [data-a=playback-plan]');
+  assert.match(await page.innerText('#playback-identity'), /音轨名称.*旋律/s);
+  assert.match(await page.innerText('#playback-identity'), /乐器.*竖琴/s);
+  for (const id of ['current-track','note-route','details','audition'])
+    assert.ok(!await page.isVisible('#playback-' + id),id);
+  await shot('custom-empty');
+  await page.setViewportSize({width:390,height:670});
+  await page.keyboard.press('Tab');
+  await guide.waitFor();
+  assert.ok(await guide.evaluate(el => {
+    const b = el.getBoundingClientRect();
+    return b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth &&
+      el.scrollWidth <= el.clientWidth;
+  }));
+  await shot('mode-guide-narrow');
+  await page.keyboard.press('PageDown');
+  assert.ok(await guide.evaluate(el => el.scrollTop > 0 || el.scrollHeight <= el.clientHeight));
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:1440,height:900});
   await page.setInputFiles('#file', imported);
   const entry = page.locator('#transport [data-a=playback-plan]');
   async function open() {
@@ -87,6 +130,11 @@ try {
   };
   await page.evaluate(() => document.documentElement.dataset.theme = 'light');
   await shot('writing-light-desktop');
+  await page.click('[data-mode-guide=playback-scheme]');
+  await guide.waitFor();
+  assert.match(await guide.locator('[aria-current]').innerText(), /自动混合/);
+  await shot('mode-guide-light');
+  await page.keyboard.press('Escape');
   assert.equal(await page.locator('#playback-scheme option').count(),5);
   assert.equal(await page.isVisible('#playback-notes'), false);
   assert.equal(await page.isVisible('.playback-controls'), false);
@@ -121,8 +169,11 @@ try {
     }));
   await open();
   await page.selectOption('#playback-scheme', 'custom');
-  assert.equal(await page.locator('#playback-track-route option:checked').textContent(), '跟随工程');
-  assert.equal(await page.locator('#playback-note-route option:checked').textContent(), '跟随音轨');
+  assert.equal(await page.locator('#playback-track-route option:checked').textContent(), '自动混合（默认）');
+  assert.equal(await page.locator('#playback-note-route option:checked').textContent(), '沿用音轨设置');
+  await shot('custom-selected');
+  await page.click('#playback-details .disclosure-toggle');
+  await page.locator('#playback-notes').waitFor();
   await page.selectOption('#playback-track-route', 'head');
   assert.match(await page.innerText('#playback-notes'), /头颅发声 · 音轨指定/);
   await page.selectOption('#playback-note-route', 'auto');
@@ -159,6 +210,9 @@ try {
   assert.equal(await page.getAttribute('#playback-output','aria-pressed'), 'true');
   await close();
   await page.click('[data-a=engineering]');
+  await page.click('[data-mode-guide=eng-scheme]');
+  await guide.waitFor();
+  await page.keyboard.press('Escape');
   await page.click('#eng-play');
   await page.locator('#eng-play[aria-label=暂停]').waitFor();
   assert.equal(await page.isChecked('#eng-listen input[value=output]'), true);
@@ -234,6 +288,22 @@ try {
   await page.locator('dialog[open] #eng-scheme').waitFor();
   assert.equal(await page.inputValue('#eng-scheme'), '');
   assert.ok(await page.locator('#eng-legacy-range input').count() >= 6);
+  await close();
+  const multi = fixture('multi.rsn', { ...project, name: '分轨设置',
+    tracks: [...project.tracks, track('伴奏', 1)] });
+  await page.setInputFiles('#file', multi);
+  await page.waitForFunction(() => document.title.startsWith('分轨设置'));
+  await open();
+  await page.selectOption('#playback-scheme', 'custom');
+  await page.selectOption('#playback-current-track', '1');
+  assert.match(await page.innerText('#playback-identity'), /乐器/);
+  await page.selectOption('#playback-track-route', 'head');
+  assert.equal((await song()).tracks[1].soundRoute, 'head');
+  assert.equal((await song()).tracks[0].soundRoute, undefined);
+  assert.equal(await page.isVisible('#playback-details'), false);
+  await shot('custom-tracks');
+  await page.selectOption('#playback-current-track', '0');
+  assert.equal(await page.inputValue('#playback-track-route'), '');
   await close();
   assert.deepEqual(errors, []);
 } finally {

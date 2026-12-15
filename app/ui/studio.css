@@ -94,7 +94,8 @@ dialog:has(.playback-panel) {
 }
 .playback-panel [hidden] { display: none !important; }
 .playback-panel p:empty { display:none }
-.playback-panel .mode-choice {justify-content:space-between;font-weight:600}
+.playback-panel .mode-choice label {margin:0 auto 0 0;font-weight:600;flex:none}
+.playback-panel .mode-choice select {flex:0 1 164px}
 .playback-panel #playback-scheme {width: 164px;font-weight:400}
 #playback-help, #playback-summary {font-size:12px;color:var(--lo);line-height:1.6}
 #playback-audition {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0 10px}
@@ -104,7 +105,28 @@ dialog:has(.playback-panel) {
 #preview-message {color:var(--fg);font-size:13px}
 .playback-panel .disclosure {margin-top:8px}
 .playback-panel .playback-controls label {flex:1 1 100%;justify-content:space-between;margin:0}
-.playback-panel .playback-controls select {width:190px}
+.playback-panel .playback-controls {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.playback-panel .playback-controls select {width:min(210px, 64%);text-overflow:ellipsis}
+.playback-panel .playback-controls p {margin:0;font-size:12px;color:var(--lo);line-height:1.55}
+#playback-identity {display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--lo);overflow-wrap:anywhere}
+#playback-identity b {margin-left:5px;font-weight:600;color:var(--fg)}
+.track-context {display:grid;gap:8px;margin-bottom:4px;min-width:0}
+#playback-note-route {margin-top:4px}
+#playback-inspect select {max-width:65%}
+@media(max-width:420px){
+  .mode-choice,.mode-picker {gap:4px}
+  .mode-guide {padding-inline:3px}
+  .playback-panel .mode-choice select {width:0;flex:1 1 auto}
+  .playback-panel .mode-choice label {margin-right:8px}
+  .playback-panel .playback-controls label {display:grid;grid-template-columns:1fr}
+  .playback-panel .playback-controls select {width:100%;max-width:100%}
+}
 #playback-pages {justify-content:center}
 .playback-panel .mode-choice {margin:0}
 .playback-panel #playback-help {margin:8px 0 0}
