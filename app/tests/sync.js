@@ -53,6 +53,9 @@ try {
   run([...args, '--dry-run']);
   assert.equal(await p.locator('#recent button').count(), 0);
   rev = run(args).revision;
+  await p.waitForSelector('#grid');
+  assert.ok((await p.innerText('#project')).includes('冬夜'));
+  await p.click('[data-a=home]');
   await p.waitForSelector('#recent button');
   run(['edit', a, '--ops', '-', '--out', b], [{ op: 'project', name: '星河' }]);
   await p.waitForFunction(() => document.querySelectorAll('#recent button').length === 2);
@@ -85,8 +88,18 @@ try {
   await p.waitForSelector('#sync-notice');
   assert.ok((await p.innerText('#project')).includes('前奏'));
   await p.screenshot({ path: 'test-output/shots/同步保护.png', scale: 'css' });
+  await p.evaluate(() => {
+    const confirm = window.confirm;
+    window.confirm = (message) => {
+      window.confirm = confirm;
+      if (!message.includes('载入磁盘版本')) throw Error(message);
+      document.body.dataset.syncConfirmed = 'yes';
+      return true;
+    };
+  });
   await p.click('#sync-read');
   await active('第二版');
+  assert.equal(await p.getAttribute('body', 'data-sync-confirmed'), 'yes');
   await p.click('[data-a=undo]');
   await active('前奏');
   await p.waitForSelector('#sync-notice', { state: 'hidden' });
