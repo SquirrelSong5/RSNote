@@ -81,12 +81,102 @@ try {
   await page.context().setOffline(true);
   await page.locator('#recent [data-a^="recent:"]').first().click();
   await page.locator('#grid').waitFor();
+  await page.locator('#toast').waitFor({ state: 'hidden' });
   const status = page.getByRole('button', { name: 'CLI 显示设置', exact: true }),
     panel = page.locator('#cli-panel');
+  const installEntry = panel.getByRole('button', { name: '安装 CLI 与 Skill', exact: true });
+  const assistant = page.getByRole('dialog', { name: '命令行与 Skill', exact: true });
   const shot = (name: string) => page.screenshot({ path: join(profile, name + '.png') });
   const footer = page.locator('#studio footer');
   const footerShot = (name: string) =>
     footer.screenshot({ path: join(profile, `footer-${name}.png`) });
+  const contextShot = async (name: string) => {
+    const bar = await footer.boundingBox();
+    const viewport = page.viewportSize();
+    const y = bar.y - 136;
+    await page.screenshot({
+      path: join(profile, `footer-${name}.png`),
+      clip: { x: 0, y, width: viewport.width, height: bar.y + bar.height - y },
+    });
+  };
+  const measureHighlight = () =>
+    status.evaluate((el) => {
+      const button = el.getBoundingClientRect();
+      const footer = el.closest('footer');
+      const bar = footer.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const mark = getComputedStyle(el, '::after');
+      const range = new Range();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      const spacing = (value: string) => Number.parseFloat(value);
+      return {
+        button: button.toJSON(),
+        controls: Array.from(footer.querySelector('#footer-controls').children, (control) =>
+          control.getBoundingClientRect().toJSON(),
+        ),
+        baseline: text.bottom,
+        height: spacing(mark.height),
+        vertical: [
+          button.top - bar.top + spacing(mark.top),
+          bar.bottom - button.bottom + spacing(mark.bottom),
+        ],
+        horizontal: [
+          spacing(style.paddingLeft) - spacing(mark.left),
+          button.right - spacing(mark.right) - text.right,
+        ],
+        right: bar.right - button.right + spacing(mark.right),
+        background: mark.backgroundColor,
+        buttonBackground: style.backgroundColor,
+        buttonOutline: style.outlineStyle,
+        focusOutline: mark.outlineStyle,
+        focusWidth: mark.outlineWidth,
+        focusOffset: mark.outlineOffset,
+      };
+    });
+  type Highlight = Awaited<ReturnType<typeof measureHighlight>>;
+  function assertHighlight(measured: Highlight, previous: Highlight, focused = false) {
+    assert.equal(measured.height, 20);
+    assert.equal(measured.button.height, 26);
+    assert.deepEqual(measured.vertical, [4, 4]);
+    assert.deepEqual(measured.horizontal, [8, 8]);
+    assert.equal(measured.right, 15);
+    assert.notEqual(measured.background, 'rgba(0, 0, 0, 0)');
+    assert.equal(measured.buttonBackground, 'rgba(0, 0, 0, 0)');
+    assert.equal(measured.buttonOutline, 'none');
+    assert.equal(measured.focusOutline, focused ? 'solid' : 'none');
+    if (focused) assert.deepEqual([measured.focusWidth, measured.focusOffset], ['2px', '-2px']);
+    assert.deepEqual(measured.button, previous.button);
+    assert.deepEqual(measured.controls, previous.controls);
+    assert.equal(measured.baseline, previous.baseline);
+  }
+  async function capturePanel(name: string) {
+    const previous = await measureHighlight();
+    await status.hover();
+    await page.getByRole('tooltip').filter({ hasText: 'CLI 就绪' }).waitFor();
+    assertHighlight(await measureHighlight(), previous);
+    await contextShot(`${name}-hover`);
+    // Open from the part of the hit target above the 20px highlight.
+    await status.click({ position: { x: previous.button.width / 2, y: 1 } });
+    await panel.waitFor();
+    await page.mouse.move(0, 0);
+    assertHighlight(await measureHighlight(), previous);
+    await contextShot(`${name}-open`);
+  }
+  async function assertAssistantOpen() {
+    await assistant.waitFor();
+    assert.ok(await panel.isHidden());
+    assert.equal(await page.locator('#cli-status').getAttribute('aria-expanded'), 'false');
+    assert.ok(await assistant.getByText('CLI 已随客户端安装，在新终端试用').isVisible());
+    const skill = assistant.getByRole('button', { name: '安装 Skill', exact: true });
+    await assistant.locator('.skill-path').filter({ hasText: '将安装到' }).waitFor();
+    assert.ok(await skill.isEnabled());
+  }
+  async function assertAssistantClosed() {
+    await assistant.waitFor({ state: 'hidden' });
+    assert.ok(await panel.isHidden());
+    await page.waitForFunction(() => document.activeElement?.id === 'cli-status');
+  }
   const statusStyles = () =>
     status.evaluate(async (el) => {
       const { x, y, width, height } = el.getBoundingClientRect();
@@ -135,16 +225,45 @@ try {
     ['rgba(0, 0, 0, 0)', '0px', 'none'],
   );
   await footerShot('dark-idle');
+  await capturePanel('dark');
+  await installEntry.click();
+  await assertAssistantOpen();
+  await shot('install-entry');
+  await assistant.locator('.dfoot').getByRole('button', { name: '关闭' }).click();
+  await assertAssistantClosed();
+
+  await page.setViewportSize({ width: 390, height: 670 });
+  await capturePanel('dark-narrow');
+  await status.click();
+  await page.setViewportSize({ width: 1200, height: 800 });
   const theme = page.locator('#studio header .theme-switch');
   await theme.click();
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
   await statusIs('idle', '就绪');
   const lightIdle = await statusStyles();
   await footerShot('light-idle');
+  await capturePanel('light');
+  await status.click();
+  await page.setViewportSize({ width: 390, height: 670 });
+  await capturePanel('light-narrow');
+  await status.click();
+  await page.setViewportSize({ width: 1200, height: 800 });
+
+  const beforeKeyboard = await measureHighlight();
+  await status.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  assert.ok(await installEntry.evaluate((el) => el === document.activeElement));
+  await page.keyboard.press('Enter');
+  await assertAssistantOpen();
+  await page.keyboard.press('Escape');
+  await assertAssistantClosed();
+  assertHighlight(await measureHighlight(), beforeKeyboard, true);
+  await contextShot('light-keyboard-focus');
+
   await status.hover();
   const hint = page.getByRole('tooltip').filter({ hasText: 'CLI 就绪' });
   await hint.waitFor();
-  assert.notEqual((await statusStyles()).background, idle.background);
 
   await withRunningEdit(async (child) => {
     await statusIs('running', '执行中');
@@ -216,7 +335,6 @@ try {
     await status.evaluate((el) => el === document.activeElement && el.matches(':focus-visible')),
   );
   await page.getByRole('tooltip').filter({ hasText: 'CLI 已中断' }).waitFor();
-  await footerShot('light-keyboard-focus');
   console.log('CLI footer geometry', idle.bounds, 'font and line height', idle.font.slice(0, 2));
 
   const inspect = (start: number, end: number) =>
@@ -293,9 +411,9 @@ try {
     !txt.includes('anonymous-test') && !txt.includes(profile) && !txt.includes('0.1 秒至2.0 秒'),
     txt,
   );
-  assert.equal(await panel.locator('button').count(), 2);
   assert.deepEqual(await panel.getByRole('switch').allTextContents(), ['显示操作标记', '跟随视图']);
-  assert.equal(txt.replace(/\s/g, ''), '显示操作标记跟随视图');
+  assert.equal(txt.replace(/\s/g, ''), '显示操作标记跟随视图安装CLI与Skill');
+  assert.equal(await installEntry.getAttribute('aria-haspopup'), 'dialog');
   const locked = await viewport();
   session = 'other-session';
   inspect(110, 120);
@@ -314,7 +432,7 @@ try {
       const r = el.getBoundingClientRect();
       return (
         r.right <= document.documentElement.clientWidth &&
-        r.left >= document.documentElement.clientWidth - 54 &&
+        document.documentElement.clientWidth - r.right === 15 &&
         r.bottom <= document.documentElement.clientHeight &&
         el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
       );
@@ -343,6 +461,10 @@ try {
   await panel.locator('[data-cli=follow]').press('Space');
   await page.keyboard.press('Escape');
   await page.locator('.cli-pin').waitFor();
+  await page.waitForFunction(async () => {
+    const { state: s } = await import(new URL('./session.js', location.href).href);
+    return s.scroll <= 300;
+  });
   inspect(110, 120);
   await page.waitForFunction(async () => {
     const { state: s } = await import(new URL('./session.js', location.href).href);

@@ -1,6 +1,7 @@
 import type { CliActivity } from '../domain/cli-activity.ts';
 import { changedLocations, type Score } from '../domain/activity-changes.ts';
-import { dlg } from './dom.js';
+import { dlg, ic } from './dom.js';
+import { assistantDialog } from './assistant.ts';
 import { playing } from './audio.js';
 import { state } from './session.js';
 import { drawMarks, hasLocation, panTo, target } from './cli-marks.ts';
@@ -25,7 +26,9 @@ panel.id = 'cli-panel';
 panel.hidden = true;
 panel.setAttribute('aria-label', 'CLI 显示设置');
 panel.innerHTML = `<button type="button" role="switch" data-cli="show">显示操作标记<i></i></button>
-<button type="button" role="switch" data-cli="follow">跟随视图<i></i></button>`;
+<button type="button" role="switch" data-cli="follow">跟随视图<i></i></button>
+<hr />
+<button type="button" aria-haspopup="dialog">安装 CLI 与 Skill${ic('down', 16)}</button>`;
 const showSwitch = panel.querySelector<HTMLButtonElement>('[data-cli="show"]');
 const followSwitch = panel.querySelector<HTMLButtonElement>('[data-cli="follow"]');
 studio.append(layer, panel);
@@ -210,6 +213,10 @@ button.onclick = (event) => {
   button.setAttribute('aria-expanded', 'true');
   info();
   if (!event.detail) showSwitch.focus({ preventScroll: true });
+};
+panel.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]').onclick = () => {
+  close(true);
+  assistantDialog();
 };
 export function displaySettings(patch: { marks?: boolean; follow?: boolean } = {}) {
   if (patch.marks !== undefined) {

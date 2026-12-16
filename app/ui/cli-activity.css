@@ -3,16 +3,35 @@
 }
 #studio #cli-status {
   --cli-light: color-mix(in srgb, var(--lo) 77%, var(--bed));
+  position: relative;
+  isolation: isolate;
   gap: 5px;
-  padding-inline: 6px;
+  padding-inline: 8px;
   background: transparent;
 }
 #studio #cli-status[hidden] {
   display: none;
 }
 #studio #cli-status:is(:hover, :focus-visible, [aria-expanded='true']) {
-  background: var(--surface);
   color: var(--fg);
+}
+#cli-status::after {
+  content: '';
+  position: absolute;
+  inset: 3px 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+#cli-status:is(:hover, :focus-visible, [aria-expanded='true'])::after {
+  background: var(--surface);
+}
+#studio #cli-status:focus-visible {
+  outline: none;
+}
+#cli-status:focus-visible::after {
+  outline: 2px solid var(--cursor);
+  outline-offset: -2px;
 }
 #cli-status::before {
   content: '';
@@ -79,6 +98,14 @@
 #cli-panel button:hover,
 #cli-panel button:focus-visible {
   background: var(--surface);
+}
+#cli-panel hr {
+  border: 0;
+  border-top: 1px solid var(--sep);
+  margin: 3px 5px;
+}
+#cli-panel [aria-haspopup='dialog'] svg {
+  rotate: -90deg;
 }
 #cli-panel button[role='switch'] i {
   width: 28px;
@@ -182,7 +209,7 @@
     position: fixed;
     inset: auto 0 0;
     z-index: 29;
-    padding-inline: 8px;
+    padding-inline: 8px 15px;
   }
   footer:not(.trial) #footer-controls {
     display: flex;

@@ -20,7 +20,7 @@ export function assistantDialog() {
     </div>
     <div id="skill-target" class="choices" role="group" aria-label="选择助手"></div>
     <p class="skill-path" role="status"></p>
-    <div class="choice-caption">在新终端试用</div>
+    <div class="choice-caption">CLI 已随客户端安装，在新终端试用</div>
     <p class="skill-note">仅写入所选目录，保留已有同名内容。共享目录只需安装一次。</p>`,
     async () => {
       await refresh('install');
