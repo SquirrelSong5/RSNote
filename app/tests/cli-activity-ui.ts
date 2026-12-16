@@ -167,7 +167,15 @@ try {
     await assistant.waitFor();
     assert.ok(await panel.isHidden());
     assert.equal(await page.locator('#cli-status').getAttribute('aria-expanded'), 'false');
-    assert.ok(await assistant.getByText('CLI 已随客户端安装，在新终端试用').isVisible());
+    assert.match(await assistant.locator('.skill-intro').innerText(), /CLI 已随软件安装.*分别安装/);
+    const terminal = assistant.locator('.skill-terminal');
+    const summary = terminal.locator('summary');
+    assert.equal(await summary.innerText(), '在终端试用 CLI');
+    assert.ok(await terminal.locator('pre').isHidden());
+    await summary.click();
+    assert.match(await terminal.locator('pre').innerText(), /rsnote doctor[\s\S]*rsnote play demo\.rsn/);
+    await summary.click();
+    assert.ok(await terminal.locator('pre').isHidden());
     const skill = assistant.getByRole('button', { name: '安装 Skill', exact: true });
     await assistant.locator('.skill-path').filter({ hasText: '将安装到' }).waitFor();
     assert.ok(await skill.isEnabled());
