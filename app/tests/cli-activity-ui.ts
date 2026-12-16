@@ -207,6 +207,7 @@ try {
         textColor: style.color,
         lampColor: light.backgroundColor,
         lampAnimation: light.animationName,
+        lampShadow: light.boxShadow,
       };
     });
   const statusIs = async (state: string, description: string) => {
@@ -218,6 +219,7 @@ try {
   assert.equal(await status.textContent(), 'CLI');
   assert.equal(await status.locator('svg').count(), 0);
   const idle = await statusStyles();
+  assert.equal(idle.lampColor, 'rgb(164, 228, 193)');
   assert.deepEqual(idle.font, idle.adjacentFont);
   assert.equal(idle.baselineOffset, 0);
   assert.deepEqual(
@@ -241,6 +243,7 @@ try {
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
   await statusIs('idle', '就绪');
   const lightIdle = await statusStyles();
+  assert.equal(lightIdle.lampColor, 'rgb(21, 114, 67)');
   await footerShot('light-idle');
   await capturePanel('light');
   await status.click();
@@ -271,29 +274,31 @@ try {
     await page.mouse.move(0, 0);
     const running = await statusStyles();
     assert.deepEqual(running.bounds, idle.bounds);
-    assert.notEqual(running.lampColor, lightIdle.lampColor);
+    assert.equal(running.lampColor, lightIdle.lampColor);
     assert.equal(running.lampAnimation, 'cli-glow');
     await footerShot('light-running');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const reduced = await statusStyles();
     assert.equal(reduced.lampAnimation, 'none');
     assert.equal(reduced.lampColor, running.lampColor);
+    assert.notEqual(reduced.lampShadow, 'none');
     assert.deepEqual(reduced.bounds, idle.bounds);
     await footerShot('light-running-reduced');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await theme.click();
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    assert.equal((await statusStyles()).lampColor, idle.lampColor);
     await footerShot('dark-running');
     child.stdin.end('[{"op":"note.add","track":1,"t":20,"midi":68}]');
   }, 0);
   await statusIs('done', '已完成');
   const done = await statusStyles();
   assert.deepEqual(done.bounds, idle.bounds);
-  assert.notEqual(done.lampColor, idle.lampColor);
+  assert.equal(done.lampColor, idle.lampColor);
   await footerShot('dark-done');
   await theme.click();
   await statusIs('done', '已完成');
-  assert.notEqual((await statusStyles()).lampColor, lightIdle.lampColor);
+  assert.equal((await statusStyles()).lampColor, lightIdle.lampColor);
   await footerShot('light-done');
 
   assert.throws(() => run('inspect', song, '--track', '999'), { status: 1 });
@@ -305,16 +310,21 @@ try {
   await footerShot('light-failed');
   await theme.click();
   await statusIs('failed', '失败');
+  const darkFailed = await statusStyles();
+  assert.notEqual(darkFailed.lampColor, idle.lampColor);
   await footerShot('dark-failed');
   await withRunningEdit(async (child) => {
     await statusIs('running', '执行中');
     assert.ok(child.kill());
   }, null);
   await statusIs('timeout', '已中断');
-  assert.deepEqual((await statusStyles()).bounds, idle.bounds);
+  const darkInterrupted = await statusStyles();
+  assert.deepEqual(darkInterrupted.bounds, idle.bounds);
+  assert.equal(darkInterrupted.lampColor, darkFailed.lampColor);
   await footerShot('dark-interrupted');
   await theme.click();
   await statusIs('timeout', '已中断');
+  assert.equal((await statusStyles()).lampColor, failed.lampColor);
   await footerShot('light-interrupted');
   await status.press('Enter');
   assert.equal(await status.getAttribute('aria-expanded'), 'true');

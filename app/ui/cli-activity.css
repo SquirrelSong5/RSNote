@@ -2,7 +2,7 @@
   display: contents;
 }
 #studio #cli-status {
-  --cli-light: color-mix(in srgb, var(--lo) 77%, var(--bed));
+  --cli-light: light-dark(#157243, #a4e4c1);
   position: relative;
   isolation: isolate;
   gap: 5px;
@@ -42,16 +42,12 @@
   background: var(--cli-light);
 }
 #studio #cli-status[data-state='running'] {
-  --cli-light: light-dark(#285bab, #a2c8ff);
   --cli-halo: color-mix(in srgb, var(--cli-light) 24%, transparent);
   color: var(--fg);
 }
 #cli-status[data-state='running']::before {
   box-shadow: 0 0 0 2px var(--cli-halo);
   animation: cli-glow 1.5s ease-in-out infinite alternate;
-}
-#studio #cli-status[data-state='done'] {
-  --cli-light: light-dark(#157243, #a4e4c1);
 }
 #studio #cli-status:is([data-state='failed'], [data-state='timeout'], [data-state='unavailable']) {
   --cli-light: light-dark(#a32f18, #ff9988);
