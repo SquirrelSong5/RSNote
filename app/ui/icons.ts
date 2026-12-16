@@ -1,4 +1,5 @@
 export const icons: Record<string, string> = {
+  cliPointer: 'M2 2 22 15 13 16 8 23Z',
   info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.3',
   layers: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
   alert: 'M12 3 2 21h20L12 3Zm0 6v5m0 3v.1',

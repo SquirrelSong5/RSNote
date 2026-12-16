@@ -193,6 +193,9 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     const doctor = run(['doctor']);
     assert.ok(doctor.skills.every((s: { path: string }) => s.path.startsWith(home)));
     assert.equal(run(['skill', 'status']).status, 'missing');
+    assert.match(run(['skill','read']).files['SKILL.md'],/RSNote/);
+    assert.deepEqual(run(['desktop','status']),{connected:false});
+    run(['desktop','edit','--ops','-'],/revision/,'[]');
     run(['assets', 'status']);
     assert.equal(run(['assets', 'status', '26.1.2']).gameVersion, '26.1.2');
     run(['assets', 'use', 'builtin']);
@@ -221,6 +224,36 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     assert.equal(run(['inspect', f('b.rsn'), '--full']).project.revision, b.revision);
     assert.equal(run(['triggers', f('b.rsn'), '--end', '10']).length, 3);
 
+    const usage = run(['samples','usage',f('b.rsn'),'--voice','harp']);
+    assert.equal(usage.slots[0].notes,4);
+    assert.equal(usage.slots[0].tracks[0].track,1);
+    const batch = [
+      {op:'group.add',name:'钢琴',tracks:[1]},
+      {op:'group.set',group:'钢琴',name:'主奏',mute:false},
+      {op:'group.copy',group:'主奏',name:'重奏'},
+      {op:'group.move',group:'重奏',to:1},
+      {op:'track.voice',track:1,voice:'flute',keepClicks:true},
+      {op:'selection.copy',kind:'notes',tracks:[1],start:0,end:3,at:18},
+      {op:'selection.move',kind:'notes',tracks:[1],start:18,end:19,at:22},
+      {op:'selection.set',kind:'notes',tracks:[1],start:22,end:23,transpose:1},
+      {op:'selection.delete',kind:'notes',tracks:[1],start:22,end:23},
+      {op:'selection.split',kind:'clips',tracks:[1],at:20},
+      {op:'group.delete',group:'主奏'},
+      {op:'group.dissolve',group:'重奏'},
+    ];
+    const schema=run(['schema']);
+    for(const {op} of batch)assert.ok(schema.operations[op],op);
+    run(['edit',f('b.rsn'),'--ops','-','--out',f('batch.rsn')],undefined,JSON.stringify(batch));
+    const rows=run(['inspect',f('batch.rsn'),'--full']).project.tracks;
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].clips.length,2);
+    assert.ok(!rows[0].group);
+    const flute=run(['samples','usage',f('batch.rsn'),'--voice','flute']).slots[0];
+    // Splitting a clip keeps a trimmed copy on either side. Only four notes sound.
+    assert.equal(flute.notes,8);
+    assert.equal(flute.hiddenNotes,4);
+    assert.equal(run(['triggers',f('batch.rsn')]).length,4);
+
     // 试改、试听、输出
     run(['propose', f('b.rsn'), '--track', '1', '--shift', '2', '--voice', 'flute', '--out', f('p.rsnp')]);
     run(['play', f('b.rsn'), '--end', '20', '--proposal', f('p.rsnp')]);
@@ -236,7 +269,11 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     // 导入：MIDI、NBS、歌词、原曲
     const m = run(['import', f('b.mid'), '--game', '26.1.2', '--out', f('m.rsn')]);
     assert.equal(run(['inspect', f('m.rsn'), '--track', '1']).notes.length, 4);
-    run(['import', f('b.nbs'), '--into', f('b.rsn'), '--dry-run']);
+    const preview=run(['import', f('b.nbs'), '--into', f('b.rsn'), '--dry-run']);
+    assert.equal(preview.parts[0].notes,4);
+    const same=run(['import', f('b.mid'), '--into', f('m.rsn'), '--dry-run']);
+    assert.ok(same.noChange && same.parts[0].existing && !same.parts[0].selected);
+    assert.equal(run(['import', f('b.mid'), '--into', f('m.rsn'), '--parts','1','--dry-run']).addedTracks,1);
     writeFileSync(f('l.lrc'), '[00:00.00]第一句\n[00:01.00]第二句\n');
     run(['import', f('l.lrc'), '--into', f('m.rsn'), '--revision', m.revision, '--out', f('ml.rsn')]);
     assert.equal(run(['inspect', f('ml.rsn')]).lyrics.length, 2);
@@ -250,7 +287,12 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     run(['edit', f('inplace.rsn'), '--ops', f('rename.json'), '--in-place', '--revision', b.revision]);
     run(['undo', f('inplace.rsn'), '--out', f('undo.rsn')]);
     assert.equal(run(['inspect', f('undo.rsn')]).project, '覆盖');
+    const history=run(['history',f('inplace.rsn')]);
+    assert.equal(history.undo[0].revision,b.revision);
+    run(['undo',f('inplace.rsn'),'--steps','1','--in-place','--revision',history.revision]);
     run(['redo', f('inplace.rsn'), '--dry-run']);
+    run(['restore',f('inplace.rsn'),'--to',history.revision,'--out',f('restore.rsn')]);
+    assert.equal(run(['inspect',f('restore.rsn')]).project,'原位');
     run(['projects', 'add', f('b.rsn')]);
     const listed = run(['projects', 'list', '--search', '覆盖']);
     assert.ok(listed.length >= 1);
@@ -602,7 +644,9 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     const { q, patch } = rehearsal();
     json('show.rsn', { format: 'RSNote-prototype-1', project: q });
     json('layers-show.json', patch);
-    assert.ok(run(['show', 'inspect', f('show.rsn'), '--blocks']).blocks.length > 0);
+    const inspected=run(['show', 'inspect', f('show.rsn'), '--blocks']);
+    assert.ok(inspected.blocks.length>0 && Array.isArray(inspected.locked));
+    assert.equal(inspected.timebase.gameTicksPerScoreTick,2);
     run(['show', 'propose', f('show.rsn'), '--revision', q.revision, '--patch', f('layers-show.json'), '--out', f('take.json')]);
     run(['show', 'frame', f('show.rsn'), '--tick', '12', '--proposal', f('take.json'), '--out', f('frame.png')]);
     run(['show', 'review', f('show.rsn'), '--start', '0', '--end', '20', '--proposal', f('take.json')]);

@@ -1,8 +1,10 @@
 import { basename, extname } from 'node:path';
 import { readLyrics } from '../domain/codecs.js';
 import { voiceId } from '../domain/edit.js';
-import { mapParts, partKey, readParts, scoreTempo } from '../domain/materials.ts';
-import type { Score } from '../domain/adapt.ts';
+import { partKey, readParts, scoreTempo } from '../domain/materials.ts';
+import { importTrack, type Score, type ScoreTrack } from '../domain/adapt.ts';
+import { voices } from '../domain/catalog.js';
+import { midi } from '../domain/score.js';
 import { reference } from './audio.js';
 
 type Options = Partial<
@@ -29,10 +31,45 @@ function select(count: number, v: Options) {
   return selected;
 }
 
+// Use the source pitch for range warnings and the resulting pitch for collisions,
+// matching the score import dialog even after octave fitting.
+function describe(track: ScoreTrack, index: number, existing: boolean, selected: boolean) {
+  let notes = 0,
+    outOfRange = 0,
+    overlaps = 0,
+    maxOffsetMs = 0;
+  const seen = new Set<string>();
+  for (const clip of track.clips)
+    for (const n of clip.ns) {
+      const source = n.source!;
+      const k = source.midi - midi(0, n.i);
+      if (k < 0 || k > 24) outOfRange++;
+      maxOffsetMs = Math.max(
+        maxOffsetMs,
+        Math.round(Math.abs(source.time - Math.round(source.time)) * 100),
+      );
+      const key = n.t + '/' + midi(n.k, n.i);
+      if (seen.has(key)) overlaps++;
+      seen.add(key);
+      notes++;
+    }
+  return {
+    index,
+    name: track.name,
+    voice: voices[track.i].id,
+    notes,
+    outOfRange,
+    overlaps,
+    maxOffsetMs,
+    existing,
+    selected,
+  };
+}
+
 export async function importData(
   p: Score & { name: string },
   file: string,
-  v: Options,
+  v: Options & { 'dry-run'?: boolean },
   load: (path: string, limit?: number) => Buffer,
 ) {
   const music = /\.(mid|midi|nbs)$/i.test(file);
@@ -46,28 +83,48 @@ export async function importData(
   if (v.shift !== undefined && (!audio || !/^-?\d+$/.test(v.shift) || Math.abs(+v.shift) > 360000))
     throw Error('--shift 需要原曲和 ±360000 范围内的整数刻');
   const lyrics = music || audio ? v.lyrics : file;
+  const tracks: ScoreTrack[] = [];
+  const parts: ReturnType<typeof describe>[] = [];
   if (music) {
-    if (v.fit !== undefined && !['preserve','phrase', 'note'].includes(v.fit))
+    if (v.fit !== undefined && !['preserve', 'phrase', 'note'].includes(v.fit))
       throw Error('--fit 需要 preserve、phrase 或 note');
     const rows = readParts(file, load(file));
-    const tracks = mapParts(rows, select(rows.length, v), !v.fit||v.fit==='preserve'?'preserve':v.fit==='phrase');
-    if (!v.into) {
-      p.tracks = tracks;
-      p.bpm = scoreTempo(tracks[0]) ?? p.bpm;
-    } else {
-      if ((audio || lyrics) && v.parts === undefined && v.track === undefined) {
-        const existing = new Set(p.tracks.map(partKey));
-        if (tracks.some((t) => existing.has(partKey(t))))
-          throw Error('工程已有相同声部，请用 --parts 明确选择，或只导入原曲与歌词');
-      }
-      p.tracks.push(...tracks);
-    }
+    const choice = select(rows.length, v);
+    const explicit = v.parts !== undefined || v.track !== undefined;
+    const prior = new Set(v.into ? p.tracks.map(partKey) : []);
+    const fit = !v.fit || v.fit === 'preserve' ? 'preserve' : v.fit === 'phrase';
+    rows.forEach((row, j) => {
+      // A source outside MIDI range must not block selecting a different NBS layer.
+      const outside =
+        !choice.has(j) && row.ns.some((n) => midi(n.k, n.i) < 0 || midi(n.k, n.i) > 127);
+      const track = importTrack(row, choice.get(j) ?? -1, outside ? false : fit);
+      const existing = prior.has(partKey(track));
+      const selected = choice.has(j) && (explicit || !existing);
+      parts.push(describe(track, j + 1, existing, selected));
+      if (selected) tracks.push(track);
+    });
   }
-  if (lyrics !== undefined)
-    p.lyrics = readLyrics(load(lyrics).toString('utf8')) as [number, string][];
-  if (audio) {
-    p.ref = { name: basename(audio), ...(await reference(load(audio, 128))) };
-    p.shift = Number(v.shift ?? 0);
+  const lines =
+    lyrics === undefined
+      ? undefined
+      : (readLyrics(load(lyrics).toString('utf8')) as [number, string][]);
+  const ref = audio ? { name: basename(audio), ...(await reference(load(audio, 128))) } : undefined;
+  const shift = Number(v.shift ?? 0);
+  const lyricsChanged = !!lines && JSON.stringify(lines) !== JSON.stringify(p.lyrics);
+  const audioChanged =
+    !!ref && (ref.name !== p.ref?.name || ref.data !== p.ref?.data || shift !== p.shift);
+  const noChange = music && !tracks.length && !lyricsChanged && !audioChanged;
+  if (noChange && !v['dry-run'])
+    throw Error('工程已有相同声部，没有新增内容。要重复导入请用 --parts 或 --track 明确选择');
+  if (music && !v.into) {
+    p.tracks = tracks;
+    p.bpm = scoreTempo(tracks[0]) ?? p.bpm;
+  } else if (music) p.tracks.push(...tracks);
+  if (lines) p.lyrics = lines;
+  if (ref) {
+    p.ref = ref;
+    p.shift = shift;
   }
   if (!v.into) p.name = basename(file, extname(file));
+  return { parts, addedTracks: tracks.length, noChange, audioChanged, lyricsChanged };
 }

@@ -1,3 +1,4 @@
+import { activityProject, activityScope } from './activity.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { readFileSync, statSync } from 'node:fs';
 import { buildCircuit, checkCircuit, supportBlocks } from '../domain/circuit.ts';
@@ -343,7 +344,9 @@ export function loadPlan(
     return { plan, project: { tracks: plan.trackNames.map((name) => ({ name })) } };
   }
   if (!/\.(rsn|bak)$/i.test(path)) throw Error('需要 .rsn、.bak 或清单 .json');
+  activityProject(path);
   const { project } = validate(data);
+  if (options.start || Number.isFinite(options.end)) activityScope({ start: options.start, end: Number.isFinite(options.end) ? options.end : undefined });
   update?.(project);
   return { project, plan: projectPlan(project, options) };
 }

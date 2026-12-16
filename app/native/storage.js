@@ -45,22 +45,28 @@ export async function atomic(path, data, options = {}) {
     await unlink(lock);
   }
 }
-async function commit(path, data, { backup = false, expected } = {}) {
+async function commit(path, data, { backup = false, expected, prepare } = {}) {
   await mkdir(dirname(path), { recursive: true });
   const prior = backup || expected ? await existing(path) : null;
   if (expected && (!prior || hash(prior) !== expected))
     throw Error('文件已在外部修改或移动，请另存为');
   if (prior && prior.equals(Buffer.from(data))) return;
+  // Prepare the CLI history under the same lock as the expected-hash check.
+  const afterCommit = await prepare?.(prior);
   if (prior && backup) {
     let valid = true;
     try {
-      validate(JSON.parse(prior));
+      validate(JSON.parse(prior.toString('utf8').replace(/^\uFEFF/, '')));
     } catch {
       valid = false;
     }
     if (valid) await replace(path + '.bak', prior);
   }
+  // A non-cooperating editor may have saved during snapshot compression.
+  if (prepare && expected && !(await existing(path))?.equals(prior))
+    throw Error('文件已在外部修改或移动，请另存为');
   await replace(path, data);
+  if (afterCommit) await afterCommit().catch(() => {});
 }
 export function serialize(data) {
   const text = JSON.stringify(validate(data));

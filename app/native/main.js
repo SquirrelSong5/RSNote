@@ -6,6 +6,8 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Updates } from './updates.js';
 import { layoutLibrary } from './layout-library.ts';
+import { desktopInbox } from './desktop-session.ts';
+import { readCliActivity } from './cli-activity.ts';
 import { Library } from './library.js';
 import { Preferences } from './preferences.js';
 
@@ -132,6 +134,8 @@ handle('draft', (data) => drafts.write(data));
 handle('recent', () => library.list());
 handle('read', (id) => library.open(id));
 handle('remember', (id, path) => library.attach(id, path));
+handle('desktop-session', desktopInbox(profile));
+handle('cli-activity', (id) => readCliActivity(profile, library.links.get(id)?.path));
 handle('changes', (id) => library.changes(id));
 handle('accept', (id, digest) => library.accept(id, digest));
 handle('reveal', async (id) => shell.showItemInFolder(await library.reveal(id)));
@@ -144,6 +148,19 @@ handle('locate', async (id) => {
 });
 handle('preferences', async (action, value) => {
   switch (action) {
+    case 'configure': {
+      const patch = {};
+      if (value.directory !== undefined) {
+        const path = value.directory === null ? prefs.documents : value.directory;
+        if (typeof path !== 'string' || !(await stat(path)).isDirectory()) throw Error('保存目录不存在');
+        patch.directory = path;
+      }
+      if (typeof value.autoUpdate === 'boolean') patch.auto = value.autoUpdate;
+      await prefs.change(patch);
+      if (patch.auto === false) updates.cancel();
+      if (patch.auto === true) autoCheck();
+      break;
+    }
     case 'choose': {
       const result = await dialog.showOpenDialog(win, {
         title: '默认工程保存目录',

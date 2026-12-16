@@ -1,3 +1,4 @@
+import { activityProject } from './activity.ts';
 import type {
   CommunityAuth,
   WorkList,
@@ -127,6 +128,7 @@ export async function run(args: string[]): Promise<CliResults[keyof CliResults]>
   const [arg] = positionals;
   if (cmd === 'add') {
     check(extname(arg).toLowerCase() === '.rsn', '请使用 .rsn 工程');
+    activityProject(arg);
     const { project: q } = validate(JSON.parse(await read(arg, 134217728)));
     const work = createWork(q, {
       author: v.author,

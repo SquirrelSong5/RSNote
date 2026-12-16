@@ -213,6 +213,14 @@ function go(location: Location, remember = true) {
   shouldFocus = true;
   paint();
 }
+export function lessonStatus(id?:string) {
+  if(id !== undefined) {
+    if(!lessons.some(l=>l.id===id))throw Error('未知课程');
+    if (!state.p || state.trial || mode) throw Error('请先打开工程并结束当前试改或引导');
+    begin(id);
+  }
+  return {lessons,done:saved.done??[],resume:saved.resume??null,current:mode==='course'?current:null};
+}
 function begin(id: string, resume?: Location) {
   if (!state.p || state.trial) return;
   mode = 'course';

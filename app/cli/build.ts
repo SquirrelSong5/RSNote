@@ -1,3 +1,4 @@
+import { activityScope } from './activity.ts';
 import { join, resolve, extname } from 'node:path';
 import { homedir } from 'node:os';
 import { gzipSync } from 'node:zlib';
@@ -257,6 +258,7 @@ export async function run(args: string[]) {
       }),
     };
     const { start, end } = options;
+    activityScope({ start, end: Number.isFinite(end) ? end : undefined, tracks: track ? [track] : undefined });
     const events = eventsFor(score, start, end, 'full', 'recordings');
     if (typeof events === 'string') throw new BuildSoundError('sound-source', events);
     const media = await mediaAt(profile, profile, project.gameVersion);

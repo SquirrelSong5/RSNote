@@ -68,8 +68,26 @@ function anchor(el: HTMLElement) {
   const label = el.closest('label');
   return el.dataset.tip && label?.control === el ? label : el;
 }
+function placeHint(rect: DOMRect, action?: string) {
+  const { offsetHeight: h, offsetWidth: w } = bubble;
+  // Keep the ruler's marker hint on the rail, clear of the waveform.
+  const right = action === 'mark' ? rect.right : innerWidth - 8;
+  bubble.style.left = Math.max(8, Math.min(right - w, rect.left + (rect.width - w) / 2)) + 'px';
+  bubble.style.top =
+    Math.max(8, rect.bottom + h + 14 > innerHeight ? rect.top - h - 7 : rect.bottom + 7) + 'px';
+}
+const watchTip = new MutationObserver(() => {
+  if (owner && bubble.matches(':popover-open')) {
+    bubble.firstChild.textContent = hintText(owner.dataset.tip);
+    placeHint(anchor(owner).getBoundingClientRect());
+  }
+});
+function hintText(text: string) {
+  return text.replace(/Ctrl(?! \+ 拖动)/g, platform === 'darwin' ? '⌘' : 'Ctrl');
+}
 let pinned = false;
 function hide() {
+  watchTip.disconnect();
   if (pinned) owner?.setAttribute('aria-pressed', 'false');
   pinned = false;
   clearTimeout(timer);
@@ -95,7 +113,7 @@ function show(el: HTMLElement) {
   if (action === 'play') text = el.getAttribute('aria-label');
   if (el.id === 'listen') text = el.getAttribute('aria-label') + '《山谷来信》，不创建工程';
   if (!text) return hide();
-  bubble.textContent = text.replace(/Ctrl(?! \+ 拖动)/g, platform === 'darwin' ? '⌘' : 'Ctrl');
+  bubble.textContent = hintText(text);
   if (key) {
     const k = document.createElement('kbd');
     k.textContent = key.replace('Ctrl', platform === 'darwin' ? '⌘' : 'Ctrl');
@@ -133,12 +151,9 @@ function show(el: HTMLElement) {
     bubble.scrollTop = 0;
     return;
   }
-  // Keep the ruler's marker hint on the rail, clear of the waveform.
-  const right = action === 'mark' ? rect.right : innerWidth - 8;
-  bubble.style.left =
-    Math.max(8, Math.min(right - w, rect.left + (rect.width - w) / 2)) + 'px';
-  bubble.style.top =
-    Math.max(8, rect.bottom + h + 14 > innerHeight ? rect.top - h - 7 : rect.bottom + 7) + 'px';
+  placeHint(rect, action);
+  if (text === el.dataset.tip && !action)
+    watchTip.observe(el, { attributes: true, attributeFilter: ['data-tip'] });
 }
 function queue(e: PointerEvent | FocusEvent) {
   if (pinned || !(e.target instanceof Element)) return;

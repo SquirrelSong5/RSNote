@@ -1,3 +1,4 @@
+import { activityProject, activityScope } from './activity.ts';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { resolve, extname, join } from 'node:path';
 import { homedir } from 'node:os';
@@ -120,8 +121,9 @@ export async function run(
   args: string[],
 ): Promise<string | ((Results[keyof Results] | Saved) & { revision: string })> {
   if (args.includes('--help')) return help;
-  const { cmd, path, v } = parse(args),
-    doc = validate(json(path, 128)),
+  const { cmd, path, v } = parse(args);
+  activityProject(path);
+  const doc = validate(json(path, 128)),
     p = doc.project;
   if (v.revision !== undefined && v.revision !== p.revision) throw Error('工程版本已变化');
   const start = v.start ?? 0,
@@ -156,6 +158,7 @@ export async function run(
     result.added = chosen.length;
   } else if (cmd === 'loop') {
     if (v.start == null || v.end == null) throw Error('循环需要 --start 和 --end');
+    activityScope({ start, end });
     doc.view.range = doc.view.loop = result.loop = [start, end];
     doc.view.cursor = start;
   } else {

@@ -1,4 +1,5 @@
 import { importData } from './materials.ts';
+import { activityProject, activityScope, activityChanges } from './activity.ts';
 import { buildSettings } from '../domain/build-settings.ts';
 import { registerProject } from '../native/library.js';
 import releases from '../domain/releases.json' with { type: 'json' };
@@ -6,11 +7,12 @@ import { join, extname, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { statSync, readFileSync, writeFileSync } from 'node:fs';
 import { assets, mediaAt } from '../native/minecraft.js';
-import { serialize, hash, atomic, Drafts } from '../native/storage.js';
+import { serialize, hash, Drafts } from '../native/storage.js';
+import { history, navigate, saveWithHistory } from './history.ts';
 import { midi, blank, uid, triggers, heard, modify, vis } from '../domain/score.js';
 import { sampleProject } from '../domain/sample.js';
 import { writeMidi, writeNbs } from '../domain/codecs.js';
-import { edit, operations } from '../domain/edit.js';
+import { edit, operations, editUsage } from '../domain/edit.js';
 import { checkProposal } from '../domain/proposal.js';
 import { applyProposal } from '../domain/proposal-ops.ts';
 import { propose as proposeV2, audition, choiceOf, usesV2, pairedWav } from './proposal.ts';
@@ -38,8 +40,10 @@ export const commands = {
   new: [0, 'game', 'template', 'name', 'out', 'dry-run'],
   edit: [1, 'ops', ...save],
   apply: [1, 'proposal', ...pick, ...save],
-  undo: [1, ...save],
-  redo: [1, ...save],
+  history: [1, 'revision'],
+  restore: [1, 'to', ...save],
+  undo: [1, 'steps', ...save],
+  redo: [1, 'steps', ...save],
   import: [1, 'game', 'into', 'lyrics', 'audio', 'shift', 'parts', 'fit', 'voice', 'track', ...save],
   inspect: [1, ...reads, 'full'],
   triggers: [1, ...reads, 'audible', 'proposal', 'side', ...pick],
@@ -60,8 +64,9 @@ function load(path, limit = 16) {
   return readFileSync(path);
 }
 const parse = (b) => JSON.parse(b.toString('utf8').replace(/^\uFEFF/, ''));
-export function readDoc(path) {
+export function readDoc(path, command = undefined) {
   if (!/\.(rsn|bak)$/i.test(path)) throw Error('需要 .rsn 或 .bak 工程');
+  activityProject(path, command);
   const raw = load(path, 128);
   const source = parse(raw);
   return { doc: validate(source), expected: hash(raw), source };
@@ -122,6 +127,7 @@ export async function workflow(cmd, args, v) {
   if (cmd === 'schema')
     return {
       operations,
+      editUsage,
       example: [
         { op: 'clip.add', track: 1, start: 0, end: 60 },
         {
@@ -144,7 +150,7 @@ export async function workflow(cmd, args, v) {
   const source = cmd === 'import' ? v.into : ['new', 'recover'].includes(cmd) ? undefined : file;
   if (!source && (v['in-place'] || v.revision !== undefined)) throw Error('未指定源工程');
   let { doc, expected } = source
-    ? readDoc(source)
+    ? readDoc(source, cmd)
     : { doc: { format: 'RSNote-prototype-1', project: blank(), view: {} } };
   let p = doc.project;
   let dry = !!v['dry-run'],
@@ -158,7 +164,12 @@ export async function workflow(cmd, args, v) {
     throw Error('音轨不存在');
   if (start < 0 || start > 360000 || (end !== undefined && (end <= start || end > 360000)))
     throw Error('无效起止范围');
-  if (cmd === 'inspect') return v.full ? doc : summary(doc, start, end, r);
+  const scope = { tracks: r ? [r] : undefined, start: v.start !== undefined || end !== undefined ? start : undefined, end };
+  if (cmd === 'history') return history(source, p, expected);
+  if (cmd === 'inspect') {
+    if (!v.full) activityScope(scope, p);
+    return v.full ? doc : summary(doc, start, end, r);
+  }
   if (cmd === 'propose' && usesV2(v)) {
     if ((!dry && !out) || (out !== undefined && !/\.rsnp$/i.test(out)))
       throw Error('需要 --out 新文件.rsnp 或 --dry-run');
@@ -193,7 +204,7 @@ export async function workflow(cmd, args, v) {
       shift,
       voice: v.voice ?? null,
     };
-    checkProposal(patch, p);
+    checkProposal(patch, p, activityChanges);
     return {
       revision: p.revision,
       track: r,
@@ -210,6 +221,7 @@ export async function workflow(cmd, args, v) {
   if (cmd === 'apply') {
     const patch = parse(load(v.proposal));
     const res = applyProposal(doc, patch, choiceOf(v));
+    activityChanges(p, res.doc.project);
     applied = { merged: res.merged, ...res.summary };
     doc = res.doc;
     p = doc.project;
@@ -234,6 +246,12 @@ export async function workflow(cmd, args, v) {
           list.push(n);
       return list.sort((a, b) => a.t - b.t);
     };
+    if (heardWindow)
+      activityChanges(heardWindow.before, heardWindow.after, { ...scope, start, end, side: heardWindow.side });
+    else {
+      const silent = v.mix === 'ref' || (r && (cmd === 'play' || v.audible) && !heard(r - 1, p));
+      activityScope(scope, silent ? undefined : p);
+    }
     const ns = collect(p);
     // A proposal comparison may legitimately be silent on one or both sides.
     const paired = heardWindow && ext === '.wav';
@@ -303,7 +321,9 @@ export async function workflow(cmd, args, v) {
     if (!v.ops) throw Error('需要 --ops 操作列表.json 或 --ops -');
     const ops = v.ops === '-' ? readFileSync(0) : load(v.ops);
     if (ops.length > 16777216) throw Error('操作文件超过 16 MiB');
-    doc = edit(doc, parse(ops));
+    const changes = parse(ops);
+    doc = edit(doc, changes);
+    activityChanges(p, doc.project, {}, changes);
   }
   if (cmd === 'new' || (cmd === 'import' && !v.into)) {
     if (
@@ -313,26 +333,28 @@ export async function workflow(cmd, args, v) {
       throw Error('新建工程需要 --game 指定 Java 版本，例如 --game 26.1.2');
     doc.project.gameVersion = v.game;
   } else if (v.game !== undefined) throw Error('导入已有工程时沿用工程版本');
-  if (cmd === 'import') await importData(p, file, v, load);
+  const imported = cmd === 'import' ? await importData(p, file, v, load) : undefined;
   if (cmd === 'recover') doc = await drafts.read(file);
-  if (cmd === 'undo' || cmd === 'redo') {
-    const backup = readDoc(file + '.bak').doc;
-    if (backup.project.id !== doc.project.id) throw Error('备份不属于该工程');
-    doc = backup;
-  }
-  if (!['recover', 'undo', 'redo'].includes(cmd)) doc.project.revision = uid();
+  let move;
+  if (['undo', 'redo', 'restore'].includes(cmd)) {
+    const selected = await navigate(source, p, expected, cmd, number(v.steps, 1), v.to);
+    activityChanges(p, selected.doc.project);
+    doc = selected.doc;
+    move = selected.move;
+  } else if (cmd !== 'recover') doc.project.revision = uid();
   const text = serialize(doc);
   let result;
   if (v['in-place']) {
     if (out !== undefined || !v.revision || !source.toLowerCase().endsWith('.rsn'))
       throw Error('原位修改需要 .rsn 及 --revision，不能同时指定 --out');
-    if (!dry) await atomic(source, text, { backup: true, expected });
+    if (!dry) await saveWithHistory(source, text, expected, move);
     result = { dryRun: dry, out: dry ? null : resolve(source) };
   } else {
     if (out !== undefined && !/\.rsn$/i.test(out)) throw Error('请保存为 .rsn');
     result = writeNew(out, text, dry);
   }
   if (result.out) {
+    if (!source) activityProject(result.out, cmd);
     try {
       await registerProject(profile, result.out, doc.project.name);
     } catch {
@@ -344,6 +366,7 @@ export async function workflow(cmd, args, v) {
     project: doc.project.name,
     revision: doc.project.revision,
     tracks: doc.project.tracks.length,
+    ...imported,
     ...(applied && { applied }),
   };
 }

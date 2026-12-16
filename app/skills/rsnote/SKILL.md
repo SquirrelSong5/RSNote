@@ -11,6 +11,14 @@ description: 使用本机 rsnote CLI 创作和建造 Minecraft 红石音乐、�
 - **已有工程**　先读版本和目标段前后，区分续写与修补。局部问题先比较一个变量，续写检查空闲片段和转场。保留此前接受的版本，试验不满意直接回到该版本。
 - **已有谱或录音**　普通转换直接 import。改编或听写可用独立的 `rsnote-transcribe`，不依赖特定助手。仅有 MIDI/NBS 就先读源行、选轨和配器。仅有音频时导入只建参考，分句辨音。两者都有时先对齐首、中、尾重拍，只补确实缺失的声部，别把整段旋律叠在已有谱上。未安装扩展也能用以下命令继续。
 
+## 桌面端跟随
+
+用户指定正在编辑的内容时，用 desktop status --json 读取当前 revision 和选区。desktop snapshot --out 新.rsn 可取得未保存内容。用户明确要求改当前窗口时，用 desktop edit --revision 最新版本 --ops 操作.json，之后重读状态。desktop view 定位，desktop undo/redo 操作窗口历史。不要用磁盘旧版本覆盖窗口。用 desktop --help 查看 settings、guide、shortcuts。
+
+追加谱面前用 import --into 工程.rsn --dry-run --json 查看 parts 的 existing 和 selected。默认跳过重复行。整轨换声用 track.voice，换采样前用 samples usage，成组编辑或跨轨选择先查 schema 的 editUsage。
+
+处理已打开的工程时，直接对同一路径运行命令，按实际需要指定 `--track`、`--start` 和 `--end`。桌面端可据此显示操作范围和试改前后的音符。连续多条命令可为同一任务的子进程设置相同的 `RSNOTE_SESSION` 随机值，独立任务分开设置或省略。无需打开桌面端，也无需额外执行命令制造活动。活动提示不代表修改已落盘，仍以退出码、返回的路径和版本为准。
+
 ## 先确认输入和目标
 
 - 运行 `rsnote doctor --json` 和 `rsnote --help`。若找不到命令，检查安装目录 bin 下的 rsnote 或重启安装前已打开的助手。无需 Python、登录或桌面窗口。
@@ -22,7 +30,7 @@ description: 使用本机 rsnote CLI 创作和建造 Minecraft 红石音乐、�
 
 1. 从空白工程、小样或导入素材开始。新建工程必须指定 --game，先确认用户目标 Java 版本。工程保存游戏版本，未缓存时用合成试听。默认空白有一条轨。用 `rsnote voices` 查音色 ID、索引和底座，用 `rsnote schema` 查操作及允许字段。音轨、片段、标记序号从 1 开始，音符字段 i 和触发字段 r 从 0 开始。t 为红石刻（每刻 0.1 秒），note.add 的 midi（0 到 127）和 k（相对乐器调音值）二选一，纯原版要求 k 为 0 到 24，a 为音量 0 到 1。范围含起点不含终点。
 2. 用 UTF-8 JSON 数组编排操作，按顺序执行。先加片段再写音，可在同轨逐音指定不同 voice。note.set、note.copy、note.delete 指定 ids 或 start 和 end。shift 移拍，transpose 移调。自然音用 tail 为 null，长音用 kind 为 hold、fade 或 repeat，ticks 为 2 到 6000，轮奏还要指定小于 ticks 的正整数 step。view 的 guide 可选参照轨。轨序或片段变化后重新读取。
-3. 先 edit --dry-run，再带 --revision 锁定已读版本，默认 --out 另存新文件。失败时查看标准错误并修正，不要绕过验证。仅用户明确要求覆盖时才用 --in-place --revision，原位修改只保留一份 .bak，undo 和 redo 在两版间切换。
+3. 先 edit --dry-run，再带 --revision 锁定已读版本，默认 --out 另存新文件。失败时查看标准错误并修正，不要绕过验证。仅用户明确要求覆盖时才用 --in-place --revision，用 history 查看至多 32 步，undo 和 redo 可加 --steps，restore --to 可按版本恢复。
 4. 试听建议用 propose 生成新 .rsnp，单轨用 --track 加 --shift、--transpose 或 --voice，多轨时间段用 --tracks 1,3 加 --start、--end，逐音修改用 --ops 操作.json（限 note.set、note.add、note.copy、note.delete）。用 play 或 export 加 --proposal 和 --side before|after 对比改前改后。用户决定采用后才用 apply，可用 --only 序号、--tracks 或 --accept-start、--accept-end 部分采纳。过期时重新读谱评估。
 5. 用 triggers 核对实际触发。play 遵守静音和独奏，export 和 triggers 默认全轨，可加 --audible。WAV 默认含乐谱及独立人声和音效，指定 --track 时排除独立片段。--mix mix 加原曲，--mix ref 仅原曲。MIDI 和 NBS 不保留编辑结构。报告输出路径、轨道、范围、验证结果及未实测项，不要声称听到了实际没有听过的声音。
 6. 本机默认来源和缓存列表见 `rsnote assets status`。用 `rsnote assets status 26.1.2` 检查指定版本的试听来源、资源包格式和缺失支撑材质。允许联网时用 assets list 查询正式版，用 assets cache 26.1.2 补齐缓存，可能下载客户端 JAR 提取贴图。仅需切换旧工程默认来源时才用 assets use。已有工程改目标版本用 edit 的 project.gameVersion。

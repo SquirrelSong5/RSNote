@@ -2,6 +2,7 @@
 // and line up before/after auditions on one shared window.
 import { applyProposal, makeProposal, shiftOps, type Choice } from '../domain/proposal-ops.ts';
 import { vis } from '../domain/score.js';
+import { activityChanges } from './activity.ts';
 
 type Values = Record<string, string | boolean | undefined>;
 type Doc = Parameters<typeof applyProposal>[0];
@@ -70,7 +71,7 @@ export function propose(doc: Doc, v: Values, opsText: string | null, r: number |
     ops = shiftOps(busy, range, { shift, transpose, voice });
   }
   if (!tracks?.length) fail('无法确定试改轨道，请用 --tracks 指定');
-  return makeProposal(doc, { range, tracks: tracks as number[], ops });
+  return makeProposal(doc, { range, tracks: tracks as number[], ops }, activityChanges);
 }
 
 // Resolve --proposal for audition commands. Both sides use the same window

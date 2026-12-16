@@ -1,3 +1,4 @@
+import { activityProject } from './activity.ts';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, resolve, join } from 'node:path';
 import { homedir } from 'node:os';
@@ -27,6 +28,7 @@ function source(path: string) {
   const ext = extname(path).toLowerCase();
   if (['.wav', '.ogg', '.mp3', '.flac'].includes(ext)) return { bytes: read(path), shift: 0 };
   if (ext !== '.rsn') throw Error(help);
+  activityProject(path);
   const { project: p } = validate(json(path));
   let encoded = p.ref?.data;
   if (p.ref?.sample) {

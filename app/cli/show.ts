@@ -1,3 +1,4 @@
+import { activityProject } from './activity.ts';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readFile, stat, writeFile } from 'node:fs/promises';
@@ -20,6 +21,8 @@ rsnote show review 工程.rsn --start 游戏刻 --end 游戏刻 [--seat 视角] 
 rsnote show video 画面.rgb --patch 布置.json --width 像素 --height 像素 --start 游戏刻 --step 游戏刻 --out 视频布置.json
 rsnote show apply 工程.rsn --proposal 提案.json (--dry-run | --out 新工程.rsn)
 时间为绝对游戏刻，20 刻/秒，范围含起不含止。审阅默认全部视角，最多 600 席帧。
+inspect 的 start/end 和 notes[].t 为游戏刻，scoreStart/scoreEnd、notes[].scoreTick 和 stage[].t 为红石刻（10 刻/秒）。
+1 红石刻 = 2 游戏刻，stage[].gameTick 为换算值。locked 列出已锁对象 ID，仅可在编辑器中人工解锁。
 图层操作示例 {"version":1,"ops":[{"op":"move","id":"线稿","by":10,"copy":"副本"}]}。支持 move、trim、key、unkey、hide。
 只写新文件。演出数据包需 stage export --show 显式启用。${estimate}。`;
 
@@ -111,6 +114,7 @@ export async function run(args: string[]) {
     if (cmd === 'apply' && !v.proposal) throw Error('请指定 --proposal');
     if (cmd === 'propose' && (!v.patch || !v.revision)) throw Error('请指定 --revision 与 --patch');
   }
+  activityProject(file);
   const doc = validate(await load(file, 128)),
     q = doc.project;
   if (v.revision && v.revision !== q.revision) throw Error('工程版本已变化');
@@ -147,6 +151,10 @@ export async function run(args: string[]) {
     return {
       ...info,
       show,
+      locked: show.locked,
+      timebase: { scoreHz: 10, gameHz: 20, gameTicksPerScoreTick: 2 },
+      scoreStart: plan.origin,
+      scoreEnd: plan.origin + plan.ticks,
       views: scene.views,
       settings,
       rule: plan.rule,
@@ -154,10 +162,12 @@ export async function run(args: string[]) {
       issues: plan.issues,
       start: plan.origin * 2,
       end: (plan.origin + plan.ticks) * 2,
-      stage: q.stage ?? [],
+      stage: (q.stage ?? []).map((event) => ({ ...event, gameTick: event.t * 2 })),
       notes: plan.blocks
         .filter((b) => b.id === 'note_block')
-        .map((b) => ({ id: b.noteId, t: 2 * b.t, track: b.r + 1, k: b.k, at: [b.x, b.y, b.z] })),
+        .map((b) => ({
+          id: b.noteId, t: 2 * b.t, scoreTick: b.t, track: b.r + 1, k: b.k, at: [b.x, b.y, b.z],
+        })),
       blocks: v.blocks ? plan.blocks : undefined,
     };
   const error = plan.issues.find((i) => i.level === 'error');

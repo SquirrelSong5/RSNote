@@ -1,3 +1,4 @@
+import { activityProject } from './activity.ts';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { zipSync } from 'fflate';
@@ -113,6 +114,7 @@ export async function run(args: string[]): Promise<StageResult> {
     )
       throw Error('请指定 --dry-run 或 --out ' + (cmd === 'edit' ? '新.rsn' : '新.zip'));
   }
+  activityProject(path);
   const doc = validate(await load(path, 128)),
     q: StageProject = doc.project;
   if (v.revision !== undefined && v.revision !== q.revision) throw Error('源工程版本已变化');

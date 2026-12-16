@@ -11,6 +11,8 @@ window.onunhandledrejection = (e) => alert(e.reason?.message || String(e.reason)
 try {
   await import('./actions.js');
   await import('./gestures.js');
+  await import('./cli-activity.ts');
+  await import('./desktop-session.ts');
 } catch (error) {
   document.querySelector('#entries').textContent = error.message;
   document.querySelector('[data-a=sample]').disabled = true;

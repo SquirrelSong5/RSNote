@@ -119,7 +119,7 @@ function render(reset = false) {
       '　·　' +
       all(state.p).length.toLocaleString() +
       ' 个音符';
-  bottom.innerHTML = state.trial
+  $('#footer-controls').innerHTML = state.trial
     ? '<b>' +
       esc(state.trial.name) +
       ' · ' +

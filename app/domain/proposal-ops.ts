@@ -386,7 +386,7 @@ export function applyProposal(doc: Doc, raw: unknown, choice: Choice = {}) {
 }
 
 // Builds a version 2 proposal from operations, checking it applies cleanly.
-export function makeProposal(doc: Doc, spec: { range: [number, number]; tracks: number[]; ops: Op[]; label?: string }) {
+export function makeProposal(doc: Doc, spec: { range: [number, number]; tracks: number[]; ops: Op[]; label?: string }, preview?: (before: Project, after: Project) => void) {
   const p = doc.project;
   const a: Proposal = {
     format: proposalFormat,
@@ -405,6 +405,7 @@ export function makeProposal(doc: Doc, spec: { range: [number, number]; tracks: 
     before: region(p, a.tracks, w, true),
     after: region(r.doc.project, a.tracks, w, false),
   };
+  preview?.(p, r.doc.project);
   return { proposal: a, window: r.window, summary: r.summary, changes: r.changes };
 }
 

@@ -3,7 +3,10 @@ import type { community } from '../native/community.ts';
 declare global {
   interface Window {
     desktop: {
+      cliActivity(id: string): Promise<import('../domain/cli-activity.ts').CliActivity[]>;
       platform: NodeJS.Platform;
+      desktopSession(reply?: unknown): Promise<{id:string;deadline:number;request:{action:string;revision?:string;options:any}}|undefined>;
+      preferences(action:'get'|'configure',patch?:unknown):Promise<{directory:string;auto:boolean;update:{phase:string;current:string}}>;
       layoutLibrary(request: import('../native/layout-library.ts').Request): Promise<ReturnType<typeof import('../native/layout-library.ts').layoutLibrary>>;
       skill(
         target: string,

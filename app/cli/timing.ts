@@ -1,3 +1,4 @@
+import { activityScope } from './activity.ts';
 import { parseArgs } from 'node:util';
 import { closeSync, fsyncSync, openSync, unlinkSync, writeFileSync } from 'node:fs';
 import { decode, pcm } from './audio.js';
@@ -177,6 +178,7 @@ export async function run(args: string[]) {
     return { ...result, ...write(v.out, serialize({ ...doc, project: next })), outputRevision: next.revision };
   }
   const { q, report, start } = scoped(project, v);
+  activityScope({ start, end: v.end === undefined ? undefined : Number(v.end), tracks: v.track === undefined ? undefined : [Number(v.track)] });
   if (cmd === 'inspect')
     return {
       project: project.name,

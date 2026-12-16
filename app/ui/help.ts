@@ -39,10 +39,19 @@ function section(icon: string, title: string, entries: Entry[]) {
 }
 
 export function shortcutsDialog() {
+  modal('操作与快捷键', shortcutContent(section));
+}
+export function shortcutList() {
+  const groups: { title: string; entries: Entry[] }[] = [];
+  shortcutContent((_icon, title, entries) => {
+    groups.push({ title, entries });
+    return '';
+  });
+  return groups;
+}
+function shortcutContent(section: (icon: string, title: string, entries: Entry[]) => string) {
   const mod = document.documentElement.dataset.platform === 'darwin' ? '⌘' : 'Ctrl';
-  modal(
-    '操作与快捷键',
-    `<div class="operation-help">
+  return `<div class="operation-help">
     ${section('file', '工程与历史记录', [
       ['新建工程', mod, 'N'],
       ['打开工程', mod, 'O'],
@@ -114,6 +123,5 @@ export function shortcutsDialog() {
       ['删除所选', 'Backspace'],
       ['切回写音', 'Enter'],
     ])}
-  </div>`,
-  );
+  </div>`;
 }

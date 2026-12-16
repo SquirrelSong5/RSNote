@@ -2,13 +2,31 @@
 
 从 `rsnote --help` 查入口，用 `rsnote schema` 查可批量编辑的字段，用 `rsnote build --help` 等子命令帮助查具体参数。下表省略命令开头的 `rsnote`。拖动、选中、缩放、镜头和窗口布局等交互只列出对应的数据操作。
 
+## 桌面与批量编辑验证
+
+- `desktop status/snapshot/view/edit/undo/redo/settings/shortcuts/guide` 使用同一用户配置。tests/desktop-session.ts 在隐藏 Electron 中运行 CLI，核对选区、未保存副本、版本冲突、撤销重做、设置与引导。普通文件模式不需要桌面。
+- `skill read` 可读内置说明。导入预检与重复保护、组操作、selection 多选、track.voice 换声、samples usage 影响范围、演出锁定和刻度换算均有独立测试。文件历史与窗口历史分别管理。
+- 底栏的 CLI 文字左侧有状态灯。悬停或键盘聚焦可查看状态说明，减弱动效时执行中的状态灯保持常亮。
+
+## 在谱面查看 CLI 操作
+
+写音和编排底栏的 CLI 状态对应当前工程。点击 CLI 或聚焦后按 Enter 或空格，可设置两个开关。默认显示标记，跟随视图默认关闭。普通文件命令按已打开文件匹配。直接用 desktop 操作窗口时，也能标出尚未保存的编辑。
+
+- 「显示操作标记」控制轨头、操作范围、音符与试改落点。只有命令能定位到单个音符时才画指针。指针不控制实际鼠标。命令读取了整份文件时，无法由此推断助手正在思考哪一小节。
+- 「跟随视图」让画面移动到命令操作的位置。手动浏览会关掉跟随，可再次打开。播放、试改或拖动时暂不跟随。有未保存修改时只显示当前窗口的直接操作标记，避免把磁盘版本的落点画到草稿上。跟随不会切换写入轨或改变选区，也不会采纳提案。
+- 多个任务可并行。为需要跨命令跟随的每项工作分别设置临时环境变量 `RSNOTE_SESSION`，同一任务沿用同一随机值。多个任务同时活动时优先跟随当前任务。未设置时只能区分各进程，无法识别前后命令是否来自同一任务。
+- 文件命令结束后标记保留约 6 秒，桌面直接操作约 4 秒。界面一次最多绘制 4 个活动任务，每个任务的改前和改后各保留最多 64 个音符位置。完整结果以命令输出与工程为准。
+- 复验时在 app 下先运行 `npm run compile`，再运行 `node --test tests/cli-activity.test.ts` 和 `node tests/cli-activity-ui.ts`。后者用独立临时配置打开离屏静音窗口，实跑 CLI，检查底栏状态和键盘焦点、两个开关、跟随、路径隔离与原件完整性，并保存浅色和深色截图。
+
+[独立产品覆盖审查](CLI产品覆盖审查.md) 列出了命令验收与产品操作覆盖的差异。
+
 ## 工程和声音
 
 | 操作 | CLI |
 | --- | --- |
-| 新建、打开、另存、恢复 | `new --game 26.1.2`，小样加 `--template sample`。用 `inspect` 读取，写工程用 `--out 新.rsn`。原位修改用 `--in-place --revision`，可用 `undo`、`redo` 切换最近两版 |
+| 新建、打开、另存、恢复 | `new --game 26.1.2`，小样加 `--template sample`。用 `inspect` 读取，写工程用 `--out 新.rsn`。原位修改用 `--in-place --revision`，可用 `history` 查看 32 步历史，`undo`、`redo` 多步切换，`restore` 按版本恢复 |
 | 最近工程 | `projects list [--search 关键词]` 按名称或路径筛选，`projects add 文件.rsn` 登记已有文件，`projects forget 文件ID --confirm` 仅移除记录 |
-| 新手引导 | 任务目录、遮罩和学习进度仅在桌面使用。引导复用 `edit`、`import`、`adapt health`、`inspect`、`propose`、`play` 及 `build diagnose/tune/listen/bundle` 所覆盖的现有能力 |
+| 新手引导 | `desktop guide` 查看任务与进度，指定课程打开引导。引导复用 `edit`、`import`、`adapt health`、`inspect`、`propose`、`play` 及 `build diagnose/tune/listen/bundle` 所覆盖的现有能力 |
 | 完整音高和线路音域 | `import --fit preserve` 默认保留音高，`note.add` 支持 `midi`。用 `build diagnose` 或 `build configure` 搭配 `--range` 检查或保存 `vanilla`、`extended`、`heads` 方案，`build tune` 查底座和调音，`build listen --out 试听.wav` 试听，`build pack` 或 `build bundle` 导出配套资源 |
 | 本机布局库 | `layout library list/show/save/save-as/replace/rename/delete/import/export/map`，跨歌先核对轨序和余轨，`layout preview/apply/clear` 预览、写入独立快照、恢复内置 |
 | 本机草稿 | `projects draft 文件.rsn` 用新 ID 写入独立草稿，`drafts` 查看草稿，`recover 草稿ID --out 恢复.rsn` 导出副本 |
@@ -51,7 +69,7 @@
 | 自由方块与离线世界副本 | `structure schema/inspect/edit/export/world-read/world-write`。CLI 探针覆盖从空白开始、相对坐标、移动清除、带类型 NBT、跨负坐标区块、世界覆盖预览与指纹、授权、写入回读及原世界逐区文件不变。独立 CLI 复用同一探针；源码 CLI 另跑蓝图、实录时序和布局库复用。见[自由结构](命令行.md#自由结构与离线世界副本) |
 | 保存工程布线选项 | `build configure 工程.rsn --routing group --support bricks --layout snake --width 48 --out 新.rsn`，至少一项，可指定 `--revision` |
 | 工程播放方案和覆盖 | `build sound` 返回保存的方案与覆盖、实际分配及诊断。用 `build configure --sound-scheme` 保存方案，`--track` 和 `--notes` 指定目标，`--sound-route` 设置或清除覆盖。工程建造命令可临时覆盖，原谱和输出用 `build listen --source score\|output --out`。时序命令接受临时方案。 |
-| 创作模式与原地试听 | 新建工程和工具栏的模式对应 `build configure --sound-scheme`，本地对比对应 `build listen --source`。 轨头、音符与多选菜单的焦点和定位、滚动到诊断位置、即时扬声器切换、历史撤销按钮是桌面操作。CLI 用音符 ID 与轨号定址，诊断返回位置，试听可写 WAV，配置副本可回退到原文件，原位批量 edit 可用 undo。 |
+| 创作模式与原地试听 | 新建工程和工具栏的模式对应 `build configure --sound-scheme`，本地对比对应 `build listen --source`。 轨头、音符与多选菜单的焦点和定位、滚动到诊断位置、即时扬声器切换是桌面操作。当前窗口的历史可用 `desktop undo/redo`。CLI 用音符 ID 与轨号定址，诊断返回位置，试听可写 WAV，配置副本可回退到原文件，原位批量 edit 可用 undo。 |
 | 校验、诊断、清单和差异 | `build check/diagnose/plan/diff`，`validate` 同 check，`generate` 同 plan。`build supports` 列出可用支撑方块。检查 `valid`、`issues`、实际 `layout` 和 `lanes` |
 | 材料、分层、调音 | `build materials/layers/tune`，可导出 CSV，后两者支持 `--layer Y` |
 | 三维预览、空间试听 | `build preview --out 预览.html`，`build listen --at X,Y,Z --radius 48 --out 试听.wav`，`play`、`spatial` 同 listen。给出 `--out` 时试听只写文件 |

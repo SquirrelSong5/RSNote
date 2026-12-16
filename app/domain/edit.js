@@ -1,3 +1,5 @@
+import { batchOperations, editBatch } from './edit-batch.ts';
+export { editUsage } from './edit-batch.ts';
 import { voices } from './catalog.js';
 import {
   midi, keyFor,
@@ -18,6 +20,7 @@ import { validate } from './validate.js';
 import { setSoundRoute, setSoundScheme } from './sound-scheme.ts';
 
 export const operations = {
+  ...batchOperations,
   project: 'name bpm meter origin shift gameVersion buildSoundScheme',
   view: 'range loop guide focus cursor writing beat pro z scroll',
   'track.add': 'name voice soundRoute',
@@ -90,6 +93,7 @@ function mutate({ project: p, view }, o) {
   const shift = o.shift ?? 0,
     dk = o.transpose ?? 0;
   requireValue(Number.isInteger(shift) && Number.isInteger(dk));
+  if (Object.hasOwn(batchOperations, op)) return editBatch({ project: p, view }, o, tr, i, mutate);
   if (op === 'project') {
     assign(p, o, 'name bpm meter origin shift gameVersion');
     if (Object.hasOwn(o, 'buildSoundScheme')) setSoundScheme(p, o.buildSoundScheme);

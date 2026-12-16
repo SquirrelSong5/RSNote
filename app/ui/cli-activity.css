@@ -1,0 +1,201 @@
+#footer-controls {
+  display: contents;
+}
+#studio #cli-status {
+  --cli-light: color-mix(in srgb, var(--lo) 77%, var(--bed));
+  gap: 5px;
+  padding-inline: 6px;
+  background: transparent;
+}
+#studio #cli-status[hidden] {
+  display: none;
+}
+#studio #cli-status:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: var(--surface);
+  color: var(--fg);
+}
+#cli-status::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cli-light);
+}
+#studio #cli-status[data-state='running'] {
+  --cli-light: light-dark(#285bab, #a2c8ff);
+  --cli-halo: color-mix(in srgb, var(--cli-light) 24%, transparent);
+  color: var(--fg);
+}
+#cli-status[data-state='running']::before {
+  box-shadow: 0 0 0 2px var(--cli-halo);
+  animation: cli-glow 1.5s ease-in-out infinite alternate;
+}
+#studio #cli-status[data-state='done'] {
+  --cli-light: light-dark(#157243, #a4e4c1);
+}
+#studio #cli-status:is([data-state='failed'], [data-state='timeout'], [data-state='unavailable']) {
+  --cli-light: light-dark(#a32f18, #ff9988);
+  color: var(--cli-light);
+}
+@keyframes cli-glow {
+  from {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #cli-status[data-state='running']::before {
+    animation: none;
+  }
+}
+#cli-panel {
+  position: fixed;
+  right: 8px;
+  bottom: 36px;
+  z-index: 87;
+  width: min(188px, calc(100vw - 16px));
+  padding: 5px;
+  max-height: calc(100vh - 55px);
+  overflow: auto;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--sep);
+  border-radius: var(--radius-panel, 7px);
+  box-shadow: 0 8px 26px #0004;
+  font-size: 13px;
+}
+#cli-panel button {
+  width: 100%;
+  height: 35px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: var(--radius-control, 4px);
+  font-size: 13px;
+  background: transparent;
+  padding: 0 10px;
+  color: var(--fg);
+}
+#cli-panel button:hover,
+#cli-panel button:focus-visible {
+  background: var(--surface);
+}
+#cli-panel button[role='switch'] i {
+  width: 28px;
+  height: 16px;
+  border-radius: 12px;
+  position: relative;
+  background: #747474;
+}
+#cli-panel button[role='switch'] i:after {
+  content: '';
+  background: #fafafa;
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transition: transform 120ms ease;
+}
+#cli-panel button[aria-checked='true'] i {
+  background: var(--fg);
+}
+#cli-panel button[aria-checked='true'] i:after {
+  transform: translateX(12px);
+  background: var(--bed);
+}
+@media (prefers-reduced-motion: reduce) {
+  #cli-panel button[role='switch'] i::after {
+    transition: none;
+  }
+}
+#cli-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 28;
+}
+#cli-overlay * {
+  pointer-events: none;
+}
+#cli-overlay > div {
+  --cli: light-dark(#285bab, #a2c8ff);
+}
+#cli-overlay > div.preview,
+#cli-overlay > div.written {
+  --cli: light-dark(#157243, #a4e4c1);
+}
+#cli-overlay > .secondary {
+  opacity: 0.56;
+}
+.cli-rail,
+.cli-scope,
+.cli-hit {
+  position: absolute;
+  border: 2px solid var(--cli);
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+.cli-rail {
+  border-width: 1px;
+}
+.cli-scope {
+  border-style: dashed;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--cli) 7%, transparent);
+}
+.preview .cli-hit {
+  background: color-mix(in srgb, var(--cli) 70%, transparent);
+}
+.cli-pin {
+  position: absolute;
+  display: flex;
+}
+.cli-pin svg {
+  fill: var(--cli);
+  color: light-dark(white, #162237);
+}
+.cli-pin.flip svg {
+  transform: scaleX(-1);
+}
+.cli-pin.flip {
+  margin-left: -22px;
+}
+.cli-pin.above {
+  margin-top: -22px;
+}
+.cli-pin.above svg {
+  transform: scaleY(-1);
+}
+.cli-pin.flip.above svg {
+  transform: scale(-1);
+}
+/* The score may scroll beyond a narrow viewport. Keep the status bar anchored
+   to the window and leave the timeline's existing footer space intact. */
+@media (max-width: 970px) {
+  #studio:has(footer #cli-status:not([hidden])) {
+    padding-bottom: 28px;
+  }
+  #studio footer:has(#cli-status:not([hidden])) {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 29;
+    padding-inline: 8px;
+  }
+  footer:not(.trial) #footer-controls {
+    display: flex;
+    align-items: center;
+    gap: inherit;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+@media (max-width: 620px) {
+  footer:not(.trial) #footer-controls :is(.status, #hover, .detail) {
+    display: none;
+  }
+}

@@ -69,7 +69,7 @@ async function enter(q, view = {}, dirty = false) {
   autosave();
 }
 let timerSave;
-function envelope() {
+export function envelope() {
   return {
     format: 'RSNote-prototype-1',
     schema: 1,

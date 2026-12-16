@@ -6,17 +6,21 @@ import { parseArgs } from 'node:util';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { stat, readFile } from 'node:fs/promises';
 import { readDoc, writeNew, profile } from './workflow.js';
-import { atomic, serialize } from '../native/storage.js';
+import { serialize } from '../native/storage.js';
+import { saveWithHistory } from './history.ts';
 import { registerProject } from '../native/library.js';
 import { makeSample, gamePack, readPack, installPack, recordingPack } from '../native/samples.ts';
 import { publicSounds, sourceLimit, mergeSamples, sampleInfo, validateSamples } from '../domain/samples.ts';
 import type { Sample } from '../domain/samples.ts';
 import { packVersion } from '../native/minecraft.js';
-import { uid } from '../domain/score.js';
+import { uid, vis } from '../domain/score.js';
+import { slotSample, slotUsage } from '../domain/voice-slots.ts';
+import type { ScoreTrack } from '../domain/adapt.ts';
 import { render, play } from './audio.js';
 import { voices } from '../domain/catalog.js';
 import { cacheSample, sampleStatus, selectedRecordings } from '../native/sample-cache.ts';
 const help = `rsnote samples catalog | list 工程.rsn
+rsnote samples usage 工程.rsn [--voice ID]    换声影响，含默认写入该槽的空轨和被裁剪隐藏的音符
 rsnote samples status
 rsnote samples cache --public 音色ID [--roots 60-72] [--public-articulation 奏法] [--public-velocity 0.8]
 rsnote samples gaps [民族音色ID]
@@ -45,6 +49,7 @@ const options = {
   fetch: ['from', 'out'],
   'prepare-meta-piano': ['root', 'from', 'out'],
   list: [],
+  usage: ['voice'],
   add: [...save, 'voice', 'name', 'file', ...publicSelection, 'replace', 'license', 'root'],
   map: [...save, 'file', 'replace'],
   remove: [...save, 'voice', 'root', 'sample-key'],
@@ -55,6 +60,31 @@ const options = {
   import: [...save, 'file', 'replace'],
   install: ['world'],
 };
+function usage(score: ScoreTrack[], samples: Sample[], voice?: string) {
+  if (voice !== undefined && !voices.some((v) => v.id === voice))
+    throw Error('需要 --voice 指定有效的槽位 ID');
+  return voices.flatMap(({ id, name }, index) => {
+    if (voice !== undefined && id !== voice) return [];
+    const tracks = score.flatMap((tr, r) => {
+      const { affected, notes } = slotUsage([tr], index);
+      if (!affected) return [];
+      let hiddenNotes = 0;
+      for (const clip of tr.clips)
+        for (const n of clip.ns) if (n.i === index && !vis(clip, n)) hiddenNotes++;
+      return [{ track: r + 1, name: tr.name, defaultVoice: tr.i === index, notes, hiddenNotes }];
+    });
+    return [{
+      id, name, index,
+      customName: slotSample(samples, index)?.name ?? null,
+      samples: sampleInfo(samples.filter((s) => s.id === id)),
+      affected: tracks.length,
+      notes: tracks.reduce((sum, t) => sum + t.notes, 0),
+      hiddenNotes: tracks.reduce((sum, t) => sum + t.hiddenNotes, 0),
+      tracks,
+    }];
+  });
+}
+
 async function input(file, max) {
   if (!file || (await stat(file)).size > max) throw Error('需要 --file 指定大小合适的音色或资源包');
   return new Uint8Array(await readFile(file));
@@ -131,6 +161,7 @@ export async function run(args: string[]) {
     dry = !!v['dry-run'];
   if (v.revision !== undefined && v.revision !== p.revision) throw Error('工程版本已变化');
   if (op === 'list') return sampleInfo(list);
+  if (op === 'usage') return { revision: p.revision, slots: usage(p.tracks, list, v.voice) };
   if (op === 'pack' || op === 'install') {
     if (op === 'pack' && list.some((s) => s.layer)) {
       if (!/\.zip$/i.test(v.out ?? '')) throw Error('请指定 .zip 文件');
@@ -255,7 +286,7 @@ export async function run(args: string[]) {
   const data = serialize(doc);
   const out = v['in-place'] ? path : v.out;
   if (!dry) {
-    if (v['in-place']) await atomic(path, data, { expected, backup: true });
+    if (v['in-place']) await saveWithHistory(path, data, expected);
     else writeNew(out, data, false);
     await registerProject(profile, out, p.name).catch(() => {});
   }
