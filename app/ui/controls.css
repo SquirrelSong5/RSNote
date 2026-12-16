@@ -42,7 +42,7 @@
 #transport #ghost {
   min-width: 74px;
 }
-@media (max-width: 1380px) {
+@media (max-width: 1536px) {
   #transport:has(.monitor) {
     gap: 6px;
     padding-right: 6px;

@@ -257,7 +257,7 @@ try {
   const originalSize =
     page.viewportSize() ||
     (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })));
-  for (const width of [1020, 1120, 1150, 1241, 1381, 1440, 1441, 1650]) {
+  for (const width of [1020, 1120, 1150, 1241, 1381, 1440, 1441, 1536, 1537, 1650]) {
     await page.setViewportSize({ width, height: 760 });
     const delta = await page.evaluate(
       () =>
