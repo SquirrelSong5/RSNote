@@ -200,9 +200,9 @@ try {
   );
 
   const opened = (name: string) =>
-    page.waitForFunction(async (expected) => {
-      const { state } = await import(new URL('./session.js', location.href).href);
-      return state.p?.name === expected && !document.getElementById('studio').inert;
+    page.waitForFunction((expected) => {
+      const studio = document.getElementById('studio');
+      return !studio.hidden && !studio.inert && document.getElementById('project').textContent.includes(expected);
     }, name);
   const outside = file('different-folder');
   mkdirSync(outside);
@@ -226,6 +226,28 @@ try {
   const recovered = cli(['recover', redo.id, '--out', file('recovered-before-switch.rsn')]);
   assert.equal(cli(['inspect', recovered.out, '--full']).project.tracks[0].name, 'unsaved');
   assert.equal(desktop('status').revision, updated.revision);
+
+  // Starting from reference audio is also a new project, even with follow off.
+  const wav = file('原曲新建.wav');
+  const imported = file('imported.rsn');
+  cli(['export', song, '--start', '0', '--end', '10', '--out', wav]);
+  const fromAudio = ['import', wav, '--game', '26.1.2', '--out', imported];
+  cli([...fromAudio, '--dry-run']);
+  assert.equal(desktop('status').revision, updated.revision);
+  const audioDoc = cli(fromAudio);
+  await opened('原曲新建');
+  const openedAudio = desktop('status');
+  assert.equal(openedAudio.revision, audioDoc.revision, JSON.stringify(openedAudio));
+  const monitor = () => page.locator('.monitor [aria-pressed="true"]').getAttribute('data-a');
+  assert.equal(await monitor(), 'mode:ref');
+  const notes = [{ op: 'note.add', track: 1, t: 0, midi: 60, a: 0.8, articulation: 'natural' }];
+  const write = cli(['edit', imported, '--revision', audioDoc.revision, '--in-place', '--ops', '-'], notes);
+  assert.equal(write.missingRecordings[0].missing, 1);
+  await page.waitForFunction(() => document.querySelector('[data-a="mode:mix"]')?.getAttribute('aria-pressed') === 'true');
+  await page.locator('[data-a="mode:ref"]').click();
+  const live = cli(['desktop', 'edit', '--revision', write.revision, '--ops', '-'], [{ ...notes[0], t: 4 }]);
+  assert.equal(live.missingRecordings[0].missing, 2);
+  assert.equal(await monitor(), 'mode:ref');
 
   await page.locator('#studio [data-a="home"]').click();
   await page.locator('#home').waitFor();

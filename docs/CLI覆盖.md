@@ -98,3 +98,4 @@
 - 用 TypeScript 语法树读取 `cli/workflow.js` 与各子命令模块的命令表，`cli/main.js` 新增模块未登记命令表即失败。每个子命令和选项都要出现在对应 `--help`，子命令还要写进本文或[命令行](命令行.md)。
 - 用 esbuild 依赖图对比界面与桌面主进程引用的 `domain/`、`native/` 导出。界面新用到而 CLI 未引用的导出，必须接入 CLI 或在 `uiOnly` 写明理由，已接入的旧理由也须删除。`preload.cjs` 的每个 IPC 通道同样须对应 CLI 或注明仅桌面。
 - 在临时 HOME、配置目录和 `RSNOTE_PROFILE` 中无头、静音地运行子命令，并回读写入结果和错误定位。`RSNOTE_AUDIO_SINK` 让 `play` 写文件。离线回归无法成功执行的入口列在 `unprobed`，附替代验证。有正式原档时，将 `RSNOTE_CLI_META_ARCHIVE` 设为 Meta Piano 原版 WAV ZIP 的绝对路径，补跑四档原音查询、取包、离线导入、试听和超限拒绝。默认也会执行参数、原档和输出保护探针。运行记录写入 `app/test-output/cli-coverage/report.json`。
+- 实录缺样汇总见 tests/cli-coverage.test.ts 的采样映射与区间核对。tests/desktop-session.ts 覆盖从其他工程导入原曲新建、首次写入叠听、手动选原曲及桌面缺样回执。

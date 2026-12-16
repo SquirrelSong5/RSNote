@@ -240,6 +240,7 @@ function act(action, el) {
       refreshAudio();
       break;
     case 'mode':
+      state.autoReference = false;
       state.mode = b;
       mix();
       break;

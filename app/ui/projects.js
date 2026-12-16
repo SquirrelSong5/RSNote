@@ -46,6 +46,7 @@ async function enter(q, view = {}, dirty = false, versionFile = '') {
   state.trial = null;
   state.before = false;
   state.mode = q.ref && !all(state.p).length ? 'ref' : 'rs';
+  state.autoReference = state.mode === 'ref';
   state.guide = Number.isInteger(view.guide) && state.p.tracks[view.guide] ? view.guide : -1;
   state.historyList = [];
   state.future = [];

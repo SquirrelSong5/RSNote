@@ -22,6 +22,7 @@ const state = {
   trial: null,
   before: false,
   mode: 'rs',
+  autoReference: false,
   historyList: [],
   future: [],
   dirty: false,

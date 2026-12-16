@@ -1,5 +1,5 @@
 import { parseRoot, sampleRoot, sampleKey } from '../domain/multisample.ts';
-import { recordingTail, selectRecording, validArticulation } from '../domain/recording-layers.ts';
+import { recordingTail, recordingWarnings, selectRecording, validArticulation } from '../domain/recording-layers.ts';
 import { recordingMap } from '../domain/recording-map.ts';
 import { midi, keyFor } from '../domain/pitch.ts';
 import { parseArgs } from 'node:util';
@@ -296,6 +296,7 @@ export async function run(args: string[]) {
     dryRun: dry,
     out: dry ? null : resolve(out),
     revision: p.revision,
+    ...recordingWarnings(p),
     samples: sampleInfo(p.samples),
   };
 }

@@ -4,6 +4,7 @@ import { push } from './history.js';
 import { render } from './workspace.js';
 import { decodeRef, loadBank, refreshAudio } from './audio.js';
 import { autosave, save } from './projects.js';
+import { all } from '../domain/score.js';
 
 let pending,
   busy = false,
@@ -72,6 +73,8 @@ async function apply(data) {
   state.focus = Math.min(state.focus, q.tracks.length - 1);
   if (!q.tracks[state.guide]) state.guide = -1;
   if (!q.ref) state.mode = 'rs';
+  else if (state.autoReference && state.mode === 'ref' && all(q).length) state.mode = 'mix';
+  if (state.mode !== 'ref') state.autoReference = false;
   state.sel = [];
   state.selected = [];
   state.edit = null;

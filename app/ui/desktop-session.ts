@@ -1,4 +1,5 @@
 import { groupName, toggleGroup } from './groups.js';
+import { recordingWarnings } from '../domain/recording-layers.ts';
 import { state as s } from './session.js';
 import { dlg } from './dom.js';
 import { playing, decodeRef, loadBank } from './audio.js';
@@ -11,7 +12,7 @@ import { lessonStatus } from './onboarding.ts';
 import { desktopActivity, displaySettings } from './cli-activity.ts';
 import { rollDrag } from './roll-drag.ts';
 import { undo, push, changed } from './history.js';
-import { vis } from '../domain/score.js';
+import { all, vis } from '../domain/score.js';
 import { edit } from '../domain/edit.js';
 
 function status() {
@@ -189,12 +190,15 @@ async function execute({
     push('命令行编辑');
     s.p = project;
     if (!s.p.ref) s.mode = 'rs';
+    else if (s.autoReference && s.mode === 'ref' && all(project).length) s.mode = 'mix';
+    if (s.mode !== 'ref') s.autoReference = false;
     s.focus = result.view.focus ?? Math.min(s.focus, s.p.tracks.length - 1);
     s.guide = result.view.guide ?? -1;
     s.selected = [];
     s.sel = [];
     s.edit = null;
     changed();
+    return { ...status(), ...recordingWarnings(project) };
   } else throw Error('未知桌面操作');
   return status();
 }

@@ -1,4 +1,5 @@
 import { importData } from './materials.ts';
+import { recordingWarnings } from '../domain/recording-layers.ts';
 import { activityProject, activityScope, activityChanges, activitySession } from './activity.ts';
 import { buildSettings } from '../domain/build-settings.ts';
 import { registerProject } from '../native/library.js';
@@ -77,6 +78,7 @@ function summary({ project: p, view }, start = 0, end = Infinity, r) {
     t.clips.flatMap((c) => c.ns.filter((n) => vis(c, n) && n.t >= start && n.t < end));
   return {
     project: p.name,
+    ...recordingWarnings(p, start, end, r),
     gameVersion: p.gameVersion ?? null,
     buildRange:p.buildRange??null,
     buildSoundScheme: p.buildSoundScheme ?? null,
@@ -357,7 +359,7 @@ export async function workflow(cmd, args, v) {
     if (!source) activityProject(result.out, cmd);
     try {
       await registerProject(profile, result.out, doc.project.name, {
-        openInDesktop: cmd === 'new',
+        openInDesktop: cmd === 'new' || (cmd === 'import' && !v.into),
         source: source && resolve(source), expected, digest: hash(text), session: activitySession(),
       });
     } catch {
@@ -367,6 +369,7 @@ export async function workflow(cmd, args, v) {
   return {
     ...result,
     project: doc.project.name,
+    ...recordingWarnings(doc.project),
     revision: doc.project.revision,
     tracks: doc.project.tracks.length,
     ...imported,

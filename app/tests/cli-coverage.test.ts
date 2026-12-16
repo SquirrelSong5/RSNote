@@ -662,7 +662,11 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     json('layers.json', [layer('tone.wav', 'staccato', [0, 0.49]), layer('p.wav', 'sustain', [0.5, 1])]);
     json('bad-layers.json', [{ ...layer('tone.wav', 'staccato', [0, 1]), root: 200 }]);
     run(['samples', 'map', f('b.rsn'), '--file', f('bad-layers.json'), '--dry-run'], /第 1 项无效 · root/);
-    run(['samples', 'map', f('b.rsn'), '--file', f('layers.json'), '--out', f('ml2.rsn')]);
+    const mapped = run(['samples', 'map', f('b.rsn'), '--file', f('layers.json'), '--out', f('ml2.rsn')]);
+    assert.equal(mapped.missingRecordings[0].missing, 4);
+    assert.equal(mapped.missingRecordings[0].firstTick, 0);
+    assert.equal(run(['inspect', f('ml2.rsn'), '--track', '1', '--end', '4']).missingRecordings[0].missing, 1);
+    assert.equal(run(['inspect', f('b.rsn')]).missingRecordings, undefined);
     assert.equal(run(['samples', 'list', f('ml2.rsn')]).length, 2);
     run(['samples', 'preview', f('ml2.rsn'), '--voice', 'harp', '--midi', '60', '--velocity', '0.9', '--articulation', 'sustain', '--duration-ms', '300']);
     run(['samples', 'preview', f('ml2.rsn'), '--voice', 'harp', '--midi', '66', '--velocity', '0.9'], /缺实录层/);
