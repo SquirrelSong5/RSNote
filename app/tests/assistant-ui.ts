@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { launchBrowser } from './headless.ts';
 import { compile } from '../scripts/compile.ts';
 import { skillTargets } from '../domain/skill-targets.ts';
+import { icons } from '../ui/icons.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'rsnote-assistant-'));
 console.log(folder);
@@ -58,8 +59,8 @@ try {
   });
   await page.goto(pathToFileURL(file).href);
   const picker = page.getByRole('group', { name: '安装内容' });
-  const basic = picker.getByRole('radio', { name: '基础 Skill' });
-  const creative = picker.getByRole('radio', { name: '创作助手' });
+  const basic = picker.getByRole('radio', { name: '基础编曲' });
+  const creative = picker.getByRole('radio', { name: '扒谱与改编' });
   assert.equal(await basic.isChecked(), true);
   assert.equal(await picker.locator('input:checked').count(), 1);
   assert.ok(await picker.evaluate((el) => el.classList.contains('segmented')));
@@ -146,16 +147,28 @@ try {
   await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
   await checkColors();
   await shot('agents-light');
+  const prompt = page.locator('#skill-example pre');
+  const copyPrompt = page.getByRole('button', { name: '复制示例', exact: true });
+  const basicPrompt = await prompt.innerText();
+  assert.equal(await page.locator('.skill-caption').innerText(), '提示词示例');
+  assert.match(basicPrompt, /红石音乐.*MIDI.*副歌.*伴奏/);
+  const height = () => page.locator('#skill-example').evaluate((el) => el.clientHeight);
+  const initialHeight = await height();
+  await copyPrompt.press('Enter');
+  assert.equal(await copyPrompt.locator('path').getAttribute('d'), icons.check);
+  assert.equal(await height(), initialHeight);
+  await page.locator('.skill-terminal summary').click();
   const first = page.getByRole('button', { name: '复制示例命令' });
   await first.press('Enter');
   const expected =
     'rsnote doctor\nrsnote new --game 26.1.2 --template sample --out demo.rsn\nrsnote play demo.rsn';
-  assert.equal(await page.locator('pre').textContent(), expected);
-  assert.equal(await page.locator('.code-block span').innerText(), '已复制');
+  assert.equal(await page.locator('.skill-terminal pre').textContent(), expected);
+  assert.equal(await first.locator('path').getAttribute('d'), icons.check);
+  assert.equal(await first.locator('svg').evaluate((el) => getComputedStyle(el).color), 'rgb(20, 119, 65)');
   await shot('copy-light');
   await page.setViewportSize({ width: 380, height: 730 });
   await select('codex');
-  await picker.getByText('创作助手').click();
+  await picker.getByText('扒谱与改编').click();
   assert.match(
     await page.locator('.skill-path').innerText(),
     /\.codex\/skills\/rsnote-transcribe$/,
@@ -163,23 +176,32 @@ try {
   assert.equal(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
   await picker.scrollIntoViewIfNeeded();
   await shot('agents-narrow-light');
+  const scorePrompt = await prompt.innerText();
+  assert.match(scorePrompt, /《我的世界》.*红石音乐.*副歌/);
+  await copyPrompt.click();
+  assert.equal(await copyPrompt.locator('path').getAttribute('d'), icons.check);
+  assert.ok(await prompt.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await shot('transcribe-prompt');
   await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+  assert.equal(await copyPrompt.locator('svg').evaluate((el) => getComputedStyle(el).color), 'rgb(102, 217, 144)');
+  await copyPrompt.locator('path[d="' + icons.copy + '"]').waitFor();
   await select('qoder');
   await creative.press('ArrowLeft');
   assert.match(await page.locator('.skill-path').innerText(), /\.qoder\/skills\/rsnote$/);
   await shot('agents-narrow-dark');
   await first.scrollIntoViewIfNeeded();
-  assert.ok(await page.locator('pre').evaluate((el) => el.scrollWidth > el.clientWidth));
+  assert.ok(await page.locator('.skill-terminal pre').evaluate((el) => el.scrollWidth > el.clientWidth));
   assert.ok(await page.locator('.dbody').evaluate((el) => el.scrollWidth <= el.clientWidth));
   await shot('agents-narrow');
   await page.evaluate(() => (document.body.dataset.fail = 'true'));
   await first.press('Space');
+  assert.equal(await first.locator('path').getAttribute('d'), icons.copy);
   const selectedText = () =>
     page
       .locator('textarea:focus')
       .evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd));
   assert.equal(await selectedText(), expected);
-  await page.locator('.code-block span').scrollIntoViewIfNeeded();
+  await page.locator('.skill-terminal .code-block span').scrollIntoViewIfNeeded();
   await shot('copy-failure-dark');
   const sample = '  leading  <code> & text\n\n\t trailing  \n';
   await page.evaluate((text) => {
@@ -187,8 +209,8 @@ try {
     (window as any).second(text);
   }, sample);
   await page.locator('.code-block button').last().click();
-  assert.deepEqual(await page.evaluate(() => (window as any).writes), [expected, sample]);
-  assert.match(await page.locator('.code-block span').first().innerText(), /复制失败/);
+  assert.deepEqual(await page.evaluate(() => (window as any).writes), [basicPrompt, expected, scorePrompt, sample]);
+  assert.match(await page.locator('.skill-terminal .code-block span').first().innerText(), /复制失败/);
   // Shadow the prototype too, so the system clipboard is never used.
   await page.evaluate(
     () => Object.defineProperty(navigator, 'clipboard', { value: undefined }) && true,

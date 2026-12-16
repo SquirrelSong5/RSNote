@@ -48,9 +48,9 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'cli',
-    label: '用命令行或 AI 试改一小段',
+    label: '让 AI 帮我编曲或扒谱',
     group: '交付和自动化',
-    detail: '检查工程、生成建议、试听副本',
+    detail: '了解两种 Skill，看看提示词示例',
   },
 ];
 
@@ -443,20 +443,20 @@ export const routes: Record<string, Step[]> = {
     done('快捷键可随时查阅', 'Ctrl+Z 撤销，Ctrl+S 保存。拖时间尺选一段后，可按 L 循环试听。'),
   ],
   cli: [
-    control('从帮助找命令行与助手', '打开「帮助」。', '#menus [data-a="menu:3"]', () =>
+    control('先打开「帮助」', 'CLI 已随软件安装。要让 AI 了解怎么用它，可以再装 Skill。', '#menus [data-a="menu:3"]', () =>
       present('#popup:not([hidden]) [data-a=patch]'),
     ),
-    control('打开命令行与 Skill', '这里能查看入门命令与助手能力。', '#popup [data-a=patch]', () =>
+    control('打开「命令行与 Skill」', '写曲、加伴奏选「基础编曲」。听录音写谱、校对已有谱选「扒谱与改编」。', '#popup [data-a=patch]', () =>
       present('#skill-name'),
     ),
     control(
-      '切到创作助手',
-      '查看说明。安装由你在设置中明确选择。',
+      '试着选「扒谱与改编」',
+      '两个 Skill 可以单独用。这里先看看扒谱示例，切换选项不会安装。',
       '#skill-name label:has(input[value=rsnote-transcribe])',
     ),
     done(
-      '先试听建议，再决定是否采用',
-      '<p>给助手的一个例子：「读取 demo.rsn，把第 1 轨前 14 刻推迟 1 刻，先生成 take.rsnp，保留原工程。」</p><pre>rsnote inspect demo.rsn --track 1 --json\nrsnote propose demo.rsn --track 1 --start 0 --end 14 --shift 1 --out take.rsnp --json\nrsnote play demo.rsn --proposal take.rsnp</pre><p>在软件里从「文件 → 导入外部修改…」试听建议，可再决定是否采用。</p>',
+      '提示词示例',
+      '<div data-guide-prompt></div><p>回到安装页后，选好 AI 助手即可安装 Skill。两项都需要时分别安装，重新打开助手后生效。</p>',
     ),
   ],
 };

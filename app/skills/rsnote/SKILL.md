@@ -8,16 +8,27 @@ description: 使用本机 rsnote CLI 创作和建造 Minecraft 红石音乐、�
 ## 从创作意图开始
 
 - **空白原创**　先约定用途、气氛、游戏版本和限制。写一个能复述的动机，留出停顿，下一句保留节奏、改变落音。先听旋律，再加低音支点、和声与节奏。歌词可以帮助分句，不能唯一确定曲调。用户要先听一版时交短样和具体试听位置，按反馈修改或从采用版续写。已要求完整作品时可逐段完成。
-- **已有工程**　先读版本和目标段前后，区分续写与修补。局部问题先比较一个变量，续写检查空闲片段和转场。保留此前接受的版本，试验不满意直接回到该版本。
+- **已有工程**　先读版本和目标段前后，区分续写与修补。局部问题先比较一个变量，续写检查空闲片段和转场。记下采用版的 revision，试验不满意时可通过历史回退。
 - **已有谱或录音**　普通转换直接 import。改编或听写可用独立的 `rsnote-transcribe`，不依赖特定助手。仅有 MIDI/NBS 就先读源行、选轨和配器。仅有音频时导入只建参考，分句辨音。两者都有时先对齐首、中、尾重拍，只补确实缺失的声部，别把整段旋律叠在已有谱上。未安装扩展也能用以下命令继续。
+
+需要扒谱、对照原曲补声部或改编时，优先读 `rsnote-transcribe`。未单独安装时可用 `rsnote skill read --name rsnote-transcribe --json` 读取内置说明和示例。沿用下文的同一工作稿规则。导入录音只会建立参考轨，听写需用可用的音频工具，听不清的音标明存疑。
+
+## 接着改同一份工程
+
+- “继续”“改这版”“加一轨”都沿用已选工程的最新内容。新曲只建一次工作文件，逐段写回。多个版本以用户指定或上次采用的那份为准，不能按文件名、修改时间猜，也不要回到底稿重做。只读或仅试听时不写工程。
+- **改当前窗口**　先用 `rsnote desktop status --json` 核对工程、选区和 revision。用 `rsnote desktop edit --revision REV --ops "ops.json" --json` 直接改正在看的谱，之后重读状态。可用 desktop undo/redo 撤销或重做。这些修改留在窗口，未保存到磁盘。窗口断开、目标改变或有未保存内容时，不要改写磁盘旧谱来代替窗口操作。
+- **改指定文件**　对本次创建或用户指定直接修改的工作文件，先 inspect，再对同一路径用 `--in-place --revision REV`。若用户要保留原件或仅把源文件当素材，首次需要落盘时用 `--out` 创建一份工作稿，后续都改这份。只在用户要求分版、确需独立对照或命令仅支持另存时另建工程，先查子命令帮助。用户要求只改这一版时，遇到只能另存的步骤先说明限制，不要擅自分版。
+- **每轮重新读版本**　REV 取自这次读取的 revision。一个乐句的相关操作可合成一组，写完核对结果再继续。同一工程串行写入。遇到冲突或超时，重读目标和已生效的改动，重新判断还需改什么，不要强行重试或改名另存。
 
 ## 桌面端跟随
 
-用户指定正在编辑的内容时，用 desktop status --json 读取当前 revision 和选区。desktop snapshot --out 新.rsn 可取得未保存内容。用户明确要求改当前窗口时，用 desktop edit --revision 最新版本 --ops 操作.json，之后重读状态。desktop view 定位，desktop undo/redo 操作窗口历史。不要用磁盘旧版本覆盖窗口。用 desktop --help 查看 settings、guide、shortcuts。
+用 desktop settings 查看 follow。开启跟随后，另存分支也可跟到同源新文件。projects forget 只移除列表记录，projects removed 查看已移除草稿，projects restore 草稿ID 可找回。
+
+desktop view 可定位。确需导出未保存内容时用 desktop snapshot --revision REV --out 新.rsn。用 desktop --help 查看 settings、guide、shortcuts。
 
 追加谱面前用 import --into 工程.rsn --dry-run --json 查看 parts 的 existing 和 selected。默认跳过重复行。整轨换声用 track.voice，换采样前用 samples usage，成组编辑或跨轨选择先查 schema 的 editUsage。
 
-处理已打开的工程时，直接对同一路径运行命令，按实际需要指定 `--track`、`--start` 和 `--end`。桌面端可据此显示操作范围和试改前后的音符。连续多条命令可为同一任务的子进程设置相同的 `RSNOTE_SESSION` 随机值，独立任务分开设置或省略。无需打开桌面端，也无需额外执行命令制造活动。活动提示不代表修改已落盘，仍以退出码、返回的路径和版本为准。
+处理磁盘上的工程时，按实际需要指定 `--track`、`--start` 和 `--end`。桌面端可据此显示操作范围和试改前后的音符。连续多条命令可为同一任务的子进程设置相同的 `RSNOTE_SESSION` 随机值，独立任务分开设置或省略。无需打开桌面端，也无需额外执行命令制造活动。活动提示不代表修改已落盘，仍以退出码、返回的路径和版本为准。
 
 ## 先确认输入和目标
 
@@ -30,7 +41,7 @@ description: 使用本机 rsnote CLI 创作和建造 Minecraft 红石音乐、�
 
 1. 从空白工程、小样或导入素材开始。新建工程必须指定 --game，先确认用户目标 Java 版本。工程保存游戏版本，未缓存时用合成试听。默认空白有一条轨。用 `rsnote voices` 查音色 ID、索引和底座，用 `rsnote schema` 查操作及允许字段。音轨、片段、标记序号从 1 开始，音符字段 i 和触发字段 r 从 0 开始。t 为红石刻（每刻 0.1 秒），note.add 的 midi（0 到 127）和 k（相对乐器调音值）二选一，纯原版要求 k 为 0 到 24，a 为音量 0 到 1。范围含起点不含终点。
 2. 用 UTF-8 JSON 数组编排操作，按顺序执行。先加片段再写音，可在同轨逐音指定不同 voice。note.set、note.copy、note.delete 指定 ids 或 start 和 end。shift 移拍，transpose 移调。自然音用 tail 为 null，长音用 kind 为 hold、fade 或 repeat，ticks 为 2 到 6000，轮奏还要指定小于 ticks 的正整数 step。view 的 guide 可选参照轨。轨序或片段变化后重新读取。
-3. 先 edit --dry-run，再带 --revision 锁定已读版本，默认 --out 另存新文件。失败时查看标准错误并修正，不要绕过验证。仅用户明确要求覆盖时才用 --in-place --revision，用 history 查看至多 32 步，undo 和 redo 可加 --steps，restore --to 可按版本恢复。
+3. 文件编辑先用相同参数和版本号加 --dry-run 预演，确认后去掉 --dry-run 写回。预演不会保存，不能用其返回的版本代替原版本。history 可查最近 32 步，undo 和 redo 可加 --steps，restore --to 可按历史版本恢复。
 4. 试听建议用 propose 生成新 .rsnp，单轨用 --track 加 --shift、--transpose 或 --voice，多轨时间段用 --tracks 1,3 加 --start、--end，逐音修改用 --ops 操作.json（限 note.set、note.add、note.copy、note.delete）。用 play 或 export 加 --proposal 和 --side before|after 对比改前改后。用户决定采用后才用 apply，可用 --only 序号、--tracks 或 --accept-start、--accept-end 部分采纳。过期时重新读谱评估。
 5. 用 triggers 核对实际触发。play 遵守静音和独奏，export 和 triggers 默认全轨，可加 --audible。WAV 默认含乐谱及独立人声和音效，指定 --track 时排除独立片段。--mix mix 加原曲，--mix ref 仅原曲。MIDI 和 NBS 不保留编辑结构。报告输出路径、轨道、范围、验证结果及未实测项，不要声称听到了实际没有听过的声音。
 6. 本机默认来源和缓存列表见 `rsnote assets status`。用 `rsnote assets status 26.1.2` 检查指定版本的试听来源、资源包格式和缺失支撑材质。允许联网时用 assets list 查询正式版，用 assets cache 26.1.2 补齐缓存，可能下载客户端 JAR 提取贴图。仅需切换旧工程默认来源时才用 assets use。已有工程改目标版本用 edit 的 project.gameVersion。
@@ -46,7 +57,7 @@ rsnote propose "demo.rsn" --track 1 --end 2 --shift 1 --voice flute --out "flute
 rsnote play "demo.rsn" --proposal "flute.rsnp" --end 20
 ```
 
-原创短样用下列 UTF-8 score.json。默认 100 BPM，前后两组沿用起音节奏、改变尾音。重读 blank.rsn 后用它的 revision 替换 REV。
+原创短样用下列 UTF-8 score.json。默认 100 BPM，前后两组沿用起音节奏、改变尾音。重读 song.rsn 后用它的 revision 替换 REV。
 
 ```json
 [
@@ -61,17 +72,18 @@ rsnote play "demo.rsn" --proposal "flute.rsnp" --end 20
 ```
 
 ```sh
-rsnote new --game 26.1.2 --out "blank.rsn"
-rsnote inspect "blank.rsn" --json
-rsnote edit "blank.rsn" --ops "score.json" --revision REV --dry-run
-rsnote edit "blank.rsn" --ops "score.json" --revision REV --out "song.rsn"
+rsnote new --game 26.1.2 --out "song.rsn"
+rsnote inspect "song.rsn" --json
+rsnote edit "song.rsn" --ops "score.json" --revision REV --in-place --dry-run
+rsnote edit "song.rsn" --ops "score.json" --revision REV --in-place
+rsnote inspect "song.rsn" --json
 rsnote triggers "song.rsn"
 rsnote export "song.rsn" --start 0 --end 24 --mix score --audible --out "song.wav"
 rsnote export "song.rsn" --out "song.nbs"
 rsnote export "song.rsn" --out "song.mid"
 ```
 
-试听后若要更有推进感，可在另一个操作文件中用 `[{"op":"note.set","track":1,"start":18,"end":19,"transpose":2}]`，从 song.rsn 读新版本、预演、另存并导出同段对比。若保留收束感，就从原版第 24 刻起新建片段续写。需要格式转换时再导出 MIDI/NBS。
+试听后若要更有推进感，可在另一个操作文件中用 `[{"op":"note.set","track":1,"start":18,"end":19,"transpose":2}]`，从 song.rsn 读新版本、预演、写回同一文件并导出同段对比。若保留收束感，就从采用版第 24 刻起新建片段续写。需要格式转换时再导出 MIDI/NBS。
 
 ```sh
 rsnote import "source.mid" --audio "ref.mp3" --lyrics "lyrics.lrc" --shift -2 --game 26.1.2 --out "ref.rsn"
@@ -80,7 +92,7 @@ rsnote play "ref.rsn" --mix mix --start 0 --end 60
 
 MIDI 或 NBS 可单独导入，也可附带原曲或歌词。`--shift -2` 只把原曲提前 2 刻。选轨可用 `--parts 1=harp,3`，第 1 行用竖琴，第 3 行沿用映射。不要同时用 `--track` 或 `--voice`。默认 `--fit preserve` 保留旋律音高。`--fit phrase` 按乐句移八度，`--fit note` 逐音折回。
 
-从 MIDI 新建时，工程网格取首个选中源行的首音有效速度。用 `--into` 追加时保留原工程速度。已有乐谱只缺原曲时用 `rsnote import "ref.mp3" --lyrics "lyrics.lrc" --into "source.rsn" --out "ref.rsn"`，不需要歌词可省略 `--lyrics`。单独替换歌词用 `rsnote import "lyrics.lrc" --into "ref.rsn" --out "新版歌词.rsn"`。
+从 MIDI 新建时，工程网格取首个选中源行的首音有效速度。用 `--into` 追加时保留原工程速度。已有乐谱只缺原曲时用 `rsnote import "ref.mp3" --lyrics "lyrics.lrc" --into "source.rsn" --revision REV --in-place`，不需要歌词可省略 `--lyrics`。单独替换歌词前重读版本，再用 `rsnote import "lyrics.lrc" --into "source.rsn" --revision REV --in-place`。
 
 ## 分离、配器和演出
 
@@ -89,18 +101,19 @@ MIDI 或 NBS 可单独导入，也可附带原曲或歌词。`--shift -2` 只把
 ```sh
 rsnote inspect "ref.rsn" --json
 rsnote stems "ref.rsn" --stem melody --start 0 --end 24 --out "旋律.wav"
-rsnote adapt import "ref.rsn" --file "校对.mid" --track 1 --voice flute --revision REV --dry-run
-rsnote adapt import "ref.rsn" --file "校对.mid" --track 1 --voice flute --revision REV --out "参考.rsn"
-rsnote adapt health "参考.rsn"
+rsnote import "校对.mid" --into "ref.rsn" --track 1 --voice flute --revision REV --in-place --dry-run
+rsnote import "校对.mid" --into "ref.rsn" --track 1 --voice flute --revision REV --in-place
+rsnote adapt health "ref.rsn"
 ```
 
-samples 会替换整个音色槽。使用本地单音，或用 samples catalog 查看公共采样，下载需授权。独立音频用 cues，电子音效选 effect。每次编辑后按 list 返回的序号操作。
+下例中 samples add 写回已选工作稿。cues 和 stage 的示例使用仅支持另存的命令。samples 会替换整个音色槽。使用本地单音，或用 samples catalog 查看公共采样，下载需授权。独立音频用 cues，电子音效选 effect。每次编辑后按 list 返回的序号操作。
 
 ```sh
-rsnote samples add "song.rsn" --voice harp --file "单音.wav" --out "配器.rsn"
-rsnote samples preview "配器.rsn" --voice harp --out "单音试听.wav"
-rsnote samples pack "配器.rsn" --out "音色.zip"
-rsnote cues add "配器.rsn" --file "人声.wav" --kind vocal --tick 0 --volume 85 --out "混合.rsn"
+rsnote inspect "song.rsn" --json
+rsnote samples add "song.rsn" --voice harp --file "单音.wav" --revision REV --in-place
+rsnote samples preview "song.rsn" --voice harp --out "单音试听.wav"
+rsnote samples pack "song.rsn" --out "音色.zip"
+rsnote cues add "song.rsn" --file "人声.wav" --kind vocal --tick 0 --volume 85 --out "混合.rsn"
 rsnote stage edit "混合.rsn" --add --kind light --tick 10 --level 8 --out "舞台.rsn"
 rsnote build bundle "舞台.rsn" --out "演出交付.zip"
 ```
@@ -146,6 +159,7 @@ rsnote build bundle "布线.rsn" --out "交付包.zip"
 ```
 
 - 用 `rsnote build --help` 发现工程播放方案，再用 `rsnote build sound "布线.rsn" --json` 查保存的覆盖、实际分配和诊断。用 `build configure --sound-scheme vanilla|auto|no-heads|heads|custom --out 新.rsn` 保存纯原版、自动混合、禁用头颅、全部头颅或自定义。旧工程默认沿用原设置，`--sound-scheme legacy` 回到旧设置。
+- 拍摄时若要隐藏头颅，确认实际线路含头颅且目标版本支持贴图（1.21.9 起），给 `build pack` 或 `build bundle` 加 `--hide-heads`。主资源包使用透明贴图，头颅仍有碰撞。将交付包中的 `visible-heads.zip` 放在 `resources.zip` 上方可恢复外观。默认显示头颅。
 - 自定义覆盖用 `build configure --track 1 --sound-route base --out 新.rsn` 设整轨，或用 `--notes ID1,ID2 --sound-route head` 设一个或多个音符。ID 取 `inspect 工程.rsn --track 1 --json`。逐音优先于轨道，显式 `auto` 采用自动分配，`clear` 恢复继承。保存前可用 `build sound` 带相同的方案和覆盖选项查看临时结果。
 - 用 `build listen --source score --out 原谱.wav` 检查原谱，用 `--source output --out 输出.wav` 检查实际线路声音。输出试听、diagnose、plan、pack、bundle 和 intro 使用一致的工程方案与临时覆盖。显式旧选项 `--range vanilla|extended|heads` 及 `--sound-mode legacy|recordings|hybrid` 与 `--sound-scheme` 互斥。build pack 只导出配套资源包。片头用 `rsnote build intro "布线.rsn" --out "片头.zip" --json`，回读台号与声音事件。
 - 跨工程自定义布局用 layout：`layout example --out 规则.json` 取示例，`layout preview 工程.rsn --rule 规则.json` 只读校验，错误含 code 和 JSON path，`layout apply --out` 写入快照，`layout clear` 恢复内置。本机布局库用 `layout library list|show|save|save-as|replace|rename|delete|import|export|map`，跨曲先用 map 核对轨序。

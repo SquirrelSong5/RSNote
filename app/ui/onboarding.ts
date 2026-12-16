@@ -1,4 +1,5 @@
-﻿import { btn, esc, ic } from './dom.js';
+import { btn, esc, ic } from './dom.js';
+import { skillPrompt } from './skill-prompt.ts';
 import { state } from './session.js';
 import { writeAt } from './palette.js';
 import { rowTop, writable } from './roll-pitch.ts';
@@ -634,7 +635,7 @@ function produce(item: Step, haveAnchors: boolean) {
       : keyButton('skip', '跳过')) +
     keyButton('directory', '任务目录') +
     '<span class="guide-fill"></span>' +
-    keyButton('close', '退出 <kbd>Esc</kbd>') +
+    keyButton('close', lesson.id === 'cli' && item.done && activeDialog() ? '返回安装页' : '退出 <kbd>Esc</kbd>') +
     '</div>'
   );
 }
@@ -700,6 +701,7 @@ function paint() {
         : produce(item, rects.length > 0);
   if (content !== lastContent) {
     panel.innerHTML = content;
+    panel.querySelector('[data-guide-prompt]')?.append(skillPrompt(true));
     lastContent = content;
   }
   panel.dataset.mode = mode;

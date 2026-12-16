@@ -3,6 +3,7 @@ import { choices } from './choices.js';
 import { skillTargets } from '../domain/skill-targets.ts';
 import { skillIcons } from './skill-icons.ts';
 import { codeBlock } from './code-block.ts';
+import { skillPrompt } from './skill-prompt.ts';
 
 const example = `rsnote doctor
 rsnote new --game 26.1.2 --template sample --out demo.rsn
@@ -11,17 +12,19 @@ rsnote play demo.rsn`;
 export function assistantDialog() {
   modal(
     '命令行与 Skill',
-    `<div class="intro btn-row">
+    `<p class="skill-intro">CLI 已随软件安装。两项 Skill 可单独安装，需要两项时分别安装即可。</p>
+    <div class="intro btn-row">
       <div class="segmented" id="skill-name" role="group" aria-label="安装内容">
-        <label><input type="radio" name="skill" value="rsnote" checked>基础 Skill</label>
-        <label><input type="radio" name="skill" value="rsnote-transcribe">创作助手</label>
+        <label><input type="radio" name="skill" value="rsnote" checked>基础编曲</label>
+        <label><input type="radio" name="skill" value="rsnote-transcribe">扒谱与改编</label>
       </div>
-      <span>基础 Skill 用于编曲、试听和导出，创作助手用于听写校对与改编。安装后请重新打开助手。</span>
+      <span id="skill-purpose"></span>
     </div>
     <div id="skill-target" class="choices" role="group" aria-label="选择助手"></div>
     <p class="skill-path" role="status"></p>
-    <div class="choice-caption">CLI 已随客户端安装，在新终端试用</div>
-    <p class="skill-note">仅写入所选目录，保留已有同名内容。共享目录只需安装一次。</p>`,
+    <div class="skill-caption">提示词示例</div>
+    <div id="skill-example"></div>
+    <details class="skill-terminal"><summary>${ic('down', 14)}在终端试用 CLI</summary></details>`,
     async () => {
       await refresh('install');
       return false;
@@ -34,7 +37,7 @@ export function assistantDialog() {
   const status = $('.skill-path') as HTMLElement;
   const button = $('dialog button[type=submit]') as HTMLButtonElement;
   $('dialog .dfoot [data-a="dismiss"]').textContent = '关闭';
-  status.nextElementSibling.after(codeBlock(example, '复制示例命令'));
+  $('.skill-terminal').append(codeBlock(example, '复制示例命令'));
   let selected = 'agents';
   const entries = Object.entries(skillTargets);
   choices(
@@ -66,6 +69,11 @@ export function assistantDialog() {
   // Check each distinct path once. Late responses must not overwrite a user action.
   let visited = new Set<string>();
   function checkTargets() {
+    const transcribe = skill() === 'rsnote-transcribe';
+    $('#skill-purpose').textContent = transcribe
+      ? '根据录音听写旋律，或对照原曲校对 MIDI、NBS 乐谱。'
+      : '在现有工程里写曲、改配器、试听和导出。';
+    $('#skill-example').replaceChildren(skillPrompt(transcribe));
     const current = (visited = new Set<string>());
     buttons.forEach((item) => item.classList.remove('skill-installed'));
     refresh('status');
@@ -93,7 +101,7 @@ export function assistantDialog() {
     try {
       const result = await window.desktop.skill(selected, action, skill());
       if (token !== request) return;
-      const prefix = { installed: '已安装', missing: '将安装到', conflict: '已有不同内容，已保留' };
+      const prefix = { installed: '已安装 · 重新打开 AI 助手后生效', missing: '将安装到', conflict: '已有不同版本，已保留' };
       status.textContent = prefix[result.status] + '　' + result.path;
       button.disabled = result.status !== 'missing';
       button.textContent = { installed: '已安装', missing: '安装 Skill', conflict: '同名冲突' }[

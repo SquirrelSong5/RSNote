@@ -1,4 +1,4 @@
-import { tool } from './dom.js';
+import { ic, tool } from './dom.js';
 
 export function codeBlock(text: string, label = '复制代码') {
   const block = document.createElement('div');
@@ -15,16 +15,27 @@ export function codeBlock(text: string, label = '复制代码') {
   manual.value = text;
   manual.setAttribute('aria-label', '手动复制');
   let timer: number;
+  let request = 0;
+  function reset() {
+    button.classList.remove('copied');
+    button.innerHTML = ic('copy', 15);
+    feedback.textContent = '';
+  }
   button.onclick = async () => {
+    const current = ++request;
     window.clearTimeout(timer);
     feedback.textContent = '';
     try {
       await navigator.clipboard.writeText(text);
+      if (current !== request || !block.isConnected) return;
       manual.replaceWith(pre);
-      feedback.textContent = '已复制';
-      timer = window.setTimeout(() => (feedback.textContent = ''), 2000);
+      button.innerHTML = ic('check', 15);
+      button.classList.add('copied');
+      feedback.textContent = '复制成功';
+      timer = window.setTimeout(reset, 1600);
     } catch {
-      if (!block.isConnected) return;
+      if (current !== request || !block.isConnected) return;
+      reset();
       // A rendered pre selection omits a final newline in Chromium.
       pre.replaceWith(manual);
       manual.focus();

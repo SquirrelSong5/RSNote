@@ -389,8 +389,15 @@ try {
   await stage('2');
   await click('#skill-name label:has(input[value=rsnote-transcribe])');
   await stage('3');
-  assert.match(await page.locator(guide + ' pre').innerText(), /rsnote propose.*take\.rsnp/);
+  const prompt = await page.locator(guide + ' .skill-prompt pre').innerText();
+  assert.match(prompt, /《我的世界》.*红石音乐.*副歌/);
+  assert.match(await page.locator(guide + ' .guide-copy').innerText(), /安装 Skill.*分别安装/);
+  assert.equal(await page.locator('#skill-example pre').innerText(), prompt);
+  assert.equal(await page.locator('#skill-name input:checked').inputValue(), 'rsnote-transcribe');
   await shot('14-命令行与助手');
+  await click(guide + ' [data-guide=close]');
+  await page.locator('dialog[open] #skill-target').waitFor();
+  assert.equal(await page.locator('#skill-name input:checked').inputValue(), 'rsnote-transcribe');
   await reset();
   await menu('plain');
   await click('#structure-launch [data-a=engineering]');
