@@ -30,6 +30,14 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Normalize runner temporary directory
+        shell: bash
+        run: |
+          node <<'NODE'
+          const { appendFileSync, realpathSync } = require('node:fs');
+          const temp = realpathSync.native(process.env.RUNNER_TEMP);
+          appendFileSync(process.env.GITHUB_ENV, `TMPDIR=${temp}\nTMP=${temp}\nTEMP=${temp}\n`);
+          NODE
       - name: Check version and runtime
         shell: bash
         run: |
