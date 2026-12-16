@@ -1,20 +1,26 @@
-import { dirname, join, resolve, isAbsolute } from 'node:path';
+import { fileKey as keyOf, priorVersion, versionFor, latestVersion } from './cli-versions.ts';
+import { basename, dirname, join, isAbsolute } from 'node:path';
 import { stat, readFile, readdir, mkdir, unlink } from 'node:fs/promises';
-import { watch } from 'node:fs';
 import { validate, validId } from '../domain/validate.js';
 import { hash, atomic } from './storage.js';
+import { noteCliProject, observeProjectIndex } from './project-observer.ts';
 
-const keyOf = (path) =>
-  hash(process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path));
 const entryPath = (profile, key) => join(profile, 'projects', key + '.json');
 const validPath = (path) => typeof path === 'string' && isAbsolute(path) && /\.rsn$/i.test(path);
 const signature = (info) => [info.ino, info.size, info.mtimeMs, info.ctimeMs].join('-');
 
 // One small, atomically replaced record per file. Concurrent CLI processes never
 // have to rewrite a shared list, and copies may legitimately share a score ID.
-export async function registerProject(profile, path, name) {
+export async function registerProject(profile, path, name, options = {}) {
   if (!validPath(path)) throw Error('无效的工程路径');
-  await atomic(entryPath(profile, keyOf(path)), JSON.stringify({ path, name, date: Date.now() }));
+  const id = keyOf(path);
+  const entry = entryPath(profile, id);
+  const { source, expected, digest, session, openInDesktop } = options;
+  const version = source && digest && expected
+    ? await versionFor(dirname(entry), source, expected, digest, session)
+    : digest ? await priorVersion(dirname(entry), id, digest) : undefined;
+  await atomic(entry, JSON.stringify({ path, name, date: Date.now(), version }));
+  if (openInDesktop) await noteCliProject(dirname(entry), id).catch(() => {});
 }
 
 async function readScore(path, info) {
@@ -35,17 +41,10 @@ export class Library {
     this.files = new Map();
     this.links = new Map();
   }
-  async observe(changed) {
-    await mkdir(this.dir, { recursive: true });
-    let timer;
-    const watcher = watch(this.dir, { persistent: false }, (_, name) => {
-      if (name && !name.endsWith('.json')) return;
-      clearTimeout(timer);
-      timer = setTimeout(changed, 140);
-    });
-    watcher.on('error', () => watcher.close());
+  observe(changed) {
+    return observeProjectIndex(this.dir, changed);
   }
-  async list() {
+  async list(removed = false) {
     await mkdir(this.dir, { recursive: true });
     this.files.clear();
     const entries = [];
@@ -74,9 +73,11 @@ export class Library {
       }
     }
     for (const draft of await this.drafts.recent()) {
+      const hidden = await this.isRemoved(draft.id, draft.revision);
+      if (removed !== hidden) continue;
       const link = this.prefs.binding(draft.id);
       const row = link && this.files.get(keyOf(link.path));
-      if (row && link.revision === draft.revision && !draft.backup) {
+      if (!removed && row && link.revision === draft.revision && !draft.backup) {
         row.draftId ??= draft.id;
         row.date = Math.max(row.date, draft.date);
         continue;
@@ -88,12 +89,12 @@ export class Library {
         path: link?.path,
       });
     }
-    return [...entries, ...this.files.values()].sort((a, b) => b.date - a.date);
+    return [...entries, ...(removed ? [] : this.files.values())].sort((a, b) => b.date - a.date);
   }
   // Only called after reading an actual project file or committing a user-selected target.
   async bind(id, path, project, digest) {
     const link = { path, digest, writable: true, revision: project.revision, fileId: project.id };
-    await registerProject(this.profile, path, project.name);
+    await registerProject(this.profile, path, project.name, { digest });
     await this.prefs.remember(id, path, link);
     this.links.set(id, link);
   }
@@ -136,10 +137,47 @@ export class Library {
     if (!path || !(await stat(path)).isFile()) throw Error('找不到工程文件');
     return path;
   }
+  removedPath(id) {
+    if (!validId(id)) throw Error('草稿 ID 无效');
+    return join(this.profile, 'removed-drafts', id + '.json');
+  }
+  async isRemoved(id, revision) {
+    try {
+      const marker = JSON.parse(await readFile(this.removedPath(id), 'utf8'));
+      return marker.revision === revision;
+    } catch {
+      return false;
+    }
+  }
+  async restoreDraft(id) {
+    await this.drafts.read(id);
+    await unlink(this.removedPath(id));
+  }
   async forget(id) {
-    if (!this.files.has(id)) throw Error('不能移除草稿');
+    const file = this.files.get(id);
+    // Mark only the displayed revision. A later edit must be visible again.
+    const draftId = file ? file.draftId : id;
+    if (draftId) {
+      const { project } = await this.drafts.read(draftId);
+      if (!file || this.prefs.binding(draftId)?.revision === project.revision)
+        await atomic(this.removedPath(draftId), JSON.stringify({ revision: project.revision }));
+    }
+    if (!file) return;
     await unlink(entryPath(this.profile, id));
     this.files.delete(id);
+  }
+  async followVersion(id, since, session) {
+    const link = this.links.get(id);
+    if (!link || !Number.isSafeInteger(since) || since <= 0) return;
+    const target = await latestVersion(this.dir, link, since, session);
+    if (!target || !validPath(target.path)) return;
+    const data = await readScore(target.path, await stat(target.path));
+    if (data.digest !== target.version.digest || this.links.get(id) !== link) return;
+    // Each file has its own draft and save destination, even if the score IDs match.
+    const localId = crypto.randomUUID();
+    await this.bind(localId, target.path, data.project, data.digest);
+    data.project.id = localId;
+    return {project:data.project, file:basename(target.path), at:target.version.at, session:target.version.session};
   }
   async changes(id) {
     const link = this.links.get(id);

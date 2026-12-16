@@ -1,5 +1,5 @@
 import { importData } from './materials.ts';
-import { activityProject, activityScope, activityChanges } from './activity.ts';
+import { activityProject, activityScope, activityChanges, activitySession } from './activity.ts';
 import { buildSettings } from '../domain/build-settings.ts';
 import { registerProject } from '../native/library.js';
 import releases from '../domain/releases.json' with { type: 'json' };
@@ -356,7 +356,10 @@ export async function workflow(cmd, args, v) {
   if (result.out) {
     if (!source) activityProject(result.out, cmd);
     try {
-      await registerProject(profile, result.out, doc.project.name);
+      await registerProject(profile, result.out, doc.project.name, {
+        openInDesktop: cmd === 'new',
+        source: source && resolve(source), expected, digest: hash(text), session: activitySession(),
+      });
     } catch {
       result.warning = '工程已写入，但无法登记到最近工程';
     }

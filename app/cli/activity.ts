@@ -96,11 +96,27 @@ export function activityProject(path: string, command?: string) {
     publish();
   });
 }
-export function finishActivity(status: 'done' | 'failed') {
+export const activitySession = () => current?.session;
+export function finishActivity(status: 'done' | 'failed', output?: string) {
   if (!current) return;
   optional(() => {
     current!.status = status;
     publish();
+    // Retain the exact operation on its output too. Comparing sibling versions
+    // alone also shows reverts of changes that only existed in the older copy.
+    if (
+      project &&
+      status === 'done' &&
+      output &&
+      /\.rsn$/i.test(output) &&
+      !current!.dryRun &&
+      !current!.inPlace &&
+      projectKey(output) !== project
+    ) {
+      project = projectKey(output);
+      current!.writtenCopy = true;
+      publish();
+    }
   });
   current = undefined;
 }

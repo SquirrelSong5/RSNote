@@ -1,5 +1,6 @@
 import type { CliActivity } from '../domain/cli-activity.ts';
 import { changedLocations, type Score } from '../domain/activity-changes.ts';
+import { enter, envelope } from './projects.js';
 import { dlg, ic } from './dom.js';
 import { assistantDialog } from './assistant.ts';
 import { playing } from './audio.js';
@@ -55,6 +56,13 @@ const canPan = (direct: boolean) =>
   );
 let local: CliActivity | undefined;
 let localRevision = '';
+let since = 0,
+  versionPending = false,
+  switching = false;
+let familySession: string | undefined;
+window.desktop.onProjects?.(() => {
+  if (following) versionPending = true;
+});
 function liveLocal() {
   return local && Date.now() - local.updatedAt < 4200 && state.p?.revision === localRevision
     ? local
@@ -68,6 +76,12 @@ export function desktopActivity(
   options: any,
 ) {
   if (!state.p || source?.id !== state.p.id || studio.hidden) return;
+  if (
+    ['status', 'settings', 'guide', 'shortcuts', 'snapshot'].includes(action) &&
+    local &&
+    hasLocation(local)
+  )
+    return;
   try {
     const now = Date.now();
     const location =
@@ -195,7 +209,11 @@ function mount() {
     local = undefined;
     unavailable = false;
     lock = lastMove = '';
-    following = false;
+    if (!switching) {
+      following = false;
+      familySession = undefined;
+      versionPending = false;
+    }
     close();
     drawMarks(layer, []);
   }
@@ -232,6 +250,9 @@ showSwitch.onclick = () => {
 };
 function follow(value: boolean) {
   following = value;
+  since = Date.now();
+  versionPending = value;
+  familySession = value ? rows.find(active)?.session : undefined;
   lock = lastMove = '';
   update();
 }
@@ -276,11 +297,69 @@ document.addEventListener(
   },
   true,
 );
+async function followVersion(id: string) {
+  if (
+    !following ||
+    !versionPending ||
+    !canPan(false) ||
+    !window.desktop.cliVersion ||
+    document.querySelector('#onboarding-layer:not([hidden])')
+  )
+    return;
+  versionPending = false;
+  const source = state.p,
+    revision = source.revision,
+    start = since;
+  const next = await window.desktop.cliVersion(id, start, familySession);
+  if (!next || !following || source !== state.p || source.revision !== revision || start !== since)
+    return;
+  if (!canPan(false)) {
+    versionPending = true;
+    return;
+  }
+  const view = envelope().view;
+  switching = true;
+  studio.inert = true;
+  try {
+    await enter(next.project, view, false, next.file);
+    if (state.p !== next.project) return;
+    since = next.at;
+    familySession = next.session;
+    mount();
+    const now = Date.now();
+    const output = await window.desktop.cliActivity(project);
+    const operation = output.find(
+      (row) =>
+        row.status === 'done' &&
+        row.writtenCopy &&
+        row.session === next.session &&
+        hasLocation(row),
+    );
+    local = operation ?? {
+      id: 'version-' + next.at,
+      command: 'edit',
+      status: 'done',
+      session: next.session,
+      startedAt: now,
+      updatedAt: now,
+      inPlace: true,
+      dryRun: false,
+      ...changedLocations(source, next.project),
+    };
+    localRevision = next.project.revision;
+  } finally {
+    switching = false;
+    studio.inert = false;
+  }
+  update();
+}
 async function poll() {
   if (!project || busy || studio.hidden || !window.desktop?.cliActivity) return;
   const id = project;
   busy = true;
   try {
+    await followVersion(id);
+    if (id !== project || studio.hidden) return;
     const next = await window.desktop.cliActivity(id);
     if (id !== project || studio.hidden) return;
     rows = next;

@@ -8,6 +8,8 @@ import { stat, readFile } from 'node:fs/promises';
 import { readDoc, writeNew, profile } from './workflow.js';
 import { serialize } from '../native/storage.js';
 import { saveWithHistory } from './history.ts';
+import { activitySession } from './activity.ts';
+import { hash as versionHash } from '../native/storage.js';
 import { registerProject } from '../native/library.js';
 import { makeSample, gamePack, readPack, installPack, recordingPack } from '../native/samples.ts';
 import { publicSounds, sourceLimit, mergeSamples, sampleInfo, validateSamples } from '../domain/samples.ts';
@@ -288,7 +290,7 @@ export async function run(args: string[]) {
   if (!dry) {
     if (v['in-place']) await saveWithHistory(path, data, expected);
     else writeNew(out, data, false);
-    await registerProject(profile, out, p.name).catch(() => {});
+    await registerProject(profile, resolve(out), p.name, {source: resolve(path), expected, digest: versionHash(data), session: activitySession()}).catch(() => {});
   }
   return {
     dryRun: dry,

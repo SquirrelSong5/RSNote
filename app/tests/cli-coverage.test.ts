@@ -298,7 +298,11 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     assert.ok(listed.length >= 1);
     const draft = run(['projects', 'draft', f('b.rsn')]);
     assert.ok(run(['drafts']).some((d: { id: string }) => d.id === draft.id));
+    run(['projects', 'forget', draft.id, '--confirm']);
+    assert.ok(run(['projects', 'removed']).some((d: {id: string}) => d.id === draft.id));
     run(['recover', draft.id, '--out', f('recovered.rsn')]);
+    run(['projects', 'restore', draft.id]);
+    assert.ok(run(['projects', 'list']).some((d: {id: string}) => d.id === draft.id));
     run(['projects', 'forget', listed[0].id], /confirm/);
     run(['projects', 'forget', listed[0].id, '--confirm']);
 

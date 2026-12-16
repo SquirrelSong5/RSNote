@@ -27,7 +27,7 @@ process.emitWarning = (warning, ...rest) =>
 const help = `RSNote ${manifest.version} · 红石音乐命令行
 
   rsnote new --game 26.1.2 [--template blank|sample] [--name 名称] --out 新.rsn
-  rsnote edit 工程.rsn --ops 操作.json --out 新.rsn   （--ops - 从标准输入读取）
+  rsnote edit 工程.rsn --ops 操作.json (--in-place --revision 版本 | --out 新.rsn | --dry-run)   （--ops - 从标准输入读取）
   rsnote schema                         列出全部编曲操作与示例
   rsnote import 原曲.mp3 [--lyrics 歌词.lrc] [--shift 刻] (--game 26.1.2 或 --into 工程.rsn) --out 新.rsn
                 原曲也支持 WAV、Ogg Vorbis、FLAC。--shift 负值提前，正值推迟原曲
@@ -48,7 +48,9 @@ const help = `RSNote ${manifest.version} · 红石音乐命令行
   rsnote projects list [--search 关键词]  查询最近工程和草稿的名称、路径与 ID
   rsnote projects add 工程.rsn           登记到最近工程
   rsnote projects draft 工程.rsn         另存为独立本机草稿
-  rsnote projects forget 文件ID --confirm 仅移除最近记录，保留文件和草稿
+  rsnote projects forget 记录ID --confirm 从列表移除文件或草稿，保留原件
+  rsnote projects removed [--search 关键词] 查看已移除草稿
+  rsnote projects restore 草稿ID          恢复草稿到列表
   rsnote assets status [26.1.2]         本机资源概览，指定版本检查试听来源、支撑材质和资源包格式
   rsnote assets list                    联网查询 Java 正式版
   rsnote assets cache 26.1.2            仅缓存音色与材质，不切换默认来源
@@ -98,6 +100,7 @@ rsnote demo.rsn --track 1 --end 2
 rsnote propose demo.rsn --track 1 --end 2 --shift 1 --out take.rsnp
 rsnote skill install --target claude
 默认 Skill 目录为 ~/.agents/skills/rsnote。下载采样和访问远程社区也需要网络。
+改当前窗口用 desktop edit，改同一工作文件先 inspect 读最新版本，每轮用 --in-place --revision 版本 写回。另存才用 --out。
 inspect --full 返回完整工程。edit、apply、import --into、undo、redo 可用 --in-place --revision 版本 替代 --out（保留一份备份）。
 `;
 const optionNames = [
@@ -166,13 +169,13 @@ function parse(args) {
 }
 
 async function projects([action, value, ...extra], v) {
-  const allowed = { list: ['search'], add: [], draft: [], forget: ['confirm'] };
+  const allowed = { list: ['search'], add: [], draft: [], removed: ['search'], restore: [], forget: ['confirm'] };
   if (
     !Object.hasOwn(allowed, action) ||
     extra.length ||
-    (action === 'list' ? value !== undefined : !value)
+    (['list', 'removed'].includes(action) ? value !== undefined : !value)
   )
-    throw Error('请使用 projects list、add 工程.rsn、draft 工程.rsn 或 forget 文件ID --confirm');
+    throw Error('请使用 projects list、add 工程.rsn、draft 工程.rsn 、removed、restore 草稿ID 或 forget 记录ID --confirm');
   for (const key of Object.keys(v))
     if (key !== 'json' && !allowed[action].includes(key)) throw Error('此命令不接受 --' + key);
   const drafts = new Drafts(join(profile, 'drafts'));
@@ -191,7 +194,11 @@ async function projects([action, value, ...extra], v) {
   }
   if (action === 'forget' && !v.confirm) throw Error('移除最近工程记录需要 --confirm');
   const library = new Library(profile, drafts, new Preferences(profile));
-  const rows = await library.list();
+  if (action === 'restore') {
+    await library.restoreDraft(value);
+    return { restored: value };
+  }
+  const rows = await library.list(action === 'removed');
   if (action === 'forget') {
     if (!rows.some((row) => row.id === value)) throw Error('找不到最近工程记录');
     await library.forget(value);
@@ -247,7 +254,7 @@ function run(args) {
   if (v.help && p[0] === 'skill')
     return [
       'rsnote skill status|read|install [--target 目标] [--name rsnote|rsnote-transcribe]',
-      '默认 agents 和 rsnote。创作助手可单独安装，同名内容不同则保留原件。',
+      '默认 agents 和基础编曲 rsnote。扒谱与改编单独用 --name rsnote-transcribe 安装，同名内容不同则保留原件。',
       ...Object.entries(skillTargets).map(([id, { name, root, env }]) =>
         [id.padEnd(14), name.padEnd(20), '~/' + root + '/skills/<name>',
           root === '.agents' ? '（共享）' : env ? '（可设置 ' + env + '）' : ''].join(' ').trimEnd(),
@@ -320,8 +327,8 @@ Promise.resolve()
         ? result
         : JSON.stringify(result, null, args.includes('--json') ? 0 : 2),
     );
+    finishActivity('done', result?.out);
   })
-  .then(() => finishActivity('done'))
   .catch((error) => {
     finishActivity('failed');
     console.error(

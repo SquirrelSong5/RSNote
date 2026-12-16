@@ -60,7 +60,7 @@ export function drawMarks(layer: HTMLElement, events: CliActivity[]) {
     const proposal =
       a.side !== 'before' &&
       a.after.length > 0 &&
-      (a.command === 'propose' || a.dryRun || !a.inPlace);
+      (a.command === 'propose' || a.dryRun || (!a.inPlace && !a.writtenCopy));
     const writing = a.side !== 'before' && a.after.length > 0;
     const tone = proposal ? 'preview' : writing ? 'written' : 'reading';
     let marks = '',

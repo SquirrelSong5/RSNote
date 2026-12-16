@@ -1,7 +1,14 @@
 ﻿// Run separately after compile. Only the offscreen Electron test profile is addressed.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import { readTable } from './cli-coverage.ts';
 import { launchElectron } from './headless.ts';
@@ -179,6 +186,63 @@ try {
   await page.locator('#onboarding-layer[data-lesson="first"]').waitFor();
   assert.match(reject(['edit', '--revision', redo.revision, '--ops', '-'], change), /引导/);
   assert.equal(desktop('status').revision, redo.revision);
+  assert.equal(desktop('settings').follow, false);
+  assert.equal(desktop('settings').autoDraft, false);
+  assert.ok(
+    !cli(['drafts']).some(
+      (draft: { id: string; revision: string }) =>
+        draft.id === redo.id && draft.revision === redo.revision,
+    ),
+  );
+
+  const opened = (name: string) =>
+    page.waitForFunction(async (expected) => {
+      const { state } = await import(new URL('./session.js', location.href).href);
+      return state.p?.name === expected && !document.getElementById('studio').inert;
+    }, name);
+  const outside = file('different-folder');
+  mkdirSync(outside);
+  const next = join(outside, 'new.rsn');
+  const create = ['new', '--game', '26.1.2', '--name', 'CLI 自动打开', '--out', next];
+  assert.equal(cli([...create, '--dry-run']).out, null);
+  assert.ok(!existsSync(next));
+  const newest = cli(create);
+  const updated = cli(
+    ['edit', next, '--in-place', '--revision', newest.revision, '--ops', '-'],
+    [{ op: 'track.set', track: 1, name: 'CLI 已写入' }],
+  );
+  assert.equal(desktop('status').id, redo.id);
+  await page.keyboard.press('Escape');
+  await opened('CLI 自动打开');
+  assert.equal(desktop('status').revision, updated.revision);
+  assert.equal(await liveTrack(), 'CLI 已写入');
+  assert.equal(desktop('settings').follow, false);
+  const draft = cli(['drafts']).find((item: { id: string }) => item.id === redo.id);
+  assert.equal(draft?.revision, redo.revision);
+  const recovered = cli(['recover', redo.id, '--out', file('recovered-before-switch.rsn')]);
+  assert.equal(cli(['inspect', recovered.out, '--full']).project.tracks[0].name, 'unsaved');
+  assert.equal(desktop('status').revision, updated.revision);
+
+  await page.locator('#studio [data-a="home"]').click();
+  await page.locator('#home').waitFor();
+  cli(['new', '--game', '26.1.2', '--name', 'CLI 首页打开', '--out', join(outside, 'home.rsn')]);
+  await opened('CLI 首页打开');
+  assert.equal(desktop('settings').follow, false);
+  const beforeFailure = desktop('status');
+  const blockedDraft = file(`drafts/${beforeFailure.id}.rsn`);
+  mkdirSync(blockedDraft);
+  try {
+    const failure = page.waitForEvent('dialog');
+    const failedSwitch = join(outside, 'failed-switch.rsn');
+    cli(['new', '--game', '26.1.2', '--out', failedSwitch]);
+    assert.match((await failure).message(), /^草稿写入失败/);
+    assert.match(errors.pop(), /^草稿写入失败/);
+    await opened('CLI 首页打开');
+    assert.equal(desktop('status').id, beforeFailure.id);
+    assert.ok(existsSync(failedSwitch));
+  } finally {
+    rmdirSync(blockedDraft);
+  }
   assert.equal(disk(), original);
   assert.deepEqual(errors, []);
   assert.deepEqual([...checked].sort(), [...readTable('cli/desktop.ts', 'allowed').keys()].sort());

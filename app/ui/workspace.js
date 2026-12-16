@@ -74,9 +74,10 @@ function render(reset = false) {
   $('#studio').classList.toggle('overview-mode', state.gallery);
   $('#arrange').hidden = state.writing;
   $('#lower').hidden = !state.writing;
-  document.title = state.p.name + ' · RSNote';
+  const version = state.versionFile ? ' · ' + state.versionFile : '';
+  document.title = state.p.name + version + ' · RSNote';
   $('#project').textContent =
-    state.p.name +
+    state.p.name + version +
     (state.p.gameVersion ? ' · Java ' + state.p.gameVersion : '') +
     (state.dirty ? ' *' : '');
   $('#menus').innerHTML = ['文件', '编辑', '视图', '帮助']

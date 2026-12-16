@@ -9,6 +9,7 @@ export type CliActivity = {
   updatedAt: number;
   dryRun: boolean;
   inPlace: boolean;
+  writtenCopy?: boolean;
   tracks: number[];
   start?: number;
   end?: number;

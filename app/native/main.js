@@ -64,6 +64,7 @@ const drafts = new Drafts(join(profile, 'drafts')),
 let win,
   ready = false,
   closing = false,
+  pendingProject,
   queue = Promise.resolve();
 function trusted(event) {
   return (
@@ -131,15 +132,16 @@ ipcMain.handle('assets', (event, action, id, request) => {
   );
 });
 handle('draft', (data) => drafts.write(data));
-handle('recent', () => library.list());
+handle('recent', (removed) => library.list(removed === true));
 handle('read', (id) => library.open(id));
 handle('remember', (id, path) => library.attach(id, path));
 handle('desktop-session', desktopInbox(profile));
+handle('cli-version', (id, since, session) => library.followVersion(id, since, session));
 handle('cli-activity', (id) => readCliActivity(profile, library.links.get(id)?.path));
 handle('changes', (id) => library.changes(id));
 handle('accept', (id, digest) => library.accept(id, digest));
 handle('reveal', async (id) => shell.showItemInFolder(await library.reveal(id)));
-handle('forget', (id) => library.forget(id));
+handle('forget', (id, restore) => restore === true ? library.restoreDraft(id) : library.forget(id));
 handle('locate', async (id) => {
   const path = await prefs.locate(id);
   if (!path) return false;
@@ -258,7 +260,12 @@ handle('output', async (name, data) => {
   return true;
 });
 ipcMain.on('ready', (event) => {
-  if (trusted(event)) ready = true;
+  if (!trusted(event)) return;
+  ready = true;
+  if (pendingProject) {
+    win.webContents.send('projects-changed', pendingProject);
+    pendingProject = undefined;
+  }
 });
 ipcMain.on('flushed', (event, ok) => {
   if (trusted(event) && closing) {
@@ -375,8 +382,9 @@ else {
     }
     createWindow();
     library
-      .observe(() => {
-        if (!win.isDestroyed()) win.webContents.send('projects-changed');
+      .observe((open) => {
+        if (!ready && open) pendingProject = open;
+        if (ready && !win.isDestroyed()) win.webContents.send('projects-changed', open);
       })
       .catch(() => {});
     setTimeout(autoCheck, 3000).unref();

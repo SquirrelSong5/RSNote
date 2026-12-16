@@ -16,7 +16,7 @@ import { uid, clamp, all } from '../domain/score.js';
 export function createProject(q) {
   versionDialog(q, (gameVersion, name, buildSoundScheme) => enter({ ...q, name, gameVersion, buildSoundScheme }));
 }
-async function enter(q, view = {}, dirty = false) {
+async function enter(q, view = {}, dirty = false, versionFile = '') {
   stopShowcase();
   if (state.trial) return tip('请先结束试改');
   pause();
@@ -28,6 +28,7 @@ async function enter(q, view = {}, dirty = false) {
   resetTools();
   clearSync();
   state.p = q;
+  state.versionFile = versionFile;
   state.p.revision ??= uid();
   state.focus = clamp(view.focus || 0, 0, state.p.tracks.length - 1);
   state.writing = view.writing !== false;
@@ -179,6 +180,7 @@ async function save(as = false) {
   }
   if (state.p !== p || p.revision !== revision) return false;
   state.dirty = false;
+  if (as) state.versionFile = '';
   state.savedAt = Date.now();
   render();
   clearSync();

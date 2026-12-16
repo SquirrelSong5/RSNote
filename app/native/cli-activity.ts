@@ -105,6 +105,7 @@ async function readOne(dir: string, name: string, now: number): Promise<CliActiv
       end,
       dryRun: dryRun === true,
       inPlace: inPlace === true,
+      writtenCopy: row.writtenCopy === true,
       session: typeof session === 'string' && /^[0-9a-f]{16}$/.test(session) ? session : undefined,
       side: side === 'before' || side === 'after' ? side : undefined,
       before: notes(row.before),
