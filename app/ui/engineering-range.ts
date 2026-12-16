@@ -86,8 +86,8 @@ export function rangeBar(q: CircuitProject & { cues?: unknown[]; stage?: unknown
     <div class="segmented" role="radiogroup" aria-label="旧工程音域方案" id="eng-legacy-range">
       ${choice('vanilla', '纯原版', '用游戏原版音符盒发声，无需资源包。每种音色只有 25 档调音，超出的音会阻止导出。输出不含工程录音、声音片段和舞台。')}
       ${legacyAssets(q) ? choice('legacy', '工程音色', '沿用工程已有的旧采样和声音片段，有自定义声音时需要资源包。音符盒仍受原版调音和底座数量限制。') : ''}
-      ${choice('extended', '跨底座', '用空闲底座扩展音域，适合音高超出原版调音范围时。需要资源包和 Java 1.16.5 或更新版本。底座不够时会报错，声音可能经过移调或合成。')}
-      ${choice('heads', '采样头颅', '每次触发用一个头颅发声，占音符盒上方一格。尽量选最近的旧采样，必要时移调，缺采样时用合成音。需要资源包和 Java ' + headSince + ' 或更新版本。')}
+      ${choice('extended', '资源包扩展音域', '用空闲底座扩展音域，适合音高超出原版调音范围时。需要资源包和 Java 1.16.5 或更新版本。底座不够时会报错，声音可能经过移调或合成。')}
+      ${choice('heads', '头颅独立发声', '每次触发用一个头颅发声，占音符盒上方一格。尽量选最近的旧采样，必要时移调，缺采样时用合成音。需要资源包和 Java ' + headSince + ' 或更新版本。')}
       ${choice('recordings', '实录 · 仅底座', '用空闲底座播放匹配的录音，适合不想加头颅时。使用录音时需资源包，录音保留自然尾音。能沿用的原版音照常发声，缺样或底座不足会报错。')}
       ${choice('hybrid', '实录 · 允许补充头颅', '匹配的录音优先用空闲底座，底座不够才用头颅。使用录音时需资源包。头颅占音符盒上方一格，要求 Java ' + headSince + ' 或更新版本。加头颅无法解决缺样。')}
       ${choice('recording-heads', '实录 · 同底座全头颅', '用头颅播放匹配的录音，保留音色对应的底座标识。每次触发占音符盒上方一格，需要资源包和 Java ' + headSince + ' 或更新版本。沿用旧方案的音仍可能移调或合成，缺少必需实录时会报错。')}
@@ -101,6 +101,7 @@ export function rangeBar(q: CircuitProject & { cues?: unknown[]; stage?: unknown
       <button type="button" id="eng-changed" hidden>${ic('zoom')}定位受影响音符</button>
       <span id="eng-explain"></span>
       <p id="eng-recording-details" hidden></p>`)}
+    <label class="eng-hide-heads" hidden><input type="checkbox" role="switch" id="eng-hide-heads" data-tip="在预览和导出的资源包里隐藏头颅。声音不变，头颅仍占音符盒上方一格。交付包内另附可恢复外观的资源包。"><span>隐藏头颅</span></label>
     <button id="eng-closeup" hidden>${ic('zoom')}头颅特写</button>
     <div class="segmented" role="radiogroup" aria-label="试听来源" id="eng-listen">
       <label><input type="radio" name="eng-listen" value="source" data-tip="听当前范围的原始乐谱和声音片段。按乐谱自己的音色和延音播放，适合和建造后的声音对照。">原谱</label>
@@ -162,7 +163,7 @@ export function rangeSummary(plan: CircuitPlan, q: CircuitProject & { cues?: { t
       '剩余底座 ' + slotNames(allocation.remaining) + '。',
       events.some(e => e.head) ? '需 ' + events.filter(e => e.head).length + ' 个玩家头颅，每个占音符盒上方一格。' : '',
       headCount && hasHeadSkin(q.gameVersion)
-        ? '可选 transparent-heads.zip 需放在主包上方。默认关闭，仍有实体占位，游戏内隐藏效果尚未实测。'
+        ? '「隐藏头颅」会改变预览和导出贴图。要切换外观，将交付包中附带的外观包放在主包上方。头颅仍占位。'
         : headCount ? '此版本使用默认头颅外观。' : '',
       '输出试听按当前方案发声。实录使用匹配的录音，保留的尾音可能重叠。',
       releaseText(plan),
@@ -203,7 +204,7 @@ export function rangeSummary(plan: CircuitPlan, q: CircuitProject & { cues?: { t
   const summary = [kept, unavailable ? total.size+' 音受影响' : affected.size+' 音受影响', usage, pack?'需资源包':'无需音色包', hint].filter(Boolean).join(' · ');
   const explain = [
     heads ? `普通世界从 Java ${headSince} 起，每次触发在音符盒正上方放一个玩家头颅，宽高深各半格。底座用于辨识，逐音选取最近的录音，必要时移调。没有录音时使用合成音。` + (hasHeadSkin(q.gameVersion)
-      ? '音箱贴图仅为示意。录制时可将交付包内的 transparent-heads.zip 置于主包上方，默认关闭。未实测游戏内隐藏效果，仍占位。'
+      ? '可用「隐藏头颅」切换预览和导出贴图，不改变声音或占位。'
       : '本版本只预览头颅轮廓，游戏中可见默认头颅。')
       : extended ? 'Java 1.16.5 起，借用空闲底座播放移调采样。已有音色占用的槽位不会被覆盖。'
       : '每种音色有 25 档调音（0–24），超出时保留原谱并暂停导出。',

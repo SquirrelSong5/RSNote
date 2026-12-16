@@ -75,7 +75,7 @@
 | 材料、分层、调音 | `build materials/layers/tune`，可导出 CSV，后两者支持 `--layer Y` |
 | 三维预览、空间试听 | `build preview --out 预览.html`，`build listen --at X,Y,Z --radius 48 --out 试听.wav`，`play`、`spatial` 同 listen。给出 `--out` 时试听只写文件 |
 | 结构、投影、施工与交付 | `build export` 输出 NBT、多片 ZIP、Litematic、Schem、mcfunction 等，`build bundle` 从工程打包结构、投影和配套资源 |
-| 分区采样与头颅 | `build pack`、`build bundle` 支持 `--range extended\|heads`。回读结构中继器、头颅事件、分区 OGG 和 `circuit.json` 逐键移调。局部透明覆盖包随支持贴图的头颅交付包生成 |
+| 分区采样与头颅 | `build pack`、`build bundle` 支持 `--range extended\|heads` 和 `--hide-heads`。回读结构中继器、头颅事件、分区 OGG 和 `circuit.json` 逐键移调。默认显示头颅，隐藏时验证主包透明像素及交付包内 `visible-heads.zip` 的恢复贴图。另验无头颅、旧版和其他命令拒绝隐藏 |
 | 严格实录线路 | `build configure`、`diagnose`、`plan`、`listen`、`pack`、`bundle` 和 `intro` 接受 `--sound-mode legacy\|recordings\|hybrid`。覆盖同音不同奏法的和弦、原录音复用、槽位不足与版本限制、清单回读、原版事件透传及空间试听自然音尾 |
 | 片头音色展示区 | `build intro 工程.rsn --out 片头.zip` 独立生成按钮结构和音色表，沿用正片音域与底座，支持 `--json` 回读台号与事件 |
 | 音尾与按刻收音 | `timing inspect` 逐音报告实录音尾、空隙和同音重叠，`timing configure --release natural\|exact` 保存收音方式，`timing handoff --out 时序.json` 交给外部工具，`timing render --out 对照.wav` 生成原速录音对照，只写文件。build 自动读取 buildRelease，见[时序](时序.md) |

@@ -23,6 +23,7 @@ import { BuildSoundError, configureRoutes, routeSelection, soundScheme, storedSo
 import { preview } from './build-preview.ts';
 import { buildSheet, structures } from '../ui/engineering-data.ts';
 import { deliverProject } from '../domain/delivery.ts';
+import { hasHeadSkin } from '../domain/head-skin.ts';
 import { stagePack, type StageProject } from '../domain/stage.ts';
 import { readShowOutput } from './stage.ts';
 import { requireTarget, writePlacement, writeSchematic } from '../domain/schematic.ts';
@@ -34,10 +35,12 @@ const help = `rsnote build 子命令 工程.rsn [选项] [--json]
   supports           列出工程目标版本可用的支撑方块、名称和固定状态
   sound              查看工程保存的方案、轨道和音符覆盖，以及本次实际分配和诊断
   configure          布线或声音选项 --out 副本.rsn [--revision 版本]
-  pack               --out 音域资源包.zip（有替换声音、头颅或配套音效时可用，须输入工程）
+  pack               [--hide-heads] --out 音域资源包.zip（有替换声音、头颅或配套音效时可用，须输入工程）
   intro              --out 片头音色.zip（独立按钮结构和音色表，须输入工程）
-  bundle             [--show 配置.json] [--allow-functions] --out 交付包.zip
+  bundle             [--hide-heads] [--show 配置.json] [--allow-functions] --out 交付包.zip
                      含结构、投影与配套音色。选择 --show 时附演出数据包，使用同一实体线路的坐标和时序。
+  --hide-heads       仅 pack 和 bundle，需实际生成头颅且目标版本支持贴图（1.21.9 起）。
+                     主资源包使用透明头颅贴图，头颅仍占位。交付包另附 visible-heads.zip 恢复外观。
   generate | plan    生成蓝图，返回清单或用 --out rsnote-plan.json 保存
   validate | check   验证布线、音色、时序，查看 valid 和 issues
   diagnose           按严重程度统计问题并列出位置
@@ -80,8 +83,8 @@ const commands = {
   supports: [],
   sound: [...soundFlags],
   configure: ['out', 'revision', ...soundFlags],
-  bundle: ['out', 'show', 'allow-functions', ...soundFlags],
-  pack: ['out', ...soundFlags],
+  bundle: ['out', 'show', 'allow-functions', 'hide-heads', ...soundFlags],
+  pack: ['out', 'hide-heads', ...soundFlags],
   intro: ['out', ...soundFlags],
   generate: ['out', ...soundFlags],
   plan: ['out', ...soundFlags],
@@ -117,7 +120,7 @@ function parse(args: string[]) {
     tokens,
   } = parseArgs({
     args,
-    options: { ...options, 'allow-functions': { type: 'boolean' } },
+    options: { ...options, 'allow-functions': { type: 'boolean' }, 'hide-heads': { type: 'boolean' } },
     allowPositionals: true,
     tokens: true,
   });
@@ -385,12 +388,17 @@ export async function run(args: string[]) {
   let data: string | Uint8Array;
   if ((cmd === 'bundle' || ['.zip', '.nbt', '.litematic'].includes(ext)) && p.gameVersion)
     requireTarget(p, p.gameVersion);
+  const hideHeads = v['hide-heads'] ?? false;
+  if (hideHeads && !hasHeadSkin(p.gameVersion))
+    throw new BuildSoundError('sound-pack', '--hide-heads 需要支持头颅贴图的目标版本（1.21.9 起）');
+  if (hideHeads && !p.blocks.some((block) => block.id === 'player_head'))
+    throw new BuildSoundError('sound-pack', '--hide-heads 需要当前输出中实际包含头颅');
   if(cmd==='pack'){
     const hasCues = p.sounds?.soundScheme && !p.pureVanilla &&
       project.cues?.some((cue) => cue.t >= p.origin && cue.t < options.end);
     if (!circuitNeedsSoundPack(p) && !hasCues)
       throw new BuildSoundError('sound-pack', '当前输出没有需要资源包的声音');
-    const pack = project as unknown as SamplePack;
+    const pack: SamplePack = { ...(project as unknown as SamplePack), hideHeads, visibleHeadsOnly: false };
     const selected = p.sounds?.soundScheme ? {
       ...pack,
       cues: pack.cues?.filter((cue) => cue.t >= p.origin && cue.t < options.end),
@@ -418,6 +426,7 @@ export async function run(args: string[]) {
       async (pack) => gamePack(pack, await packVersion(profile, p.gameVersion)),
       (await import('../native/circuit-pack.ts')).writeCircuitPack,
       performance,
+      hideHeads,
     );
     if (performance) {
       const { files, ...manifest } = performance;

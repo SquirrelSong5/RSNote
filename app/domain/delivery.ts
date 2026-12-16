@@ -18,8 +18,11 @@ export async function deliverProject(
   makePack: (pack: SamplePack) => Promise<Uint8Array>,
   circuitPack?: (plan: CircuitPlan, pack: SamplePack) => Promise<Uint8Array>,
   performance?: ReturnType<typeof stagePack>,
+  hideHeads = false,
 ) {
   const q = project as StageProject & { samples?: Sample[] };
+  if (hideHeads && (!hasHeadSkin(q.gameVersion) || !plan.blocks.some(b => b.id === 'player_head')))
+    throw Error('隐藏头颅需要 Java 1.21.9 或更新版本，且结构中有玩家头颅。');
   if (plan.pureVanilla) {
     if (performance) throw Error('纯原版交付仅含实体线路，--show 需要扩展底座或头颅');
     return delivery(plan, q.gameVersion, undefined, zip);
@@ -32,10 +35,16 @@ export async function deliverProject(
   const selected = (c: { t: number }) => c.t >= plan.origin && c.t < end;
   const cues = (q.cues ?? []).filter(selected);
   const pack = { name: plan.name, gameVersion: q.gameVersion, samples, cues };
-  let resource: Uint8Array | undefined;
+  let resource: Uint8Array | undefined, visibleHeads: Uint8Array | undefined;
   if (packaged) {
     if (!circuitPack) throw Error('缺少线路资源包导出接口。');
-    resource = await circuitPack(plan, pack);
+    resource = await circuitPack(plan, hideHeads ? { ...pack, hideHeads } : pack);
+    if (hideHeads) {
+      visibleHeads = await circuitPack(plan, {
+        name: plan.name, gameVersion: q.gameVersion, samples: [], visibleHeadsOnly: true,
+      });
+      if (!visibleHeads?.length) throw Error('未生成恢复头颅外观的资源包。');
+    }
   } else if (samples.length || cues.length) resource = await makePack(pack);
   const stage = performance ?? (
     cues.length || readStage(q.stage).some(selected)
@@ -47,7 +56,7 @@ export async function deliverProject(
         })
       : undefined
   );
-  return delivery(plan, q.gameVersion, resource, zip, stage);
+  return delivery(plan, q.gameVersion, resource, zip, stage, visibleHeads);
 }
 export async function delivery(
   plan: CircuitPlan,
@@ -55,6 +64,7 @@ export async function delivery(
   resource: Uint8Array | undefined,
   zip: Archive,
   stage?: ReturnType<typeof stagePack>,
+  visibleHeads?: Uint8Array,
 ) {
   const headBlocks = plan.blocks.filter((b) => b.id === 'player_head');
   const heads = headBlocks.length > 0;
@@ -70,7 +80,8 @@ export async function delivery(
   const folder = Number(game?.split('.')[0]) >= 26 ? 'resourcepacks/' : '';
   if (stage) files['performance.zip'] = await zip(stage.files);
   if (resource) files['resources.zip'] = resource;
-  if (heads && hasHeadSkin(game)) {
+  if (visibleHeads) files['visible-heads.zip'] = visibleHeads;
+  else if (heads && hasHeadSkin(game)) {
     // 64x64 RGBA zeroes encoded once by native/png.ts. This module also runs in the renderer.
     const clear = bytes(
       'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAJ0lEQVR4nO3BAQ0AAADCoPdPbQ43oAAAAAAAAAAAAAAAAAAAAIB3A0BAAAGP8slRAAAAAElFTkSuQmCC',
@@ -103,8 +114,10 @@ export async function delivery(
         ? [
             '请保留音符盒正上方已放置的 ' + headBlocks.length +
               ' 个玩家头颅，其余音符盒正上方须为空。请使用能保留方块实体声音数据的导入方式。',
-            hasHeadSkin(game)
-              ? '默认显示音色模块。可选录制实验：在资源包列表把 transparent-heads.zip 放在 resources.zip 上方。仅替换这组模块贴图，仍占上方一格且有碰撞，未实机确认透明效果。'
+            visibleHeads
+              ? '主资源包已隐藏头颅。要恢复外观，在游戏内启用 visible-heads.zip 并放在 resources.zip 上方。仅改变贴图，头颅仍占上方一格并照常发声。'
+              : hasHeadSkin(game)
+              ? '默认显示头颅。在游戏内启用 transparent-heads.zip 并放在 resources.zip 上方即可隐藏。仅改变贴图，头颅仍占上方一格并照常发声。'
               : '此版本不支持本地头颅贴图，显示默认玩家头颅。',
           ]
         : ['请保持音符盒正上方为空气。']),

@@ -291,7 +291,7 @@ export function viewer(
   const g = canvas.getContext('2d'),
     h = overlay.getContext('2d');
   const wires = new Map<string, HTMLCanvasElement>();
-  let gridY: number;
+  let gridY: number, hiddenHeads = false;
   let blocks: Block[] = [],
     images: Textures = new Map(),
     yaw: number,
@@ -357,6 +357,7 @@ export function viewer(
   }
   function outline(b: Point, color: string, playing = false) {
     const head = (b as Block).id === 'player_head';
+    if (head && hiddenHeads) return;
     const [x, y] = screen(head ? {...b, y:b.y - 0.25} : b),
       r = Math.max(6, scale * (head ? 0.4 : 0.79));
     h.strokeStyle = color;
@@ -434,6 +435,7 @@ export function viewer(
     faces = [];
     const visible = [];
     for (const b of blocks) {
+      if (hiddenHeads && b.id === 'player_head') continue;
       const [x, y, d] = screen(b);
       if (x >= -scale && x <= w + scale && y >= -scale && y <= H + scale)
         visible.push({ b, x, y, d });
@@ -593,6 +595,10 @@ export function viewer(
           pan((-w * 0.21) / scale, (-H * 0.06) / scale);
         }
       }
+      invalidate();
+    },
+    hideHeads(value: boolean) {
+      hiddenHeads = value;
       invalidate();
     },
     textures(map: Textures) {

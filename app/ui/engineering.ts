@@ -6,6 +6,7 @@ import { eventsFor, setSoundScheme, type SoundMode, type SoundScheme, type Trigg
 import { allocationDisplay, pitchIssue } from './playback-display.ts';
 import { locatePlaybackNote } from './playback-locate.ts';
 import { voices } from '../domain/catalog.js';
+import { hasHeadSkin } from '../domain/head-skin.ts';
 import { deliverProject } from '../domain/delivery.ts';
 import { requireTarget, writePlacement, writeSchematic } from '../domain/schematic.ts';
 import { activeDownload, downloadAssets, progressText } from './asset-download.ts';
@@ -74,9 +75,10 @@ type Control<K extends string> = K extends 'canvas' | 'marks'
   ? HTMLCanvasElement
     : K extends 'routing' | 'layer' | 'scope' | 'format' | 'game' | 'mode' | 'layout' | 'target' | 'scheme'
     ? HTMLSelectElement
-    : K extends 'follow' | 'space' | 'stack' | 'time' | 'width' | 'release'
+    : K extends 'follow' | 'space' | 'stack' | 'time' | 'width' | 'release' | 'hide-heads'
       ? HTMLInputElement
       : K extends
+            | 'closeup'
             | 'support'
             | 'apply'
             | 'play'
@@ -340,6 +342,13 @@ export function engineering() {
     rebuild(true);
     if (needsPack) el('format').value='bundle';
   };
+  const hideHeads = el('hide-heads');
+  function showHeads() {
+    scene.hideHeads(hideHeads.checked);
+    el('closeup').hidden = !heads.length;
+    el('closeup').disabled = hideHeads.checked;
+  }
+  hideHeads.onchange = showHeads;
   el('closeup').onclick = () => {
     const head = heads.find(h=>h.sound === selection?.sound) ?? heads[0];
     if (!head) return;
@@ -874,7 +883,10 @@ export function engineering() {
     getOutput = outputBank(q,plan);
     getVanilla = outputBank(q,plan,true);
     heads = plan.blocks.filter(b=>b.id==='player_head');
-    el('closeup').hidden = !heads.length;
+    const canHideHeads = !!heads.length && hasHeadSkin(plan.gameVersion);
+    hideHeads.closest('label').hidden = !canHideHeads;
+    if (!canHideHeads) hideHeads.checked = false;
+    showHeads();
     const raw = eventsFor({...q, buildSoundScheme:undefined},opts.start,opts.end,'full','recordings');
     source = typeof raw === 'string' ? [] : raw;
     show.bind(plan);
@@ -996,11 +1008,14 @@ export function engineering() {
           },
           (pack) => window.desktop.sample('export', pack),
           (plan,pack) => window.desktop.circuitPack(plan,pack),
+          undefined,
+          hideHeads.checked,
         );
       } else if (format === 'pack') {
         name += '-音色资源包.zip';
         data = await window.desktop.circuitPack(current, {
           name:current.name, gameVersion:current.gameVersion, samples:q.samples ?? [], cues:clips(),
+          hideHeads:hideHeads.checked,
         });
       } else if (format === 'schem') {
         name += '.schem';

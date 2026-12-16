@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { gzipSync, gunzipSync, inflateSync } from 'node:zlib';
 import {
   channels,
   directCommands,
@@ -322,6 +322,41 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     for (const sub of ['listen', 'play', 'spatial'])
       run(['build', sub, f('w.rsn'), '--radius', '24', '--out', f(sub + '.wav')]);
     run(['build', 'pack', f('w.rsn'), '--range', 'heads', '--out', f('heads.zip')]);
+    const visible = unzipSync(readFileSync(f('heads.zip')));
+    const skins = Object.keys(visible).filter(key => key.startsWith('assets/rsnote/textures/module/'));
+    assert.ok(skins.length > 0);
+    const hidden = (sub: string) => {
+      const out = f('hidden-' + sub + '.zip');
+      run(['build', sub, f('w.rsn'), '--range', 'heads', '--hide-heads', '--out', out]);
+      return unzipSync(readFileSync(out));
+    };
+    const hiddenPack = hidden('pack'), hiddenBundle = hidden('bundle');
+    assert.ok(!hiddenBundle['transparent-heads.zip']);
+    const restored = unzipSync(hiddenBundle['visible-heads.zip']);
+    const bundledPack = unzipSync(hiddenBundle['resources.zip']);
+    for (const key of skins) {
+      // Both native PNG encoders emit 64 x 64 RGBA with a single IDAT and filter 0.
+      const pixels = (png: Uint8Array) => inflateSync(png.subarray(41, png.length - 16));
+      assert.deepEqual(pixels(hiddenPack[key]), Buffer.alloc(64 * (1 + 64 * 4)));
+      assert.deepEqual(pixels(bundledPack[key]), pixels(hiddenPack[key]));
+      assert.ok(pixels(visible[key]).some(value => value !== 0));
+      assert.deepEqual(pixels(restored[key]), pixels(visible[key]));
+    }
+    // Each independent Vorbis encode has its own stream serial and file hash.
+    const routing = (zip: Record<string, Uint8Array>) =>
+      JSON.parse(strFromU8(zip['circuit.json']), (key, value) => key === 'sha256' ? undefined : value);
+    assert.deepEqual(routing(hiddenPack), routing(visible));
+    assert.deepEqual(routing(bundledPack), routing(visible));
+    const oldGame = run(['inspect', f('w.rsn'), '--full']);
+    oldGame.project.gameVersion = '1.21.8';
+    json('old-heads.rsn', oldGame);
+    for (const sub of ['pack', 'bundle']) {
+      const args = ['--hide-heads', '--out', f('denied-heads.zip')];
+      run(['build', sub, f('w.rsn'), '--range', 'vanilla', ...args], /实际包含头颅/);
+      run(['build', sub, f('old-heads.rsn'), '--range', 'heads', ...args], /1\.21\.9/);
+      assert.ok(!existsSync(f('denied-heads.zip')));
+    }
+    run(['build', 'export', f('w.rsn'), '--hide-heads', '--out', f('denied-heads.nbt')], /不适用.*hide-heads/);
     run(['build', 'pack', f('w.rsn'), '--sound-mode', 'hybrid', '--range', 'extended', '--out', f('ext.zip')]);
     const intro = run(['build', 'intro', f('w.rsn'), '--out', f('intro.zip')]);
     assert.ok(existsSync(f('intro.zip')), JSON.stringify(intro).slice(0, 200));

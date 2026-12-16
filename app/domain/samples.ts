@@ -16,6 +16,8 @@ export type Sample = {
   recordedDurationMs?: number;
 };
 export type SamplePack = {
+  hideHeads?: boolean;
+  visibleHeadsOnly?: boolean;
   cues?: import('./cues.ts').Cue[];
   name: string;
   gameVersion: string;

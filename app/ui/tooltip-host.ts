@@ -1,4 +1,4 @@
-import { guideContent } from './mode-guide.ts';
+import { openTour } from './note-tour.ts';
 import { markerHint } from './marker-button.ts';
 import { materialHint } from './track-bases.ts';
 
@@ -86,9 +86,18 @@ function hintText(text: string) {
   return text.replace(/Ctrl(?! \+ 拖动)/g, platform === 'darwin' ? '⌘' : 'Ctrl');
 }
 let pinned = false;
+let stopTour: () => void;
+function dismissTour() {
+  owner?.focus({ preventScroll: true });
+  hide();
+}
 function hide() {
   watchTip.disconnect();
   if (pinned) owner?.setAttribute('aria-pressed', 'false');
+  stopTour?.();
+  stopTour = undefined;
+  bubble.role = 'tooltip';
+  bubble.removeAttribute('aria-label');
   pinned = false;
   clearTimeout(timer);
   if (owner) {
@@ -122,16 +131,24 @@ function show(el: HTMLElement) {
   const selector = el.dataset.modeGuide;
   if (selector) {
     bubble.classList.add('mode-tip');
-    bubble.innerHTML = guideContent(document.querySelector<HTMLSelectElement>('#' + selector)?.value ?? '');
+    bubble.role = 'dialog';
+    bubble.setAttribute('aria-label', '音符盒发声图解');
+    stopTour = openTour(bubble, selector, dismissTour);
   } else materialHint(bubble, el);
   const descriptions = el.getAttribute('aria-describedby');
-  el.setAttribute('aria-describedby', descriptions ? descriptions + ' hint' : 'hint');
+  if (!selector) el.setAttribute('aria-describedby', descriptions ? descriptions + ' hint' : 'hint');
   (el.closest('dialog') || document.body).append(bubble);
   bubble.hidden = false;
   bubble.showPopover();
   const rect = anchor(el).getBoundingClientRect();
-  const { offsetHeight: h, offsetWidth: w } = bubble;
   if (selector) {
+    const { offsetHeight: h, offsetWidth: w } = bubble;
+    if (pinned) {
+      bubble.style.left = (innerWidth - w) / 2 + 'px';
+      bubble.style.top = (innerHeight - h) / 2 + 'px';
+      bubble.scrollTop = 0;
+      return;
+    }
     // Keep the control visible so a second click always dismisses the guide.
     const dialog = el.closest('dialog')?.getBoundingClientRect();
     const edge = dialog && innerWidth - dialog.right >= w + 15 ? dialog.right : rect.right;
@@ -194,7 +211,25 @@ document.addEventListener('keydown', (e) => {
       bubble.scrollBy(0, (e.key.startsWith('Page') ? bubble.clientHeight * 0.8 : 36) * (e.key.endsWith('Up') ? -1 : 1));
       return;
     }
-    if (e.key === 'Enter' || e.key === ' ') return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      dismissTour();
+      return;
+    }
+    if (e.key === 'Tab' && pinned) {
+      const controls = Array.from(bubble.querySelectorAll<HTMLElement>('button,input[role=switch]'));
+      const i = controls.indexOf(document.activeElement as HTMLButtonElement);
+      e.preventDefault();
+      e.stopPropagation();
+      const next = e.shiftKey ? (i < 1 ? controls.length - 1 : i - 1) : (i + 1) % controls.length;
+      controls[next].focus();
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      if (pinned) e.stopPropagation();
+      return;
+    }
   }
   // Dismiss a setting's help before the modal itself.
   if (
@@ -208,6 +243,8 @@ document.addEventListener('keydown', (e) => {
 }, true);
 for (const type of ['pointerdown', 'focusout', 'change', 'scroll', 'click', 'wheel', 'close'])
   document.addEventListener(type, (event) => {
+    if (type === 'focusout' && pinned && ((event as FocusEvent).relatedTarget === owner ||
+      bubble.contains((event as FocusEvent).relatedTarget as Node))) return;
     if (event.target instanceof Element) {
       const button = event.target.closest<HTMLElement>('[data-mode-guide]');
       if (button && (type === 'click' || type === 'pointerdown')) {
@@ -216,14 +253,18 @@ for (const type of ['pointerdown', 'focusout', 'change', 'scroll', 'click', 'whe
         hide();
         if (!dismiss) {
           owner = button;
-          show(button);
           pinned = true;
+          show(button);
           button.setAttribute('aria-pressed', 'true');
         }
         return;
       }
       if (bubble.classList.contains('mode-tip') && bubble.contains(event.target)) {
-        if (type === 'pointerdown' && (event as PointerEvent).pointerType === 'mouse') event.preventDefault();
+        if (type === 'pointerdown' && event.target.closest('button,article,.head-visibility label')) {
+          pinned = true;
+          owner.setAttribute('aria-pressed', 'true');
+          if ((event as PointerEvent).pointerType === 'mouse') event.preventDefault();
+        }
         return;
       }
     }

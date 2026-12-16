@@ -91,7 +91,7 @@ export const mixedExplanation = details(
 
 function bands() {
   return (
-    '<div class="guide-bands" aria-label="跨底座示例">' +
+    '<div class="guide-bands" aria-label="资源包扩展音域示例">' +
     [
       { pitch: 'C4', base: '泥土', clicks: 6, drawing: blockDrawing('dirt', '泥土') },
       { pitch: 'C7', base: '荧石', clicks: 24, drawing: blockDrawing('glowstone', '荧石') },
@@ -128,7 +128,7 @@ export const gameSteps: Record<string, Step> = {
   choose: {
     title: '想在游戏里听什么声音？',
     copy:
-      '先预览再决定。纯原版用游戏自带的声音。音域不够时可以比较跨底座与采样头颅，已有实录则可按需要混用。' +
+      '先预览再决定。纯原版用游戏自带的声音。音域不够时可以比较资源包扩展音域与头颅独立发声，已有实录则可按需要混用。' +
       mixedExplanation,
     target: ['vanilla', 'extended', 'heads'].map(targetRange).join(','),
     choice: true,
@@ -136,7 +136,7 @@ export const gameSteps: Record<string, Step> = {
   modernChoose: {
     title: '用当前工程的播放方案试建',
     target: '#eng-scheme',
-    copy: '当前工程已有播放方案。可以继续试听，或用这里的「方案」试选其他设置。选择「沿用旧方案」后，可看纯原版、跨底座和采样头颅的入门示例。切换结构预览不会改谱。',
+    copy: '当前工程已有播放方案。可以继续试听，或用这里的「方案」试选其他设置。选择「沿用旧方案」后，可看纯原版、资源包扩展音域和头颅独立发声的入门示例。切换结构预览不会改谱。',
   },
   modernPlain: {
     title: '预览无需资源包的线路',
@@ -257,7 +257,8 @@ export function deliveryHelp(receipt?: Receipt) {
         (has('performance.zip')
           ? '<p>附加演出包按说明放到存档 <code>datapacks</code>，用同一启动信号同步触发。</p>'
           : '') +
-        (has('transparent-heads.zip') ? '<p>可选透明覆盖放在声音包上方，头颅仍占位。</p>' : '') +
+        (has('transparent-heads.zip') ? '<p>要隐藏头颅，启用 <code>transparent-heads.zip</code> 并放在声音包上方。头颅仍占位。</p>' : '') +
+        (has('visible-heads.zip') ? '<p>头颅已隐藏，仍占位。要恢复外观，启用 <code>visible-heads.zip</code> 并放在声音包上方。</p>' : '') +
         '<p>没声先查起点、模拟距离和资源包。头颅方案还需保留结构内头颅的方块实体数据。编辑器下载的贴图和采样只用于本机预览。</p>',
     )
   );

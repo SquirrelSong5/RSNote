@@ -81,6 +81,7 @@ dialog:has(#engineering) {
 #eng-legacy-range[hidden] {
   display: none;
 }
+#engineering .eng-hide-heads,
 #engineering .eng-release {
   gap: 8px;
   min-height: 36px;

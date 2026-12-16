@@ -77,6 +77,19 @@ export async function writeCircuitPack(plan: CircuitPlan, pack?: SamplePack): Pr
     throw Error('资源包和线路的目标版本不一致。');
   requireTarget(plan, gameVersion);
   circuitVersion(plan);
+  if (pack?.hideHeads || pack?.visibleHeadsOnly) {
+    const heads = plan.blocks.filter(b => b.id === 'player_head');
+    if (!heads.length || !hasHeadSkin(gameVersion))
+      throw Error('隐藏头颅需要 Java 1.21.9 或更新版本，且结构中有玩家头颅。');
+    if (pack.visibleHeadsOnly) {
+      const skins: Record<string, Uint8Array> = {
+        'pack.mcmeta': packHeader(name + ' · 恢复头颅外观', gameVersion).metadata,
+      };
+      for (const i of new Set(heads.map(b => b.sound.i)))
+        skins[skinPath(headTexture(i, plan))] = png(headSkin(i), 64, 64);
+      return archive(skins);
+    }
+  }
   const samples = pack?.samples ?? [];
   validateSamples(
     samples,
@@ -107,7 +120,8 @@ export async function writeCircuitPack(plan: CircuitPlan, pack?: SamplePack): Pr
     const { i, recording } = e;
     const voice = voices[i];
     const texture = head && hasHeadSkin(gameVersion) ? headTexture(i, plan) : undefined;
-    if (texture && !entries[skinPath(texture)]) entries[skinPath(texture)] = png(headSkin(i), 64, 64);
+    if (texture && !entries[skinPath(texture)])
+      entries[skinPath(texture)] = png(pack?.hideHeads ? new Uint8ClampedArray(64 * 64 * 4) : headSkin(i), 64, 64);
     const center = recording ? e.midi : midi(12 + e.shift, i);
     const selected = recording
       ? { sample: boundRecording(samples, e), root: e.midi, shift: 0, kind: 'original' }

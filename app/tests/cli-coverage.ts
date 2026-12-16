@@ -110,7 +110,7 @@ export const uiOnly: Record<string, string> = {
 export const channels: Record<string, string> = {
   textures: 'assets status 版本、build preview',
   zip: 'build export 分片 ZIP、build bundle',
-  'circuit-pack': 'build pack、build bundle',
+  'circuit-pack': 'build pack、build bundle，含 --hide-heads 主包透明贴图及交付包恢复覆盖层',
   'layout-library': 'layout library',
   sample: 'samples status、samples cache',
   community: 'community',
