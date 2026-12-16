@@ -158,12 +158,17 @@ export async function launchElectron({
     requireHostedDesktop(executablePath ? '打包版 Electron' : 'macOS Electron Dock');
   if (!profile || !isAbsolute(profile) || (process.platform === 'win32' && /[%!]/.test(profile)))
     throw Error('Expected an absolute temporary Electron profile');
+  const packagedWindows = process.platform === 'win32' && !!executablePath;
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    HOME: profile,
-    USERPROFILE: profile,
     RSNOTE_PROFILE: profile,
   };
+  // The installed Windows client needs the runner's Windows shell folders.
+  // Its Electron data and explicit Skill directories still use the test profile.
+  if (!packagedWindows) {
+    env.HOME = profile;
+    env.USERPROFILE = profile;
+  }
   for (const { env: key } of Object.values(skillTargets))
     if (key) env[key] = join(profile, key === 'CODEX_HOME' ? 'codex' : key);
   const dir = executablePath ? [] : [hiddenBuild(source)];
@@ -176,7 +181,7 @@ export async function launchElectron({
       '--user-data-dir=' + profile,
       '--mute-audio',
       '--noerrdialogs',
-      '--disable-breakpad',
+      ...(!packagedWindows ? ['--disable-breakpad'] : []),
     ],
   });
   try {

@@ -216,7 +216,8 @@ try {
       .subarray(44)
       .some((x) => x),
   );
-  await click('group');
+  await click('options:0');
+  await page.locator('#popup [data-a=group]').click();
   await page.fill('#group-name', '旋律组');
   await page.check('.members input[value="2"]');
   await shot('新建分组');
@@ -256,7 +257,7 @@ try {
   const originalSize =
     page.viewportSize() ||
     (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })));
-  for (const width of [1020, 1120, 1150, 1241, 1381, 1440, 1650]) {
+  for (const width of [1020, 1120, 1150, 1241, 1381, 1440, 1441, 1650]) {
     await page.setViewportSize({ width, height: 760 });
     const delta = await page.evaluate(
       () =>
@@ -278,7 +279,10 @@ try {
   await page.getByText('编曲', { exact: true }).waitFor();
   await click('groupedit:0');
   await page.click('#ungroup');
-  assert.equal(await page.locator('.group-rail').count(), 0);
+  const groups = page.locator('.group-rail');
+  assert.equal(await groups.count(), 1);
+  assert.equal(await groups.locator('[data-a^="fold:"] span').innerText(), '默认分组');
+  assert.equal(await groups.filter({ hasText: '编曲' }).count(), 0);
   assert.equal(await page.locator('.rail .cube').count(), 8);
   await click('home');
   await page.waitForSelector('[data-a=new]');
