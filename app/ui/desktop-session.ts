@@ -200,8 +200,10 @@ async function execute({
 }
 
 let busy = false;
+let requested = false;
 async function poll() {
   if (busy || !window.desktop?.desktopSession) return;
+  requested = false;
   busy = true;
   try {
     const task = await window.desktop.desktopSession();
@@ -219,10 +221,16 @@ async function poll() {
     }
     report(response.error ? 'failed' : 'done');
     await window.desktop.desktopSession({ id: task.id, response });
+    requested = true;
   } catch {
     /* A disconnected CLI must not interrupt editing. */
   } finally {
     busy = false;
+    if (requested) void poll();
   }
 }
+window.desktop?.onDesktopRequest?.(() => {
+  requested = true;
+  void poll();
+});
 setInterval(poll, 350);

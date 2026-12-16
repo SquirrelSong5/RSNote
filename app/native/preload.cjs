@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('desktop', {
   community: (action, payload) => ipcRenderer.invoke('community', action, payload),
   platform: process.platform,
   desktopSession: (reply) => ipcRenderer.invoke('desktop-session', reply),
+  onDesktopRequest: (fn) => ipcRenderer.on('desktop-request', () => fn()),
   repository: () => ipcRenderer.invoke('repository'),
   preferences: (action, value) => ipcRenderer.invoke('preferences', action, value),
   onUpdate: (fn) => ipcRenderer.on('update-state', (_, state) => fn(state)),

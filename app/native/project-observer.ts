@@ -12,12 +12,13 @@ export function noteCliProject(dir: string, id: string) {
 export async function observeProjectIndex(dir: string, changed: (openId?: string) => void) {
   await mkdir(dir, { recursive: true });
   const started = Date.now();
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let names = new Set<string>();
   let rescan = false;
   let latest = '';
 
   async function notify() {
+    timer = undefined;
     const batch = names;
     names = new Set();
     const scan = rescan;
@@ -45,8 +46,8 @@ export async function observeProjectIndex(dir: string, changed: (openId?: string
     if (name && !name.endsWith('.json') && !openFile.test(name)) return;
     if (name) names.add(name);
     else rescan = true;
-    clearTimeout(timer);
-    timer = setTimeout(() => void notify(), 140);
+    // Flush during a long run of writes, not only after the last rename.
+    timer ??= setTimeout(() => void notify(), 16);
   });
   watcher.on('error', () => watcher.close());
   for (const name of await readdir(dir)) {

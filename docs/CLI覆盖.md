@@ -6,6 +6,7 @@
 
 - `desktop status/snapshot/view/edit/undo/redo/settings/shortcuts/guide` 使用同一用户配置。tests/desktop-session.ts 在隐藏 Electron 中运行 CLI，核对选区、未保存副本、版本冲突、撤销重做、设置与引导。普通文件模式不需要桌面。
 - `new --out` 成功写入后，同一配置下运行中的桌面先保存当前草稿，再打开新工程。tests/desktop-session.ts 覆盖从首页打开、从关闭了自动草稿与视图跟随的工程切换、引导结束后切换，以及恢复切换前的草稿。
+- `desktop` 请求通过目录变更唤醒窗口，tests/desktop-session.ts 验证通知和实际应答。写回工程时立即检查已登记的版本，tests/sync.js 验证安装版的自动打开、同步、冲突保护、撤销与重启。单次编辑仍整批应用。
 - `skill read` 可读内置说明。导入预检与重复保护、组操作、selection 多选、track.voice 换声、samples usage 影响范围、演出锁定和刻度换算均有独立测试。文件历史与窗口历史分别管理。
 - 底栏的 CLI 文字左侧有状态灯。悬停或键盘聚焦可查看状态说明，减弱动效时执行中的状态灯保持常亮。
 

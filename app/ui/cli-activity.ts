@@ -60,8 +60,12 @@ let since = 0,
   versionPending = false,
   switching = false;
 let familySession: string | undefined;
-window.desktop.onProjects?.(() => {
-  if (following) versionPending = true;
+let requested = false;
+window.desktop.onProjects?.((open) => {
+  if (open || !following) return;
+  versionPending = true;
+  requested = true;
+  void poll();
 });
 function liveLocal() {
   return local && Date.now() - local.updatedAt < 4200 && state.p?.revision === localRevision
@@ -355,6 +359,7 @@ async function followVersion(id: string) {
 }
 async function poll() {
   if (!project || busy || studio.hidden || !window.desktop?.cliActivity) return;
+  requested = false;
   const id = project;
   busy = true;
   try {
@@ -375,6 +380,7 @@ async function poll() {
     }
   } finally {
     busy = false;
+    if (requested) void poll();
   }
 }
 mount();

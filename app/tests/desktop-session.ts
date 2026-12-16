@@ -78,7 +78,11 @@ try {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.locator('#recent [data-a^="recent:"]').first().click();
   await page.locator('#grid').waitFor();
+  await page.evaluate(() => {
+    window.desktop.onDesktopRequest(() => { document.body.dataset.cliWake = 'yes'; });
+  });
   const current = desktop('status');
+  await page.waitForSelector('body[data-cli-wake="yes"]');
   assert.equal(current.connected, true);
   assert.equal(current.dirty, false);
   assert.equal(current.revision, source.revision);

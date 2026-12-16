@@ -83,9 +83,11 @@ async function apply(data) {
   tip(describe(old, q) + ' · 可撤销');
 }
 
+let requested = false;
 async function poll() {
   const current = state.p;
   if (!current || busy || blocked()) return;
+  requested = false;
   busy = true;
   try {
     const data = await window.desktop.changes(current.id);
@@ -107,6 +109,7 @@ async function poll() {
     }
   } finally {
     busy = false;
+    if (requested) void poll();
   }
 }
 $('#sync-copy').onclick = async () => {
@@ -124,6 +127,10 @@ $('#sync-read').onclick = async () => {
     busy = false;
   }
 };
-// A stat of just the active file also covers atomic replacements and external editors
-// that do not register with RSNote. The main process reads bytes only on change.
+// React to committed CLI writes immediately. Keep the stat fallback for external editors.
+window.desktop?.onProjects?.((open) => {
+  if (open || !state.p) return;
+  requested = true;
+  void poll();
+});
 setInterval(poll, 650);

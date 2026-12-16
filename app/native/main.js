@@ -135,7 +135,9 @@ handle('draft', (data) => drafts.write(data));
 handle('recent', (removed) => library.list(removed === true));
 handle('read', (id) => library.open(id));
 handle('remember', (id, path) => library.attach(id, path));
-handle('desktop-session', desktopInbox(profile));
+handle('desktop-session', desktopInbox(profile, () => {
+  if (ready && !win.isDestroyed()) win.webContents.send('desktop-request');
+}));
 handle('cli-version', (id, since, session) => library.followVersion(id, since, session));
 handle('cli-activity', (id) => readCliActivity(profile, library.links.get(id)?.path));
 handle('changes', (id) => library.changes(id));

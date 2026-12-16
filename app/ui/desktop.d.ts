@@ -6,6 +6,7 @@ declare global {
       cliVersion(id: string, since: number, session?: string): Promise<{project: any; file:string; at:number; session?:string} | undefined>;
       cliActivity(id: string): Promise<import('../domain/cli-activity.ts').CliActivity[]>;
       onProjects(fn: (open?: string) => void): void;
+      onDesktopRequest(fn: () => void): void;
       recent(removed?: boolean): Promise<Array<{ id: string; draft?: boolean }>>;
       platform: NodeJS.Platform;
       desktopSession(reply?: unknown): Promise<{id:string;deadline:number;request:{action:string;revision?:string;options:any}}|undefined>;

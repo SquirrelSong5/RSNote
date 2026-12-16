@@ -1,3 +1,4 @@
+import { watch } from 'node:fs';
 import { mkdir, readdir, readFile, unlink, lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { atomic } from './storage.js';
@@ -16,14 +17,15 @@ export async function askDesktop(profile: string, request: Request): Promise<any
     id = crypto.randomUUID();
   const input = join(dir, id + '.request'),
     output = join(dir, id + '.reply');
-  const deadline = Date.now() + (request.action === 'status' ? 2000 : ttl);
+  const started = Date.now();
+  const deadline = started + (request.action === 'status' ? 2000 : ttl);
   const body = JSON.stringify({ request, deadline });
   if (Buffer.byteLength(body) > 1048576) throw Error('桌面请求超过 1 MiB，请分批处理');
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await atomic(input, body);
   try {
     while (Date.now() < deadline) {
-      await pause(70);
+      await pause(Date.now() - started < 200 ? 12 : 70);
       let raw: string;
       try {
         raw = await readFile(output, 'utf8');
@@ -42,8 +44,16 @@ export async function askDesktop(profile: string, request: Request): Promise<any
   }
 }
 
-export function desktopInbox(profile: string) {
+export function desktopInbox(profile: string, wake?: () => void) {
   const dir = root(profile);
+  if (wake) {
+    void mkdir(dir, { recursive: true, mode: 0o700 }).then(() => {
+      const watcher = watch(dir, { persistent: false }, (_, name) => {
+        if (!name || name.endsWith('.request')) wake();
+      });
+      watcher.on('error', () => watcher.close());
+    }).catch(() => { /* Renderer polling remains available. */ });
+  }
   let pending: { id: string; deadline: number } | undefined;
   return async function exchange(reply?: { id: string; response: Reply }) {
     const now = Date.now();
