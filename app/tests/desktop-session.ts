@@ -232,11 +232,19 @@ try {
   const blockedDraft = file(`drafts/${beforeFailure.id}.rsn`);
   mkdirSync(blockedDraft);
   try {
-    const failure = page.waitForEvent('dialog');
+    // Capture the expected alert in the renderer. Packaged Electron may also
+    // dispatch it to a native dialog before Playwright can dismiss it.
+    await page.evaluate(() => {
+      const original = window.alert;
+      window.alert = (message) => {
+        window.alert = original;
+        document.body.dataset.draftAlert = String(message);
+      };
+    });
     const failedSwitch = join(outside, 'failed-switch.rsn');
     cli(['new', '--game', '26.1.2', '--out', failedSwitch]);
-    assert.match((await failure).message(), /^草稿写入失败/);
-    assert.match(errors.pop(), /^草稿写入失败/);
+    await page.waitForFunction(() => !!document.body.dataset.draftAlert);
+    assert.match(await page.locator('body').getAttribute('data-draft-alert'), /^草稿写入失败，请另存工程/);
     await opened('CLI 首页打开');
     assert.equal(desktop('status').id, beforeFailure.id);
     assert.ok(existsSync(failedSwitch));
