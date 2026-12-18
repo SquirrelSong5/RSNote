@@ -5,6 +5,12 @@ description: 使用本机 rsnote CLI 创作和建造 Minecraft 红石音乐、�
 
 # RSNote 编曲
 
+## 桌面开着，优先改当前窗口
+
+1. 编曲前先用 `rsnote desktop status --json` 核对工程名、id 和 revision。只要桌面已打开目标工程，默认用 `rsnote desktop edit --revision REV --ops "ops.json" --json`，包括 Python 生成的批量操作。直接在窗口里改，可撤销，尚未保存到文件。
+2. 只有桌面没开，或用户明确要求在后台同时修改多个文件，才用文件编辑 `rsnote edit --in-place`。用户给了路径、工程刚由 CLI 新建、跟随视图关闭，都不等于要求后台改文件。
+3. 新建或导入后重新核对窗口，确认已切到目标再继续。窗口仍在首页、开着别的工程、超时或版本冲突时，重读状态，核对已生效的内容。不要擅自改别的工程、写回磁盘旧稿或另建版本。当前窗口不支持的操作先说明限制。
+
 ## 从创作意图开始
 
 - **空白原创**　先约定用途、气氛、游戏版本和限制。写一个能复述的动机，留出停顿，下一句保留节奏、改变落音。先听旋律，再加低音支点、和声与节奏。歌词可以帮助分句，不能唯一确定曲调。用户要先听一版时交短样和具体试听位置，按反馈修改或从采用版续写。已要求完整作品时可逐段完成。
@@ -16,8 +22,7 @@ description: 使用本机 rsnote CLI 创作和建造 Minecraft 红石音乐、�
 ## 接着改同一份工程
 
 - “继续”“改这版”“加一轨”都沿用已选工程的最新内容。新曲只建一次工作文件，逐段写回。多个版本以用户指定或上次采用的那份为准，不能按文件名、修改时间猜，也不要回到底稿重做。只读或仅试听时不写工程。
-- **改当前窗口**　先用 `rsnote desktop status --json` 核对工程、选区和 revision。用 `rsnote desktop edit --revision REV --ops "ops.json" --json` 直接改正在看的谱，之后重读状态。可用 desktop undo/redo 撤销或重做。这些修改留在窗口，未保存到磁盘。窗口断开、目标改变或有未保存内容时，不要改写磁盘旧谱来代替窗口操作。
-- **改指定文件**　对本次创建或用户指定直接修改的工作文件，先 inspect，再对同一路径用 `--in-place --revision REV`。若用户要保留原件或仅把源文件当素材，首次需要落盘时用 `--out` 创建一份工作稿，后续都改这份。只在用户要求分版、确需独立对照或命令仅支持另存时另建工程，先查子命令帮助。用户要求只改这一版时，遇到只能另存的步骤先说明限制，不要擅自分版。
+- **离线或后台多文件**　先 inspect，再用对应文件的 `--in-place --revision REV`。要保留原件时只建立一份工作稿。同一工程串行修改。
 - **每轮重新读版本**　REV 取自这次读取的 revision。一个乐句的相关操作可合成一组，写完核对结果再继续。同一工程串行写入。遇到冲突或超时，重读目标和已生效的改动，重新判断还需改什么，不要强行重试或改名另存。
 
 ## 桌面端跟随
@@ -37,6 +42,14 @@ desktop view 可定位。确需导出未保存内容时用 desktop snapshot --re
 - 读谱用 `rsnote inspect "demo.rsn" --json`。记下 revision、音轨和片段。指定 --track 获取音符。仅需底层结构时才用 --full，可能含大段原曲数据。查找最近工程用 `rsnote projects list --search "曲名" --json`，按 path 读文件。取回未导出的草稿用 drafts 查 ID，再用 recover ID --out 新.rsn 导出副本。
 - 要交给桌面端继续编辑，用 `rsnote projects add "demo.rsn"` 登记已有文件，或用 `rsnote projects draft "demo.rsn"` 创建独立草稿。仅经明确要求才用 projects forget 文件ID --confirm 移除最近记录，文件和草稿均保留。
 
+## 写完看回执
+
+先读本次命令的 `diagnostics`。它检查整份工作稿，预演只检查拟写入结果。无需拆分提交或每次再跑体检。旧版没有该字段时也要留意顶层 `missingRecordings`。
+
+- `missingRecordings` 表示缺匹配录音。按 `firstMissing` 核对音高、奏法、力度和时长。整轨换声用 `track.voice`，先用 `samples usage` 核对共用音色的轨。别擅自改成合成音。
+- `output` 是当前游戏发声方案的限制，按需查 `rsnote build sound "工作稿.rsn" --json`。`notices` 只作提醒，`recording-tail` 表示录音和谱面时长不同，不能据此判定漏音。
+- `facts` 是谱面记录，`listen` 是试听建议。按 `examples` 的轨号、刻和音符 ID 对照原曲，只修授权范围内能确认的问题，用下一次回执复核。不要为消除提示删音、移调或改节奏。需要详情或遇到 `unavailable` 时再查 `rsnote adapt health "工作稿.rsn" --json`。
+
 ## 创作和校验
 
 1. 从空白工程、小样或导入素材开始。新建工程必须指定 --game，先确认用户目标 Java 版本。工程保存游戏版本，未缓存时用合成试听。默认空白有一条轨。用 `rsnote voices` 查音色 ID、索引和底座，用 `rsnote schema` 查操作及允许字段。音轨、片段、标记序号从 1 开始，音符字段 i 和触发字段 r 从 0 开始。t 为红石刻（每刻 0.1 秒），note.add 的 midi（0 到 127）和 k（相对乐器调音值）二选一，纯原版要求 k 为 0 到 24，a 为音量 0 到 1。范围含起点不含终点。
@@ -47,6 +60,8 @@ desktop view 可定位。确需导出未保存内容时用 desktop snapshot --re
 6. 本机默认来源和缓存列表见 `rsnote assets status`。用 `rsnote assets status 26.1.2` 检查指定版本的试听来源、资源包格式和缺失支撑材质。允许联网时用 assets list 查询正式版，用 assets cache 26.1.2 补齐缓存，可能下载客户端 JAR 提取贴图。仅需切换旧工程默认来源时才用 assets use。已有工程改目标版本用 edit 的 project.gameVersion。
 
 ## 命令示例
+
+桌面上已打开这首曲子时，下面的 score.json 直接交给 `rsnote desktop edit --revision REV --ops "score.json" --json`。下文的文件写入示例仅用于离线或明确要求的后台多文件任务。
 
 以下各段独立使用。把示例文件名和音轨替换为用户指定的输入。
 
@@ -106,7 +121,7 @@ rsnote import "校对.mid" --into "ref.rsn" --track 1 --voice flute --revision R
 rsnote adapt health "ref.rsn"
 ```
 
-下例中 samples add 写回已选工作稿。cues 和 stage 的示例使用仅支持另存的命令。samples 会替换整个音色槽。使用本地单音，或用 samples catalog 查看公共采样，下载需授权。独立音频用 cues，电子音效选 effect。每次编辑后按 list 返回的序号操作。
+下例中 samples add 写回已选工作稿。cues 和 stage 的示例使用仅支持另存的命令。同槽音轨共享采样。添加逐键实录时按层合并，替换已有层需 --replace。使用本地单音，或用 samples catalog 查看公共采样，下载需授权。独立音频用 cues，电子音效选 effect。每次编辑后按 list 返回的序号操作。
 
 ```sh
 rsnote inspect "song.rsn" --json

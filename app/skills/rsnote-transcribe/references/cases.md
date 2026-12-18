@@ -2,7 +2,7 @@
 
 ## 在同一句上比较
 
-先重开当前接受版。下面沿用 [选轨示例](scoring.md) 的 lead.rsn，假设第 1 轨在第 0 刻有起音，确认后把 REV 换成其 revision。先听原句，再只改一个因素。需要听采样衰减时把范围向前后扩展，输出文件名保持不同。
+桌面已打开目标工程时，用 `desktop status` 核对版本、`desktop edit` 修改、`desktop undo` 回退。下面的文件写入示例限离线或用户明确要求的后台多文件任务。下面沿用 [选轨示例](scoring.md) 的 lead.rsn，假设第 1 轨在第 0 刻有起音，确认后把 REV 换成其 revision。先听原句，再只改一个因素。需要听采样衰减时把范围向前后扩展，输出文件名保持不同。
 
 ```sh
 rsnote inspect "lead.rsn" --track 1 --start 0 --end 24 --json
