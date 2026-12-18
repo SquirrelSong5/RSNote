@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { activityProject, activityScope } from './activity.ts';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { resolve, extname, join } from 'node:path';
@@ -108,9 +109,9 @@ async function processed(p: Score, speed: number, pitch: number) {
   return { name: p.ref.name, proxy: true, data: Buffer.from(wave(result)).toString('base64') };
 }
 type Results = {
-  health: ReturnType<typeof health> & { tempo: ReturnType<typeof suggest> };
+  health: ReturnType<typeof health> & ReturnType<typeof writeDiagnostics> & { tempo: ReturnType<typeof suggest> };
 };
-type Saved = Change & { out: string | null; dryRun: boolean };
+type Saved = Change & ReturnType<typeof writeDiagnostics> & { out: string | null; dryRun: boolean };
 export function run(args: ['--help']): Promise<string>;
 export function run<T extends keyof Results>(
   args: [T, ...string[]],
@@ -138,7 +139,10 @@ export async function run(
     throw Error('起止刻无效');
   if(v.phrases&&v.fold) throw Error('--fold 与 --phrases 不能同时使用');
   const result: Change = { revision: p.revision };
-  if (cmd === 'health') return { ...result, ...health(p), tempo: suggest(p) };
+  if (cmd === 'health') {
+    const report = health(p);
+    return { ...result, ...report, tempo: suggest(p), ...writeDiagnostics(p, report) };
+  }
   if (v.out && v['dry-run']) throw Error('请仅指定 --out 或 --dry-run');
   if (cmd === 'import') {
     const raw = load(v.file),
@@ -190,5 +194,6 @@ export async function run(
     revision: doc.project.revision,
     dryRun: !!v['dry-run'],
     out: v['dry-run'] ? null : save(v.out, '.rsn', data),
+    ...writeDiagnostics(doc.project),
   };
 }

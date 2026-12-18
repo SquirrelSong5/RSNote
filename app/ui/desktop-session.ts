@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { groupName, toggleGroup } from './groups.js';
 import { recordingWarnings } from '../domain/recording-layers.ts';
 import { state as s } from './session.js';
@@ -164,6 +165,7 @@ async function execute({
   else if (action === 'undo' || action === 'redo') {
     if (!(action === 'undo' ? s.historyList : s.future).length) throw Error('没有可恢复的修改');
     await undo(action === 'redo');
+    return { ...status(), ...writeDiagnostics(s.p) };
   } else if (action === 'edit') {
     if (!Array.isArray(o) || o.some((op) => op?.op === 'view'))
       throw Error('编曲请提供操作数组，视图使用 desktop view');
@@ -198,7 +200,8 @@ async function execute({
     s.sel = [];
     s.edit = null;
     changed();
-    return { ...status(), ...recordingWarnings(project) };
+    const warnings = recordingWarnings(project);
+    return { ...status(), ...warnings, ...writeDiagnostics(project, undefined, warnings) };
   } else throw Error('未知桌面操作');
   return status();
 }

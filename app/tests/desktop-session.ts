@@ -243,10 +243,13 @@ try {
   const notes = [{ op: 'note.add', track: 1, t: 0, midi: 60, a: 0.8, articulation: 'natural' }];
   const write = cli(['edit', imported, '--revision', audioDoc.revision, '--in-place', '--ops', '-'], notes);
   assert.equal(write.missingRecordings[0].missing, 1);
+  assert.equal(write.diagnostics.missingRecordings, 1);
   await page.waitForFunction(() => document.querySelector('[data-a="mode:mix"]')?.getAttribute('aria-pressed') === 'true');
   await page.locator('[data-a="mode:ref"]').click();
   const live = cli(['desktop', 'edit', '--revision', write.revision, '--ops', '-'], [{ ...notes[0], t: 4 }]);
   assert.equal(live.missingRecordings[0].missing, 2);
+  assert.equal(live.diagnostics.missingRecordings, 2);
+  assert.equal(desktop('status').diagnostics, undefined);
   assert.equal(await monitor(), 'mode:ref');
 
   await page.locator('#studio [data-a="home"]').click();

@@ -4,6 +4,8 @@
 
 ## 桌面与批量编辑验证
 
+- [写入后的体检](命令行.md#写入后的体检)随工程写入、预演、撤销和重做返回。覆盖文件及当前窗口的缺录音、谱面和输出诊断，验证失败与普通只读命令沿用原格式。见 `tests/cli-coverage.test.ts`、`tests/desktop-session.ts` 和 `tests/write-diagnostics.test.ts`。
+
 - `desktop status/snapshot/view/edit/undo/redo/settings/shortcuts/guide` 使用同一用户配置。tests/desktop-session.ts 在隐藏 Electron 中运行 CLI，核对选区、未保存副本、版本冲突、撤销重做、设置与引导。普通文件模式不需要桌面。
 - `new --out` 成功写入后，同一配置下运行中的桌面先保存当前草稿，再打开新工程。tests/desktop-session.ts 覆盖从首页打开、从关闭了自动草稿与视图跟随的工程切换、引导结束后切换，以及恢复切换前的草稿。
 - `desktop` 请求通过目录变更唤醒窗口，tests/desktop-session.ts 验证通知和实际应答。写回工程时立即检查已登记的版本，tests/sync.js 验证安装版的自动打开、同步、冲突保护、撤销与重启。单次编辑仍整批应用。

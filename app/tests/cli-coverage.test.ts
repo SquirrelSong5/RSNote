@@ -193,7 +193,11 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     const doctor = run(['doctor']);
     assert.ok(doctor.skills.every((s: { path: string }) => s.path.startsWith(home)));
     assert.equal(run(['skill', 'status']).status, 'missing');
-    assert.match(run(['skill','read']).files['SKILL.md'],/RSNote/);
+    for (const name of ['rsnote', 'rsnote-transcribe']) {
+      const skill = run(['skill','read','--name',name]).files['SKILL.md'];
+      assert.match(skill, /桌面开着，优先改当前窗口[\s\S]*desktop status --json[\s\S]*desktop edit --revision[\s\S]*后台同时修改多个文件/);
+      assert.match(skill, /diagnostics[\s\S]*missingRecordings[\s\S]*listen/);
+    }
     assert.deepEqual(run(['desktop','status']),{connected:false});
     run(['desktop','edit','--ops','-'],/revision/,'[]');
     run(['assets', 'status']);
@@ -205,6 +209,7 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     // 新建、编辑、读写一致与版本锁
     assert.equal(run(['new', '--game', '26.1.2', '--template', 'sample', '--dry-run']).out, null);
     const a = run(['new', '--game', '26.1.2', '--name', '覆盖', '--out', f('a.rsn')]);
+    assert.equal('diagnostics' in a, false);
     json('ops.json', [
       { op: 'clip.add', track: 1, start: 0, end: 40 },
       ...[0, 4, 8, 12].map((t) => ({ op: 'note.add', track: 1, t, midi: 60 + t, a: 0.8 })),
@@ -212,7 +217,8 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     ]);
     run(['edit', f('a.rsn'), '--ops', f('ops.json'), '--revision', 'stale', '--dry-run'], /版本/);
     json('bad.json', [{ op: 'note.add', track: 9, t: 0, k: 1 }]);
-    run(['edit', f('a.rsn'), '--ops', f('bad.json'), '--out', f('bad.rsn')], /./);
+    const failedEdit = run(['edit', f('a.rsn'), '--ops', f('bad.json'), '--out', f('bad.rsn')], /./);
+    assert.equal('diagnostics' in failedEdit, false);
     assert.ok(!existsSync(f('bad.rsn')));
     run(['edit', f('a.rsn'), '--ops', f('ops.json'), '--revision', a.revision, '--out', f('b.rsn')]);
     const b = run(['inspect', f('b.rsn'), '--track', '1']);
@@ -283,14 +289,28 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     // 原位修改、撤销重做、草稿和最近工程
     const copy = readFileSync(f('b.rsn'));
     writeFileSync(f('inplace.rsn'), copy);
-    json('rename.json', [{ op: 'project', name: '原位' }]);
-    run(['edit', f('inplace.rsn'), '--ops', f('rename.json'), '--in-place', '--revision', b.revision]);
-    run(['undo', f('inplace.rsn'), '--out', f('undo.rsn')]);
+    json('rename.json', [
+      { op: 'project', name: '原位' },
+      { op: 'note.set', track: 1, start: 0, end: 1, articulation: 'natural' },
+    ]);
+    const editArgs = ['edit', f('inplace.rsn'), '--ops', f('rename.json'), '--in-place', '--revision', b.revision];
+    const dryEdit = run([...editArgs, '--dry-run']);
+    assert.equal(dryEdit.dryRun, true);
+    assert.equal(dryEdit.out, null);
+    assert.equal(dryEdit.diagnostics.missingRecordings, 1);
+    assert.deepEqual(readFileSync(f('inplace.rsn')), copy);
+    const written = run(editArgs);
+    assert.equal(written.dryRun, false);
+    assert.equal(written.diagnostics.missingRecordings, 1);
+    assert.equal(written.missingRecordings[0].missing, 1);
+    assert.equal(typeof written.tracks, 'number');
+    const undone = run(['undo', f('inplace.rsn'), '--out', f('undo.rsn')]);
+    assert.equal(undone.diagnostics?.missingRecordings, undefined);
     assert.equal(run(['inspect', f('undo.rsn')]).project, '覆盖');
     const history=run(['history',f('inplace.rsn')]);
     assert.equal(history.undo[0].revision,b.revision);
     run(['undo',f('inplace.rsn'),'--steps','1','--in-place','--revision',history.revision]);
-    run(['redo', f('inplace.rsn'), '--dry-run']);
+    assert.equal(run(['redo', f('inplace.rsn'), '--dry-run']).diagnostics.missingRecordings, 1);
     run(['restore',f('inplace.rsn'),'--to',history.revision,'--out',f('restore.rsn')]);
     assert.equal(run(['inspect',f('restore.rsn')]).project,'原位');
     run(['projects', 'add', f('b.rsn')]);
@@ -663,9 +683,19 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     json('bad-layers.json', [{ ...layer('tone.wav', 'staccato', [0, 1]), root: 200 }]);
     run(['samples', 'map', f('b.rsn'), '--file', f('bad-layers.json'), '--dry-run'], /第 1 项无效 · root/);
     const mapped = run(['samples', 'map', f('b.rsn'), '--file', f('layers.json'), '--out', f('ml2.rsn')]);
+    assert.equal(mapped.diagnostics.missingRecordings, 4);
     assert.equal(mapped.missingRecordings[0].missing, 4);
     assert.equal(mapped.missingRecordings[0].firstTick, 0);
-    assert.equal(run(['inspect', f('ml2.rsn'), '--track', '1', '--end', '4']).missingRecordings[0].missing, 1);
+    const sampleInspection = run(['inspect', f('ml2.rsn'), '--track', '1', '--end', '4']);
+    assert.equal(sampleInspection.missingRecordings[0].missing, 1);
+    assert.equal('diagnostics' in sampleInspection, false);
+    assert.equal('diagnostics' in run(['inspect', f('ml2.rsn'), '--full']), false);
+    assert.equal(run(['adapt', 'health', f('ml2.rsn')]).diagnostics.missingRecordings, 4);
+    const trial = run(['adapt', 'loop', f('ml2.rsn'), '--start', '0', '--end', '5', '--dry-run']);
+    assert.equal(trial.dryRun, true);
+    assert.equal(trial.out, null);
+    assert.equal(trial.diagnostics.missingRecordings, 4);
+    assert.equal(run(['inspect', f('ml2.rsn')]).revision, mapped.revision);
     assert.equal(run(['inspect', f('b.rsn')]).missingRecordings, undefined);
     assert.equal(run(['samples', 'list', f('ml2.rsn')]).length, 2);
     run(['samples', 'preview', f('ml2.rsn'), '--voice', 'harp', '--midi', '60', '--velocity', '0.9', '--articulation', 'sustain', '--duration-ms', '300']);
@@ -869,11 +899,15 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
       { op: 'note.add', track: 1, t: 7, midi: 60 },
       { op: 'note.add', track: 1, t: 9, midi: 74 },
     ]);
-    run(['edit', f('a.rsn'), '--ops', f('health.json'), '--out', f('health.rsn')]);
+    const healthWrite = run(['edit', f('a.rsn'), '--ops', f('health.json'), '--out', f('health.rsn')]);
     const health = run(['adapt', 'health', f('health.rsn')]);
     const melody = run(['inspect', f('health.rsn'), '--track', '1']).notes;
     assert.equal(health.counts['短时大跳'], 1);
     const leap = health.issues[0];
+    assert.equal(healthWrite.diagnostics.listen, 1);
+    assert.equal(healthWrite.diagnostics.examples[0].noteId, leap.noteId);
+    assert.equal(healthWrite.diagnostics.examples[0].reason, leap.reason);
+    assert.equal(leap.level, 'listen');
     assert.deepEqual([leap.type, leap.t, leap.track, leap.noteId, leap.category], [
       '短时大跳', 9, 1, melody[1].id, '建议',
     ]);

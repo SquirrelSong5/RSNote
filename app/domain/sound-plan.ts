@@ -61,7 +61,17 @@ export type SoundPlan = {
     heads: number;
   };
 };
-export type SoundIssue = CircuitIssue & { fix?: string };
+export type SoundIssue = CircuitIssue & { fix?: string; detail?: string };
+
+function recordingLength(recorded: number, written: number) {
+  const seconds = (ms: number) => Number((ms / 1000).toFixed(2));
+  return {
+    reason: `谱面写了 ${seconds(written)} 秒，录音长 ${seconds(recorded)} 秒`,
+    advice: recorded > written
+      ? '录音会继续响到自然结束。如果想让尾音提前收住，可对独立头颅实录开启「按音符时长淡出」。'
+      : '录音会先结束。想让声音持续到音符末尾，可以换一段更长的录音。',
+  };
+}
 export type Trigger = CircuitProject['tracks'][number]['clips'][number]['ns'][number] & {
   r: number;
 };
@@ -164,7 +174,7 @@ export function mapSounds(
 ): SoundPlan {
   if (q.buildSoundScheme) return mapScheme(q, q.buildSoundScheme, hits);
   const events = hits.map(emptySound);
-  const issues: CircuitIssue[] = [];
+  const issues: SoundIssue[] = [];
   const plan: SoundPlan = { range, ...(soundMode !== 'legacy' ? { soundMode } : {}), events, issues };
   const report = (
     e: SoundEvent,
@@ -177,6 +187,7 @@ export function mapSounds(
     if (code === 'target' || code === 'recording-target') path = '$.gameVersion';
     if (code === 'recording-mode') path = '$.buildSoundMode';
     issues.push({
+      detail: text,
       level,
       code,
       t,
@@ -329,6 +340,7 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
     const { r, t, noteId } = e;
     issues.push({
       level, code, r, t, noteId, path: paths.get(noteId) ?? '$.tracks[' + r + '].clips', fix,
+      detail: `${reason}。 ${fix}`,
       message: `第 ${r + 1} 轨 · 第 ${t} 刻 · ${voices[e.i].name} MIDI ${e.midi} · ${reason}。 ${fix}`,
     });
   }
@@ -408,10 +420,12 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
     e.recording = { key: sampleKey(sample), sha256: hash, layer: sample.layer };
     e.durationMs = request.durationMs;
     e.sampleTarget = e.midi;
-    if (q.buildRelease !== 'exact' && e.durationMs !== undefined && sample.recordedDurationMs !== undefined &&
-        Math.round(sample.recordedDurationMs) !== e.durationMs)
-      report(e, 'recording-tail', `录音自然音尾 ${sample.recordedDurationMs} ms，谱面请求 ${e.durationMs} ms`,
-        '可使用按刻收音设置控制超出的音尾。', 'warning');
+    if (e.durationMs !== undefined && sample.recordedDurationMs !== undefined &&
+        (q.buildRelease !== 'exact' || sample.recordedDurationMs < e.durationMs) &&
+        Math.round(sample.recordedDurationMs) !== e.durationMs) {
+      const { reason, advice } = recordingLength(sample.recordedDurationMs, e.durationMs);
+      report(e, 'recording-tail', reason, advice, 'warning');
+    }
     const pitches = recordingPitches.get(hash) ?? new Set<number>();
     pitches.add(e.midi);
     recordingPitches.set(hash, pitches);
@@ -587,8 +601,10 @@ function mapRecordings(
     if (declaredPitch.has(sample.sha256) && declaredPitch.get(sample.sha256) !== e.midi)
       inconsistent.add(sample.sha256);
     declaredPitch.set(sample.sha256, e.midi);
-    if (e.durationMs !== undefined && sample.recordedDurationMs !== undefined && Math.round(sample.recordedDurationMs) !== e.durationMs)
-      report(e, 'recording-tail', `录音自然音尾 ${sample.recordedDurationMs} ms，谱面请求 ${e.durationMs} ms。`, 'warning');
+    if (e.durationMs !== undefined && sample.recordedDurationMs !== undefined && Math.round(sample.recordedDurationMs) !== e.durationMs) {
+      const { reason, advice } = recordingLength(sample.recordedDurationMs, e.durationMs);
+      report(e, 'recording-tail', `${reason}。${advice}`, 'warning');
+    }
     const group = groups.get(sample.sha256) ?? { i: e.i, hash: sample.sha256, notes: [] };
     group.i = Math.min(group.i, e.i);
     group.notes.push(e);

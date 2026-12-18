@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -191,7 +192,7 @@ export async function run(args: string[]) {
     delete q.buildRule;
     delete q.buildSpatial;
     q.revision = uid();
-    return { ...save(serialize(doc)), outputRevision: q.revision };
+    return { ...save(serialize(doc)), outputRevision: q.revision, ...writeDiagnostics(q) };
   }
   const rule = readLayoutInput(v.rule ? json(v.rule) : q.buildSpatial ?? q.buildRule);
   if ('modules' in rule) {
@@ -206,5 +207,5 @@ export async function run(args: string[]) {
   if (!info.valid)
     throw Object.assign(Error('规则无法应用，请检查 issues'), { issues: info.issues });
   q.revision = uid();
-  return { ...info, ...save(serialize(doc)), outputRevision: q.revision };
+  return { ...info, ...save(serialize(doc)), outputRevision: q.revision, ...writeDiagnostics(q) };
 }

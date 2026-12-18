@@ -14,12 +14,11 @@ import { planJSON, planManifest } from '../ui/engineering-data.ts';
 import { unzipSync } from 'fflate';
 
 import type { TestContext } from 'node:test';
-import type { Block, Plan, layers } from '../cli/build-plan.ts';
+import type { Plan, layers } from '../cli/build-plan.ts';
 type Result = Partial<Plan> & {
   valid?: boolean;
   blockCount?: number;
   counts?: Record<string, number>;
-  diagnostics?: { block?: Block }[];
   layers?: ReturnType<typeof layers>;
   tiles?: { x: number; out: string }[];
   custom?: string[];
@@ -421,7 +420,8 @@ test('plan round trip, physical diff and fresh diagnostics for edited plans', as
   p.blocks.find((b) => b.id === 'note_block').props.note = '0';
   p.materials.stone++;
   writeFileSync(out, JSON.stringify(p));
-  const d = await run(['diagnose', out]);
+  const d = await command(['diagnose', out]);
+  assert.ok(typeof d === 'object' && 'diagnostics' in d && 'counts' in d);
   assert.equal(d.valid, false);
   assert.ok(d.counts.error >= 2);
   assert.ok(d.diagnostics.some((i) => i.block?.id === 'note_block'));

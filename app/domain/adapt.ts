@@ -1,6 +1,9 @@
 import {
   clamp,
   groupNotes,
+  pitch,
+  fmt,
+  voice,
   midi,
   note,
   track,
@@ -349,19 +352,19 @@ export function adaptScore(
   return { project: q, stats };
 }
 
-const reasons = {
-  同轨同键重合: ['技术问题', '同一轨的多个音在同一刻占用同一键位'],
-  长音截断: ['技术问题', '片段边界或同键的后一个音截短了延音'],
-  零力度: ['技术问题', '力度为零，播放时听不到这个音'],
-  '起音偏差超过 35 ms': ['建议', '原起音与当前刻位相差超过 35 毫秒，可试听节奏'],
-  短时大跳: ['建议', '3 刻内跳进超过八度，可检查八度分配'],
-  '同刻超过 8 次触发': ['建议', '包含延音触发，建议试听是否过密'],
+const levels = {
+  同轨同键重合: 'fact',
+  长音截断: 'fact',
+  零力度: 'fact',
+  '起音偏差超过 35 ms': 'listen',
+  短时大跳: 'listen',
+  '同刻超过 8 次触发': 'listen',
 } as const;
 
 type HealthNote = Pick<ScoreNote, 'id' | 't' | 'k' | 'i'>;
 type HealthDetail =
   | { kind: 'overlap'; note: HealthNote; other: HealthNote }
-  | { kind: 'tail'; note: HealthNote; requestedTicks: number; actualTicks: number }
+  | { kind: 'tail'; note: HealthNote; requestedTicks: number; actualTicks: number; cause: 'clip' | 'sameKey' }
   | { kind: 'silent'; note: HealthNote }
   | { kind: 'timing'; note: HealthNote; offsetMs: number }
   | { kind: 'leap'; from: HealthNote; to: HealthNote; semitones: number }
@@ -369,75 +372,128 @@ type HealthDetail =
 
 const healthNote = ({ id, t, k, i }: HealthNote): HealthNote => ({ id, t, k, i });
 
+function healthReason(d: HealthDetail, noteId: string) {
+  const label = (n: HealthNote) => drum(n.i) && n.k >= 0 && n.k <= 24 ? `调音 ${n.k}` : pitch(n.k, n.i);
+  const seconds = (ticks: number) => (ticks / 10).toFixed(1);
+  switch (d.kind) {
+    case 'overlap':
+      return `${voice[d.note.i]}的两个 ${label(d.note)} 同时起音`;
+    case 'silent':
+      return `${label(d.note)} 的力度为 0，播放时听不到`;
+    case 'tail':
+      return `${label(d.note)} 的长音保留了 ${seconds(d.actualTicks)} 秒，原设 ${seconds(d.requestedTicks)} 秒，${d.cause === 'clip' ? '到达片段末尾' : '同键有另一个音起音'}`;
+    case 'timing':
+      return `${label(d.note)} 的原起音比格线${d.offsetMs < 0 ? '早' : '晚'} ${Math.abs(d.offsetMs)} 毫秒`;
+    case 'leap':
+      return `${seconds(d.to.t - d.from.t)} 秒内从 ${label(d.from)} ${d.semitones > 0 ? '向上' : '向下'}跳到 ${label(d.to)}，相差 ${Math.abs(d.semitones)} 个半音`;
+    case 'density': {
+      const anchor = d.triggers.find(hit => hit.id === noteId);
+      const pitches = [...new Set([label(anchor), ...d.triggers.filter(hit => hit.track === anchor.track).map(label)])];
+      return `同一刻触发 ${d.count} 次（含延音），本轨有 ${pitches.slice(0, 3).join('、')}${pitches.length > 3 ? ' 等音' : ''}`;
+    }
+  }
+}
+
 export function health(p: Score) {
-  const issues: {
-      type: string;
-      t: number;
-      track: number;
-      noteId: string;
-      category: string;
-      reason: string;
-      tracks?: number[];
-      detail: HealthDetail;
-    }[] = [],
+  type Finding = {
+    type: string;
+    t: number;
+    track: number;
+    noteId: string;
+    category: string;
+    level: 'fact' | 'listen';
+    trackName: string;
+    muted: boolean;
+    time: string;
+    tracks?: number[];
+    detail: HealthDetail;
+  };
+  const facts: Finding[] = [], suggestions: Finding[] = [],
     counts: Record<string, number> = {},
     density = new Map<number, number>();
   function issue(
-    type: keyof typeof reasons, t: number, track: number, noteId: string, detail: () => HealthDetail,
+    type: keyof typeof levels, t: number, track: number, noteId: string, detail: () => HealthDetail,
   ) {
     counts[type] = (counts[type] || 0) + 1;
-    if (issues.length >= 100) return;
-    const [category, reason] = reasons[type];
-    issues.push({ type, t, track, noteId, category, reason, detail: detail() });
+    const level = levels[type];
+    const list = level === 'fact' ? facts : suggestions;
+    if (level === 'fact') factCount++;
+    else listenCount++;
+    if (list.length >= 100 && counts[type] > 1) return;
+    list.push({ type, t, track, noteId, level, category: level === 'fact' ? '事实' : '建议',
+      trackName: p.tracks[track - 1].name, muted: p.tracks[track - 1].mute, time: fmt(t), detail: detail() });
   }
+  let factCount = 0, listenCount = 0;
   let imported = 0,
     notes = 0,
     peak = 0,
     peakAt = 0,
     hits = 0;
   for (const [r, tr] of p.tracks.entries()) {
-    const seen = new Map<number, ScoreNote>();
-    let prev: ScoreNote | undefined;
+    const seen = new Map<string, ScoreNote>();
+    const pitched: { n: ScoreNote; end: number }[] = [];
     for (const c of [...tr.clips].sort((a, b) => a.a - b.a)) {
       const spans = clipSpans(c);
       for (const n of c.ns.filter((n) => vis(c, n)).sort((a, b) => a.t - b.t)) {
         notes++;
         if (n.source) imported++;
-        const slot = n.t * 128 + midi(n.k,n.i);
+        if (!n.a) {
+          issue('零力度', n.t, r + 1, n.id, () => ({ kind: 'silent', note: healthNote(n) }));
+          continue;
+        }
+        const slot = `${n.t}:${n.i}:${midi(n.k, n.i)}`;
         const other = seen.get(slot);
         if (other) {
           issue('同轨同键重合', n.t, r + 1, n.id, () => ({
             kind: 'overlap', note: healthNote(n), other: healthNote(other),
           }));
         } else seen.set(slot, n);
-        const actualTicks = spans.get(n.id);
+        const actualTicks = spans.get(n.id) ?? 1;
+        if (!drum(n.i)) pitched.push({ n, end: n.t + actualTicks });
         if (n.tail && actualTicks < n.tail.ticks)
           issue('长音截断', n.t, r + 1, n.id, () => ({
             kind: 'tail', note: healthNote(n), requestedTicks: n.tail.ticks, actualTicks,
+            cause: n.t + actualTicks === c.b ? 'clip' : 'sameKey',
           }));
-        if (!n.a) issue('零力度', n.t, r + 1, n.id, () => ({ kind: 'silent', note: healthNote(n) }));
-        const offset = precise(n) - n.t;
-        if (Math.abs(offset) > 0.35)
+        // Avoid floating point noise at the 35 ms boundary.
+        const offsetMs = +((precise(n) - n.t) * 100).toFixed(4);
+        if (Math.abs(offsetMs) > 35)
           issue('起音偏差超过 35 ms', n.t, r + 1, n.id, () => ({
-            kind: 'timing', note: healthNote(n), offsetMs: offset * 100,
+            kind: 'timing', note: healthNote(n), offsetMs,
           }));
-        const semitones = prev && midi(n.k, n.i) - midi(prev.k, prev.i);
-        if (
-          prev &&
-          n.t > prev.t &&
-          n.t - prev.t <= 3 &&
-          !drum(n.i) &&
-          !drum(prev.i) &&
-          Math.abs(semitones) > 12
-        )
-          issue('短时大跳', n.t, r + 1, n.id, () => ({
-            kind: 'leap', from: healthNote(prev), to: healthNote(n), semitones,
-          }));
-        prev = n;
       }
     }
+    // Only compare isolated onsets. Chord order is arbitrary and sustained voices can cross.
+    let prev: ScoreNote | undefined, heldUntil = -Infinity;
+    const leaps = new Map<string, { from: ScoreNote; to: ScoreNote; semitones: number } | null>();
+    function finishPhrase() {
+      for (const leap of leaps.values())
+        if (leap) issue('短时大跳', leap.to.t, r + 1, leap.to.id, () => ({
+          kind: 'leap', from: healthNote(leap.from), to: healthNote(leap.to), semitones: leap.semitones,
+        }));
+      leaps.clear();
+    }
+    pitched.sort((a, b) => a.n.t - b.n.t);
+    for (let j = 0; j < pitched.length; j++) {
+      const { n, end } = pitched[j];
+      const polyphonic = n.t < heldUntil || pitched[j + 1]?.n.t === n.t;
+      heldUntil = Math.max(heldUntil, end);
+      if (polyphonic || !prev || n.t - prev.t > 3 || prev.i !== n.i) finishPhrase();
+      else {
+        const from = midi(prev.k, prev.i), to = midi(n.k, n.i);
+        if (Math.abs(to - from) > 12) {
+          // Repeated bass returns and broken chords often reuse the same pair of pitches.
+          // Keep an isolated out-and-back jump visible by preserving direction.
+          const pair = `${from}:${to}`;
+          leaps.set(pair, leaps.has(pair) ? null : { from: prev, to: n, semitones: to - from });
+        }
+      }
+      prev = polyphonic ? undefined : n;
+    }
+    finishPhrase();
   }
-  for (const { t, r, id } of triggers(p)) {
+  for (const { t, r, id, a } of triggers(p)) {
+    if (!a) continue;
     hits++;
     const count = (density.get(t) || 0) + 1;
     density.set(t, count);
@@ -448,6 +504,12 @@ export function health(p: Score) {
     if (count === 9)
       issue('同刻超过 8 次触发', t, r + 1, id, () => ({ kind: 'density', count: 0, triggers: [] }));
   }
+  // Preserve the first example of every cause even on very repetitive scores.
+  const all = facts.concat(suggestions);
+  const first = new Map<string, Finding>();
+  for (const item of all) if (!first.has(item.type)) first.set(item.type, item);
+  let spare = 100 - first.size;
+  const issues = all.filter(item => first.get(item.type) === item || spare-- > 0);
   const crowded = new Map<
     number, { tracks: Set<number>; detail: Extract<HealthDetail, { kind: 'density' }> }
   >();
@@ -459,6 +521,7 @@ export function health(p: Score) {
   // Retain all contributing tracks and the first nine triggers, including the location anchor.
   if (crowded.size) {
     for (const hit of triggers(p)) {
+      if (!hit.a) continue;
       const entry = crowded.get(hit.t);
       if (!entry) continue;
       entry.tracks.add(hit.r + 1);
@@ -468,5 +531,6 @@ export function health(p: Score) {
     for (const item of issues)
       if (item.detail.kind === 'density') item.tracks = [...crowded.get(item.t).tracks];
   }
-  return { notes, imported, hits, peak, peakAt, counts, issues };
+  return { notes, imported, hits, peak, peakAt, counts, factCount, listenCount,
+    issues: issues.map(item => ({ ...item, reason: healthReason(item.detail, item.noteId) })) };
 }

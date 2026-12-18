@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { workflow, commands, profile, readDoc } from './workflow.js';
 import { beginActivity, finishActivity } from './activity.ts';
 import { join, resolve } from 'node:path';
@@ -190,7 +191,7 @@ async function projects([action, value, ...extra], v) {
     // A file and its previous copies can share an ID with an active desktop draft.
     doc.project.id = uid();
     await drafts.write(doc);
-    return { id: doc.project.id, name, revision };
+    return { id: doc.project.id, name, revision, ...writeDiagnostics(doc.project) };
   }
   if (action === 'forget' && !v.confirm) throw Error('移除最近工程记录需要 --confirm');
   const library = new Library(profile, drafts, new Preferences(profile));

@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { activityProject } from './activity.ts';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -176,17 +177,19 @@ export async function run(args: string[]) {
     if (scene.missing.length || scene.conflicts.length)
       throw Error('音符锚点缺失或歧义 · ' + [...scene.missing, ...scene.conflicts].join('、'));
     const revision = cmd === 'apply' && v.out ? uid() : q.revision;
-    const next = serialize({ ...doc, project: { ...q, show, revision } });
+    const project = { ...q, show, revision };
+    const next = serialize({ ...doc, project });
     if (v.out)
       await writeFile(v.out, cmd === 'apply' ? next : JSON.stringify(proposal), { flag: 'wx' });
     const appliedDigest =
       cmd === 'apply' && v.out
         ? createHash('sha256')
-            .update(JSON.stringify({ ...q, show, revision }))
+            .update(JSON.stringify(project))
             .digest('hex')
         : digest;
     return {
       ...info,
+      ...(cmd === 'apply' && writeDiagnostics(project)),
       sourceRevision: q.revision,
       revision,
       digest: appliedDigest,

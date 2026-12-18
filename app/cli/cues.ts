@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { parseArgs } from 'node:util';
 import { readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
@@ -72,5 +73,5 @@ export async function run(args: string[]) {
   p.cues = editCues(list, i, next);
   p.revision = uid();
   writeNew(v.out, serialize(doc), false);
-  return { out: v.out, revision: p.revision, cues: info(p.cues) };
+  return { out: v.out, revision: p.revision, cues: info(p.cues), ...writeDiagnostics(p) };
 }

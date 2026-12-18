@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { parseRoot, sampleRoot, sampleKey } from '../domain/multisample.ts';
 import { recordingTail, recordingWarnings, selectRecording, validArticulation } from '../domain/recording-layers.ts';
 import { recordingMap } from '../domain/recording-map.ts';
@@ -286,6 +287,7 @@ export async function run(args: string[]) {
   }
   p.revision = uid();
   const data = serialize(doc);
+  const warnings = recordingWarnings(p);
   const out = v['in-place'] ? path : v.out;
   if (!dry) {
     if (v['in-place']) await saveWithHistory(path, data, expected);
@@ -296,7 +298,8 @@ export async function run(args: string[]) {
     dryRun: dry,
     out: dry ? null : resolve(out),
     revision: p.revision,
-    ...recordingWarnings(p),
+    ...warnings,
+    ...writeDiagnostics(p, undefined, warnings),
     samples: sampleInfo(p.samples),
   };
 }

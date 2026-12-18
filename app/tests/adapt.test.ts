@@ -125,6 +125,66 @@ test('health uses real triggers, reports duplicate keys and clipped tails', () =
   const h = health(p);
   assert.deepEqual([h.hits, h.peak, h.counts['同轨同键重合'], h.counts['长音截断']], [4, 2, 1, 1]);
 });
+test('health compares single onsets, independent of chord order, instrument changes and held voices', () => {
+  const p = make();
+  const check = (ns) => {
+    p.tracks[0].clips = [clip(0, 20, ns)];
+    assert.deepEqual(health(p).issues, []);
+  };
+  const chord = [note(2, 0, 0), note(2, 0, 20)];
+  for (const pair of [chord, [...chord].reverse()])
+    check([note(1, 0, 1), ...pair, note(3, 0, 1)]);
+  check([{ ...note(1, 0, 0), tail: { kind: 'hold', ticks: 4 } }, note(2, 0, 20), note(3, 0, 1)]);
+  check([note(1, 0, 0), note(2, 2, 20), note(3, 8, 1), note(4, 8, 23)]);
+  check([note(1, 0, 12), note(1, 2, 0)]); // Same sounding pitch, different timbres.
+  check([0, 16, 0, 16, 0].map((k, t) => note(t, 0, k)));
+  check([0, 7, 16, 0, 7, 16, 0].map((k, t) => note(t, 0, k)));
+  check([note(1, 0, 0), note(2, 0, 12), note(6, 0, 0), note(10, 0, 23)]);
+});
+test('health identifies a single leap by sounding pitch and preserves its location across silent notes', () => {
+  const p = make();
+  const silent = note(2, 2, 7, 0);
+  p.tracks[0].clips = [clip(0, 10, [note(1, 2, 6), silent, note(4, 2, 19)])];
+  const { factCount, listenCount, issues } = health(p);
+  assert.deepEqual([factCount, listenCount], [1, 1]);
+  assert.deepEqual(issues.map(i => [i.level, i.trackName, i.time]), [
+    ['fact', '旋律', '00:00.2'], ['listen', '旋律', '00:00.4'],
+  ]);
+  assert.match(issues[1].reason, /0\.3 秒.*C5.*C♯6.*13 个半音/);
+  p.tracks[0].clips[0].ns.push(note(5, 2, 6));
+  assert.equal(health(p).listenCount, 2); // An isolated out-and-back is not a repeated pattern.
+});
+test('health separates clip and key cutoffs, including a zero-velocity stop', () => {
+  const p = make();
+  const held = (t) => ({ ...note(t, 0, 12), tail: { kind: 'repeat', ticks: 5, step: 1 } });
+  p.tracks[0].clips = [clip(0, 11, [held(1), note(3, 2, 0, 0), held(8)])];
+  const result = health(p);
+  assert.equal(result.hits, 5);
+  assert.deepEqual(result.issues.flatMap(({ detail: d }) => d.kind === 'tail' ? [[d.cause, d.actualTicks]] : []),
+    [['sameKey', 2], ['clip', 3]]);
+});
+test('health excludes zero velocity from density and counts a pulse at its actual tick', () => {
+  const p = make();
+  const ns = Array.from({ length: 8 }, (_, i) => note(5, 0, i));
+  p.tracks[0].clips = [clip(0, 10, [note(5, 0, 0, 0), ...ns])];
+  assert.deepEqual(health(p).counts, { 零力度: 1 });
+  p.tracks[0].clips[0].ns.push({ ...note(3, 0, 12), tail: { kind: 'repeat', ticks: 3, step: 2 } });
+  const result = health(p);
+  assert.deepEqual([result.peak, result.peakAt], [9, 5]);
+  const density = result.issues.find(i => i.detail.kind === 'density');
+  assert.equal(density.noteId, p.tracks[0].clips[0].ns.at(-1).id);
+  assert.match(density.reason, /9 次.*延音.*F♯4/);
+});
+test('health handles the 35 ms boundary and keeps facts visible after 100 listening suggestions', () => {
+  const p = make();
+  const ns = [0.35, -0.35, 0.351, -0.351].map((residual, j) => ({ ...note(100 + j, 0, 1), residual }));
+  p.tracks[0].clips = [clip(0, 300, ns)];
+  assert.deepEqual(health(p).issues.map(i => i.t), [102, 103]);
+  for (let j = 0; j < 100; j++) ns.push({ ...note(110 + j, 0, 1), residual: 0.4 });
+  p.tracks[0].clips[0].ns.push(note(240, 0, 1, 0));
+  const result = health(p);
+  assert.deepEqual([result.factCount, result.listenCount, result.issues.length, result.issues[0].level], [1, 102, 100, 'fact']);
+});
 test('precise onset at a clip boundary follows free space without reviving hidden notes', () => {
   const p = make();
   const tr = importTrack({ name: 'melody', ns: [{ time: 4.5, k: 0, i: 0, a: 0.8 }] });

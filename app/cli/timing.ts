@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { activityScope } from './activity.ts';
 import { parseArgs } from 'node:util';
 import { closeSync, fsyncSync, openSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -173,7 +174,7 @@ export async function run(args: string[]) {
     if (!!v['dry-run'] === !!v.out) throw Error('请指定 --out 或 --dry-run 之一');
     const next = { ...project, buildRelease: v.release === 'natural' ? undefined : v.release, revision: uid() };
     const { report } = inspectTiming(next, {});
-    const result = { release: v.release, revision: project.revision, summary: report.summary, issues: report.issues };
+    const result = { release: v.release, revision: project.revision, summary: report.summary, issues: report.issues, ...writeDiagnostics(next) };
     if (v['dry-run']) return { ...result, dryRun: true };
     return { ...result, ...write(v.out, serialize({ ...doc, project: next })), outputRevision: next.revision };
   }

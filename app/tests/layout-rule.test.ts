@@ -124,7 +124,7 @@ test('同一布局跨曲重用，预演、编辑、工程快照、回读清单�
     p.rule.zones[0].segments[0].to = 20;
     writeFileSync(json, JSON.stringify(p));
     const diagnosis = await build(['diagnose', json]);
-    assert.ok(typeof diagnosis === 'object' && 'diagnostics' in diagnosis);
+    assert.ok(typeof diagnosis === 'object' && 'diagnostics' in diagnosis && 'counts' in diagnosis);
     assert.equal(diagnosis.valid, false);
     assert.ok(diagnosis.diagnostics.some((i) => i.code === 'path' && i.block && i.path));
     const bad = file(count + 'bad.nbt');

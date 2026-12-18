@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { activityProject } from './activity.ts';
 import type {
   CommunityAuth,
@@ -73,9 +74,9 @@ interface CliResults {
   add: Ack & { removed: { reference: boolean; samples: number; lyrics: number }; notice: string };
   list: WorkList;
   show: WorkInfo & WorkSummary & { comments: CommentEntry[]; favorite?: boolean; lyrics: number };
-  open: { draft: string; title: string };
+  open: { draft: string; title: string } & ReturnType<typeof writeDiagnostics>;
   preview: { out: string } | { played: boolean; ticks: number };
-  download: { out: string };
+  download: { out: string } & ReturnType<typeof writeDiagnostics>;
   publish: Ack;
   collect: Ack;
   favorite: Ack;
@@ -205,10 +206,10 @@ export async function run(args: string[]): Promise<CliResults[keyof CliResults]>
     return { played: true, ticks };
   }
   const doc = editable(work);
-  if (cmd === 'download') return save(out, serialize(doc));
+  if (cmd === 'download') return { ...await save(out, serialize(doc)), ...writeDiagnostics(doc.project) };
   check(cmd === 'open');
   const dir = join(await communityProfile(), 'drafts');
   await mkdir(dir, { recursive: true });
   await save(join(dir, doc.project.id + '.rsn'), serialize(doc));
-  return { draft: doc.project.id, title: work.title };
+  return { draft: doc.project.id, title: work.title, ...writeDiagnostics(doc.project) };
 }

@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { activityProject } from './activity.ts';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
@@ -149,7 +150,8 @@ export async function run(args: string[]): Promise<StageResult> {
     stage = editStage(prev, index, v.remove ? null : event);
   }
   const revision = v.out ? uid() : q.revision;
-  const data = serialize({ ...doc, project: { ...q, stage, revision } });
+  const project = { ...q, stage, revision };
+  const data = serialize({ ...doc, project });
   if (v.out) await writeFile(v.out, data, { flag: 'wx' });
-  return { revision, out: v.out ?? null, events: stage };
+  return { revision, out: v.out ?? null, events: stage, ...writeDiagnostics(project) };
 }

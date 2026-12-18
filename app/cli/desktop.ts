@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { parseArgs } from 'node:util';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -72,5 +73,5 @@ export async function run(args: string[]) {
     options.directory = resolve(options.directory);
   const result = await askDesktop(profile, { action, options, revision: v.revision });
   if (action !== 'snapshot') return result;
-  return { ...result.status, ...writeNew(v.out, serialize(result.doc), false) };
+  return { ...result.status, ...writeNew(v.out, serialize(result.doc), false), ...writeDiagnostics(result.doc.project) };
 }

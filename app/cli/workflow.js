@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { importData } from './materials.ts';
 import { recordingWarnings } from '../domain/recording-layers.ts';
 import { activityProject, activityScope, activityChanges, activitySession } from './activity.ts';
@@ -345,6 +346,7 @@ export async function workflow(cmd, args, v) {
     move = selected.move;
   } else if (cmd !== 'recover') doc.project.revision = uid();
   const text = serialize(doc);
+  const warnings = recordingWarnings(doc.project);
   let result;
   if (v['in-place']) {
     if (out !== undefined || !v.revision || !source.toLowerCase().endsWith('.rsn'))
@@ -369,7 +371,8 @@ export async function workflow(cmd, args, v) {
   return {
     ...result,
     project: doc.project.name,
-    ...recordingWarnings(doc.project),
+    ...warnings,
+    ...writeDiagnostics(doc.project, undefined, warnings),
     revision: doc.project.revision,
     tracks: doc.project.tracks.length,
     ...imported,

@@ -1,3 +1,4 @@
+import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { activityScope } from './activity.ts';
 import { join, resolve, extname } from 'node:path';
 import { homedir } from 'node:os';
@@ -332,6 +333,7 @@ export async function run(args: string[]) {
     const file = save([{ out, data }])[0];
     return {
       ...file, ...config, range: project.buildRange, soundMode, revision,
+      ...writeDiagnostics(project),
       soundScheme: project.buildSoundScheme ?? null, changed, outputRevision: project.revision,
     };
   }
