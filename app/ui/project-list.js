@@ -91,8 +91,9 @@ async function drop(button, id, restore) {
     pending.delete(id);
     renderHome();
     if (dlg.open && $('#project-search')) filter();
-    tip((restore ? '恢复失败 · ' : '移除失败，已放回列表 · ') +
-      err.message.replace(/^Error invoking remote method .*?: Error: /, ''));
+    // Users see one plain sentence. The IPC error stays in the log.
+    console.error(err);
+    tip(restore ? '恢复失败，已放回列表' : '移除失败，已放回列表');
   }
 }
 $('#all-projects').onclick = () => {

@@ -71,6 +71,7 @@ try {
   // The middle one fails: only it returns. The others stay removed.
   await release(1, false);
   await page.locator('#project-list .project-line').filter({ hasText: '红石曲 13' }).waitFor();
+  assert.equal(await page.textContent('#toast'), '移除失败，已放回列表', 'no raw IPC error on screen');
   assert.equal(await page.textContent('#project-total'), '12 个工程');
   assert.ok(!(await listNames()).includes('红石曲 14'));
   assert.ok(!(await listNames()).includes('红石曲 12'));
