@@ -5,7 +5,7 @@ import { state } from './session.js';
 import { chooseTrack, render } from './workspace.js';
 import { autosave } from './projects.js';
 
-export function trackMenu(r: number, anchor: HTMLElement, source: 'more' | 'context') {
+export function trackMenu(r: number, anchor: HTMLElement) {
   const rect = anchor.getBoundingClientRect();
   const action = anchor.dataset.a ?? 'options:' + r;
   chooseTrack(r);
@@ -20,7 +20,7 @@ export function trackMenu(r: number, anchor: HTMLElement, source: 'more' | 'cont
     [
       ['trackname', '重命名音轨'],
       ['playback-track', '查看音轨发声方式…'],
-      source === 'context' && ['instrument:' + r, '更换整轨音色'],
+      ['instrument:' + r, '更换整轨音色'],
       healthCommand,
       ['group', '新建分组…'],
       ['droptrack', '删除音轨', '', state.p.tracks.length === 1],
@@ -48,6 +48,6 @@ export function trackMenuKey(e: KeyboardEvent) {
   if (!button) return false;
   e.preventDefault();
   if (!state.trial && !e.repeat)
-    trackMenu(Number(button.closest<HTMLElement>('[data-r]').dataset.r), button, 'context');
+    trackMenu(Number(button.closest<HTMLElement>('[data-r]').dataset.r), button);
   return true;
 }

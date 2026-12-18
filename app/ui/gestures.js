@@ -296,7 +296,7 @@ document.addEventListener('contextmenu', (e) => {
       null,
       fitCommand,
     ]);
-  if (r && (state.writing || el.closest('.rail'))) return trackMenu(+r.dataset.r, r, 'context');
+  if (r && (state.writing || el.closest('.rail'))) return trackMenu(+r.dataset.r, r);
   if (r) {
     // Right-clicking another member of a multi-track selection must keep the group.
     if (c && state.sel.includes(c.dataset.id)) state.focus = +r.dataset.r;

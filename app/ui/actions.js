@@ -363,7 +363,7 @@ function act(action, el) {
     case 'brush':
       return brushMenu();
     case 'options':
-      return trackMenu(r, el, 'more');
+      return trackMenu(r, el);
     case 'add':
       return soundPicker(a);
     case 'trackname':

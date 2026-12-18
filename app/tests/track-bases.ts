@@ -5,6 +5,8 @@ import { resolve,join } from 'node:path';
 import { blank,track,note,clip,keyFor,uid } from '../domain/score.js';
 import { buildCircuit } from '../domain/circuit.ts';
 import { Drafts } from '../native/storage.js';
+import { makeSample } from '../native/samples.ts';
+import { pcm } from '../cli/audio.js';
 
 mkdirSync('test-output',{recursive:true});
 const dir=mkdtempSync(resolve('test-output/base-map-'));
@@ -17,7 +19,18 @@ lead.clips=[clip(0,48,[24,50,76,102].flatMap(m=>[0,8,16,24,32].map(t=>note(t,1,k
 other.clips=[clip(0,48,[note(1,0,12)])];
 project.tracks=[lead,other,track('空轨',2)];
 const heads={...structuredClone(project),id:uid(),revision:uid(),name:'头颅映射',buildRange:'heads' as const};
-for(const p of [project,heads])await drafts.write({format:'RSNote-prototype-1',schema:1,project:p,view:{z:25,cursor:0,writing:true}});
+const sample=await makeSample({
+ id:'harp',root:60,file:'tone.wav',
+ layer:{articulation:'natural',velocity:[0,1],durationMs:[300,300],source:'隔离测试'},
+ bytes:pcm(Float32Array.from({length:34034},(_,i)=>.1*Math.sin(i*.07)),24000),
+});
+const recorded=track('实录旋律',0);
+recorded.clips=[clip(0,48,[60,62].map((m,j)=>({
+ ...note(12+j*8,0,keyFor(m)),tail:{kind:'recording',ticks:3},
+})))];
+const sounds={...project,id:uid(),revision:uid(),name:'录音长度',buildSoundScheme:'auto' as const,
+ tracks:[recorded],samples:[sample]};
+for(const p of [project,heads,sounds])await drafts.write({format:'RSNote-prototype-1',schema:1,project:p,view:{z:25,cursor:0,writing:true}});
 const app=await launchElectron({profile:dir});
 try{
  const p=await app.firstWindow();
@@ -137,10 +150,32 @@ try{
  await p.setViewportSize({width:1020,height:660});
  await p.waitForSelector('#toast',{state:'hidden'});
  assert.equal(await first.locator('.base-count').innerText(),'4 种');
+ const originalTracks=(await projectSnapshot()).tracks;
+ const entries=()=>p.locator('#popup [data-a]').evaluateAll(items=>items.map(item=>[item.getAttribute('data-a'),item.textContent,item.hasAttribute('disabled')]));
+ let expectedMenu;
+ for(const method of ['more','context']){
+  if(method==='more')await click('options:0');
+  else await first.locator('.rail').click({button:'right'});
+  await p.waitForSelector('#popup [data-a="instrument:0"]');
+  if(!expectedMenu)expectedMenu=await entries();
+  assert.deepEqual(await entries(),expectedMenu);
+  await shot('track-menu-'+method);
+  await click('instrument:0');
+  await p.click('dialog [data-sound="0"]');
+  await p.click('dialog [type=submit]');
+  await p.locator('dialog:open').waitFor({state:'hidden'});
+  const tracks=(await projectSnapshot()).tracks;
+  assert.equal(tracks[0].i,0);
+  assert.ok(tracks[0].clips[0].ns.every(n=>n.i===0));
+  assert.deepEqual(tracks.slice(1),originalTracks.slice(1));
+  await click('undo');
+  assert.deepEqual((await projectSnapshot()).tracks,originalTracks);
+ }
  await first.locator('.base-list').focus();
  assert.equal(await first.locator('.base-list').evaluate(el => el === document.activeElement), true);
  await first.locator('.base-list').press('Shift+F10');
  assert.ok(await p.locator('[data-a="instrument:0"]').isVisible());
+ assert.deepEqual(await entries(),expectedMenu);
  await p.keyboard.press('Escape');
  await p.locator('#popup').waitFor({ state: 'hidden' });
  await first.locator('.base-list').hover();
@@ -170,9 +205,55 @@ try{
  assert.deepEqual(await bases(),expected(heads));
  await apply({gameVersion:'1.19.4'});
  assert.match(await detail.getAttribute('data-tip'),/实验功能/);
+ const warning=first.locator('[data-base-warning]');
+ const hint=p.locator('#hint.material-tip:popover-open');
+ const current=await projectSnapshot();
+ await warning.hover();
+ await hint.waitFor();
+ assert.match(await hint.innerText(),/钢琴和弦[\s\S]*第 1 轨 · 0\.0 秒[\s\S]*C1[\s\S]*实验功能/);
+ await hint.locator('.material-issue').hover();
+ await p.waitForTimeout(550);
+ assert.ok(await hint.isVisible());
+ await warning.click();
+ assert.equal(await warning.getAttribute('aria-pressed'),'true');
+ await hint.locator('.material-issue').click();
+ await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
+ await p.mouse.move(1,1);
+ await p.waitForTimeout(550);
+ assert.ok(await hint.isVisible());
+ await shot('05-warning');
+ await warning.click();
+ await hint.waitFor({state:'hidden'});
+ await warning.focus();
+ await p.keyboard.press('Enter');
+ await hint.waitFor();
+ await p.keyboard.press('Escape');
+ assert.equal(await warning.getAttribute('aria-pressed'),'false');
+ await p.keyboard.press('Space');
+ assert.equal(await warning.getAttribute('aria-pressed'),'true');
+ await p.mouse.click(1,1);
+ await hint.waitFor({state:'hidden'});
+ assert.deepEqual(await projectSnapshot(),current);
+ await warning.click();
+ await hint.waitFor();
+ await apply({gameVersion:'26.1.2'});
+ await hint.waitFor({state:'hidden'});
+ await click('undo');
  await click('undo');
  await p.waitForFunction(()=>!document.querySelector('#trackList [data-r="0"] .base-list')?.getAttribute('data-tip')?.includes('实验功能'));
  assert.match(await detail.getAttribute('data-tip'),/采样头颅/);
+ await click('home');
+ await click('recent:'+sounds.id);
+ await warning.click();
+ const text=await hint.innerText();
+ assert.match(text,/提示 · 第 1 轨 · 1\.2 秒[\s\S]*C4/);
+ assert.match(text,/谱面写了 0\.3 秒，录音长 1\.42 秒/);
+ assert.doesNotMatch(text,/1418\.08|第 1 轨.*资源包/);
+ assert.match(text,/建造受限 · 第 1 轨 · 2\.0 秒[\s\S]*D4[\s\S]*录音/);
+ assert.match(text,/全曲提示 · .*资源包/);
+ assert.ok(text.indexOf('建造受限')<text.indexOf('录音长'));
+ assert.doesNotMatch(text,/MIDI|此输出|自然演奏|毫秒/);
+ await shot('06-recordings');
  assert.deepEqual(errors,[]);
  console.log('Base mapping passed');
 }finally{await app.close()}
