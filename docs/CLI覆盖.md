@@ -4,7 +4,7 @@
 
 ## 桌面与批量编辑验证
 
-- [写入后的体检](命令行.md#写入后的体检)随工程写入、预演、撤销和重做返回。覆盖文件及当前窗口的缺录音、谱面和输出诊断，验证失败与普通只读命令沿用原格式。见 `tests/cli-coverage.test.ts`、`tests/desktop-session.ts` 和 `tests/write-diagnostics.test.ts`。
+- [写入后的体检](命令行.md#写入后的体检)随工程写入、预演、撤销和重做返回。`silent` 按轨给出能否发声的结论，合并静音、独奏、缺实录、音域外和未分配，再附谱面和其余输出诊断。验证失败与普通只读命令沿用原格式。见 `tests/cli-coverage.test.ts`、`tests/desktop-session.ts` 和 `tests/write-diagnostics.test.ts`。
 
 - `desktop status/snapshot/view/edit/undo/redo/settings/shortcuts/guide` 使用同一用户配置。tests/desktop-session.ts 在隐藏 Electron 中运行 CLI，核对选区、未保存副本、版本冲突、撤销重做、设置与引导。普通文件模式不需要桌面。
 - `new --out` 成功写入后，同一配置下运行中的桌面先保存当前草稿，再打开新工程。tests/desktop-session.ts 覆盖从首页打开、从关闭了自动草稿与视图跟随的工程切换、引导结束后切换，以及恢复切换前的草稿。
@@ -23,7 +23,7 @@
 - 「显示操作标记」控制轨头、操作范围、音符与试改落点。只有命令能定位到单个音符时才画指针。指针不控制实际鼠标。命令读取了整份文件时，无法由此推断助手正在思考哪一小节。
 - 开启跟随后，CLI 从当前底稿或其后续版本另存的工程可以自动打开，标题显示文件名。同名文件和手工复制不会建立关联。以同一 RSNOTE_SESSION 串联一个任务的多次命令。见 tests/cli-versions.ts。
 - 「跟随视图」让画面移动到命令操作的位置。手动浏览会关掉跟随，可再次打开。播放、试改或拖动时暂不跟随。有未保存修改时只显示当前窗口的直接操作标记，避免把磁盘版本的落点画到草稿上。跟随不会切换写入轨或改变选区，也不会采纳提案。
-- 「命令行与 Skill」提供「基础编曲」和「扒谱与改编」的独立安装入口及可复制的 AI 提示词。客户端自带 CLI。窗口中的安装操作对应 `skill install`，安装前可以查看目标位置，对应 `skill status`。
+- 「命令行与 Skill」提供「基础编曲」和「扒谱与改编」的独立安装入口及可复制的 AI 提示词。客户端自带 CLI。窗口中的安装操作对应 `skill install`，安装前可以查看目标位置，对应 `skill status`。未改动的旧版标「可更新」，对应 `skill install` 或一次全部更新的 `skill update`。本地改过的保留，`doctor` 追加一句 `skillNotice`。tests/skill-version.test.ts 与 cli-coverage 在临时主目录验证，tests/assistant-ui.ts 离屏截图验证窗口。
 - 多个任务可并行。为需要跨命令跟随的每项工作分别设置临时环境变量 `RSNOTE_SESSION`，同一任务沿用同一随机值。多个任务同时活动时优先跟随当前任务。未设置时只能区分各进程，无法识别前后命令是否来自同一任务。
 - 文件命令结束后标记保留约 6 秒，桌面直接操作约 4 秒。界面一次最多绘制 4 个活动任务，每个任务的改前和改后各保留最多 64 个音符位置。完整结果以命令输出与工程为准。
 - 复验时在 app 下先运行 `npm run compile`，再运行 `node --test tests/cli-activity.test.ts` 和 `node tests/cli-activity-ui.ts`。后者用独立临时配置打开离屏静音窗口，实跑 CLI，检查底栏状态和键盘焦点、两个开关、安装入口、跟随、路径隔离与原件完整性，并保存浅色和深色截图。
@@ -50,7 +50,7 @@
 | [公共音色](公共音色.md) | `samples catalog --json` 列出逐键录音、层条件、固定版本、许可、来源和 SHA-256。`samples cache --public` 和 `samples add --public` 支持按 `--roots`、`--public-articulation`、`--public-velocity` 选择。用 `samples status --json` 检查已缓存层，Iowa 原档支持 `samples pack/import` 离线无损转移 |
 | [民族乐器实录](民族乐器实录.md) | `samples gaps [音色ID]` 查看实录覆盖和缺口，`samples fetch 音色ID --from 源档目录 --out 音色.zip` 核验取次并生成可导入的 ZIP |
 | [Meta Piano](P0实录音源.md) | `samples prepare-meta-piano --root MIDI [--from 原版WAV.zip] --out 音色.zip --json` 按键准备四档原 WAV，单条超过 4 MiB 时拒绝生成。用 `samples import` 离线导入，用 `samples preview --velocity` 核对各档。离线同步验收实际运行参数、错误原档和输出保护探针 |
-| 本地实录层 | `samples map --file 映射.json` 批量导入自有录音与层元数据，`samples list` 列出各层与源时长，`samples preview` 可输入实际音高、力度、奏法和时值，`samples original/remove --sample-key` 精确操作某层，`samples pack/import` 转移原录音。通过 `edit` 持久化音符的 `articulation` 和 `tail.kind=recording`，`export --out 试听.wav` 复用选样 |
+| 本地实录层 | `samples map --file 映射.json` 批量导入自有录音与层元数据，`samples list` 列出各层与源时长，`samples preview` 可输入实际音高、力度、奏法和时值，力度默认 0.5，与界面试听和新音符一致，`samples original/remove --sample-key` 精确操作某层，`samples pack/import` 转移原录音。通过 `edit` 持久化音符的 `articulation` 和 `tail.kind=recording`，`export --out 试听.wav` 复用选样 |
 | 人声、音效、舞台 | `cues list/add/set/remove/preview`，`stage list/edit/export`。实体线路配合附加演出用 `build bundle` |
 | 特效轨与演出 | [show inspect / propose / frame / review / apply](观众预览.md)。`ops` 移动、复制、裁剪、关键帧和显隐。提案可锁对象，解锁由人在编辑器中操作。`stage export --show` 选择粒子、展示实体、灯光、歌词。`build bundle --show` 将图层与歌词按同一实体蓝图和启动延迟写入 `performance.zip`，回读确认包中无音符盒播放命令。外部函数另需 `--allow-functions`。轨道展开与整体隐藏仅属界面状态 |
 | 舞台视频 | [`show video`](舞台视频.md) 接受本地 RGB24、屏位、尺寸、旋转、裁切和绝对刻。`show frame / review` 返回每刻视频帧、遮挡与出框量。`show apply` 另存后可在结构编辑器播放、拖动时间及切换观众视角。游戏导出报告屏幕视频仅供预览 |

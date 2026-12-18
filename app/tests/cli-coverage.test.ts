@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { buildSync } from 'esbuild';
 import { strFromU8, unzipSync } from 'fflate';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -18,6 +19,7 @@ import {
   preloadChannels,
   readTable,
   retiredModules,
+  silentCount,
   tables,
   uiFiles,
   uiOnly,
@@ -192,11 +194,34 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     assert.equal(run(['voices']).length, 20);
     const doctor = run(['doctor']);
     assert.ok(doctor.skills.every((s: { path: string }) => s.path.startsWith(home)));
+    assert.equal(doctor.skillNotice, undefined);
     assert.equal(run(['skill', 'status']).status, 'missing');
+    // 旧版检测：未改动的旧版可一键更新，本地改过的保留并在 doctor 中提示。
+    const claudeSkill = run(['skill', 'install', '--target', 'claude']);
+    assert.equal(claudeSkill.status, 'installed');
+    assert.ok(claudeSkill.path.startsWith(home));
+    const manifest = join(claudeSkill.path, '.rsnote-skill.json');
+    const files = JSON.parse(readFileSync(manifest, 'utf8')).files;
+    assert.deepEqual(Object.keys(files), ['SKILL.md']);
+    writeFileSync(join(claudeSkill.path, 'SKILL.md'), '旧版');
+    writeFileSync(manifest, JSON.stringify({ name: 'rsnote', fingerprint: 'old', files: {
+      'SKILL.md': createHash('sha256').update('旧版').digest('hex') } }));
+    assert.equal(run(['skill', 'status', '--target', 'claude']).status, 'outdated');
+    const edited = run(['skill', 'install', '--target', 'codex', '--name', 'rsnote-transcribe']).path;
+    writeFileSync(join(edited, 'SKILL.md'), '我的规则');
+    assert.match(run(['doctor']).skillNotice, /Claude Code 的基础编曲 Skill 比软件内置旧[\s\S]*Codex 的扒谱与改编 Skill 与内置不同/);
+    run(['skill', 'install', '--target', 'codex', '--name', 'rsnote-transcribe'], /已保留/);
+    run(['skill', 'update', '--target', 'claude'], /不接受/);
+    assert.deepEqual(run(['skill', 'update']), { updated: [claudeSkill.path], kept: [edited] });
+    assert.equal(readFileSync(join(edited, 'SKILL.md'), 'utf8'), '我的规则');
+    assert.equal(run(['skill', 'status', '--target', 'claude']).status, 'installed');
+    rmSync(edited, { recursive: true });
+    rmSync(claudeSkill.path, { recursive: true });
+    assert.equal(run(['doctor']).skillNotice, undefined);
     for (const name of ['rsnote', 'rsnote-transcribe']) {
       const skill = run(['skill','read','--name',name]).files['SKILL.md'];
       assert.match(skill, /桌面开着，优先改当前窗口[\s\S]*desktop status --json[\s\S]*desktop edit --revision[\s\S]*后台同时修改多个文件/);
-      assert.match(skill, /diagnostics[\s\S]*missingRecordings[\s\S]*listen/);
+      assert.match(skill, /diagnostics[\s\S]*silent[\s\S]*listen/);
     }
     assert.deepEqual(run(['desktop','status']),{connected:false});
     run(['desktop','edit','--ops','-'],/revision/,'[]');
@@ -297,20 +322,20 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     const dryEdit = run([...editArgs, '--dry-run']);
     assert.equal(dryEdit.dryRun, true);
     assert.equal(dryEdit.out, null);
-    assert.equal(dryEdit.diagnostics.missingRecordings, 1);
+    assert.equal(silentCount(dryEdit.diagnostics), 1);
     assert.deepEqual(readFileSync(f('inplace.rsn')), copy);
     const written = run(editArgs);
     assert.equal(written.dryRun, false);
-    assert.equal(written.diagnostics.missingRecordings, 1);
+    assert.equal(silentCount(written.diagnostics), 1);
     assert.equal(written.missingRecordings[0].missing, 1);
     assert.equal(typeof written.tracks, 'number');
     const undone = run(['undo', f('inplace.rsn'), '--out', f('undo.rsn')]);
-    assert.equal(undone.diagnostics?.missingRecordings, undefined);
+    assert.equal(silentCount(undone.diagnostics), 0);
     assert.equal(run(['inspect', f('undo.rsn')]).project, '覆盖');
     const history=run(['history',f('inplace.rsn')]);
     assert.equal(history.undo[0].revision,b.revision);
     run(['undo',f('inplace.rsn'),'--steps','1','--in-place','--revision',history.revision]);
-    assert.equal(run(['redo', f('inplace.rsn'), '--dry-run']).diagnostics.missingRecordings, 1);
+    assert.equal(silentCount(run(['redo', f('inplace.rsn'), '--dry-run']).diagnostics), 1);
     run(['restore',f('inplace.rsn'),'--to',history.revision,'--out',f('restore.rsn')]);
     assert.equal(run(['inspect',f('restore.rsn')]).project,'原位');
     run(['projects', 'add', f('b.rsn')]);
@@ -683,18 +708,18 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     json('bad-layers.json', [{ ...layer('tone.wav', 'staccato', [0, 1]), root: 200 }]);
     run(['samples', 'map', f('b.rsn'), '--file', f('bad-layers.json'), '--dry-run'], /第 1 项无效 · root/);
     const mapped = run(['samples', 'map', f('b.rsn'), '--file', f('layers.json'), '--out', f('ml2.rsn')]);
-    assert.equal(mapped.diagnostics.missingRecordings, 4);
+    assert.equal(silentCount(mapped.diagnostics), 4);
     assert.equal(mapped.missingRecordings[0].missing, 4);
     assert.equal(mapped.missingRecordings[0].firstTick, 0);
     const sampleInspection = run(['inspect', f('ml2.rsn'), '--track', '1', '--end', '4']);
     assert.equal(sampleInspection.missingRecordings[0].missing, 1);
     assert.equal('diagnostics' in sampleInspection, false);
     assert.equal('diagnostics' in run(['inspect', f('ml2.rsn'), '--full']), false);
-    assert.equal(run(['adapt', 'health', f('ml2.rsn')]).diagnostics.missingRecordings, 4);
+    assert.equal(silentCount(run(['adapt', 'health', f('ml2.rsn')]).diagnostics), 4);
     const trial = run(['adapt', 'loop', f('ml2.rsn'), '--start', '0', '--end', '5', '--dry-run']);
     assert.equal(trial.dryRun, true);
     assert.equal(trial.out, null);
-    assert.equal(trial.diagnostics.missingRecordings, 4);
+    assert.equal(silentCount(trial.diagnostics), 4);
     assert.equal(run(['inspect', f('ml2.rsn')]).revision, mapped.revision);
     assert.equal(run(['inspect', f('b.rsn')]).missingRecordings, undefined);
     assert.equal(run(['samples', 'list', f('ml2.rsn')]).length, 2);

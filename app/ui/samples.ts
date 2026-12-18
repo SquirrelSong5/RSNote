@@ -5,7 +5,7 @@ import { recordingMap } from '../domain/recording-map.ts';
 import { midi, keyFor } from '../domain/pitch.ts';
 import { D } from './media.js';
 import { voices } from '../domain/catalog.js';
-import { bytes } from '../domain/score.js';
+import { bytes, defaultVelocity } from '../domain/score.js';
 import type { Sample } from '../domain/samples.ts';
 import { mergeSamples, validateSamples, sourceLimit } from '../domain/samples.ts';
 import { slotUsage } from '../domain/voice-slots.ts';
@@ -150,7 +150,7 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
       const layer = custom?.layer;
       const request = {
         pitch: target,
-        velocity: layer ? midpoint(layer.velocity) : 0.48,
+        velocity: layer ? midpoint(layer.velocity) : defaultVelocity,
         articulation: layer?.articulation ?? (custom && 'legacy'),
         durationMs: layer?.durationMs && midpoint(layer.durationMs),
       };

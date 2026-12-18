@@ -32,32 +32,42 @@ type Score = {
 // Match the monitor's visible, positive-velocity notes. Do not expand legacy tails.
 export function recordingWarnings(p: Score, start = 0, end = Infinity, track?: number) {
   const tracks: { track: number; missing: number; firstTick: number; reason: string }[] = [];
+  for (const [index, tr] of p.tracks.entries()) {
+    if (track && index + 1 !== track) continue;
+    let missing = 0, firstTick = Infinity, reason = '';
+    for (const { n, diagnostic } of missingRecordingNotes(p, index, start, end)) {
+      missing++;
+      if (n.t < firstTick) {
+        firstTick = n.t;
+        reason = diagnostic;
+      }
+    }
+    if (missing) tracks.push({ track: index + 1, missing, firstTick, reason });
+  }
+  return tracks.length ? { missingRecordings: tracks } : {};
+}
+
+/** Visible notes of one track whose requested recording layer does not exist. */
+export function missingRecordingNotes<N extends Note & { t: number }>(
+  p: { samples?: Entry[]; tracks: { clips: { a: number; b: number; ns: N[] }[] }[] },
+  index: number, start = 0, end = Infinity) {
   const layers = new Map<string, Entry[]>();
   for (const sample of p.samples ?? []) {
     if (!sample.layer) continue;
     if (!layers.has(sample.id)) layers.set(sample.id, []);
     layers.get(sample.id).push(sample);
   }
-  for (const [index, tr] of p.tracks.entries()) {
-    if (track && index + 1 !== track) continue;
-    let missing = 0, firstTick = Infinity, reason = '';
-    for (const c of tr.clips) for (const n of c.ns) {
-      if (n.a === 0 || n.t < c.a || n.t >= c.b || n.t < start || n.t >= end) continue;
-      const bank = layers.get(voices[n.i].id);
-      if (!bank && !n.articulation && n.tail?.kind !== 'recording') continue;
-      const request = recordingRequest(n);
-      if (!usesRecording(bank, n.i, request.articulation)) continue;
-      const match = selectRecording(bank, n.i, request);
-      if (match.kind !== 'missing') continue;
-      missing++;
-      if (n.t < firstTick) {
-        firstTick = n.t;
-        reason = match.diagnostic;
-      }
-    }
-    if (missing) tracks.push({ track: index + 1, missing, firstTick, reason });
+  const out: { n: N; diagnostic: string }[] = [];
+  for (const c of p.tracks[index].clips) for (const n of c.ns) {
+    if (n.a === 0 || n.t < c.a || n.t >= c.b || n.t < start || n.t >= end) continue;
+    const bank = layers.get(voices[n.i]?.id);
+    if (!bank && !n.articulation && n.tail?.kind !== 'recording') continue;
+    const request = recordingRequest(n);
+    if (!usesRecording(bank, n.i, request.articulation)) continue;
+    const match = selectRecording(bank, n.i, request);
+    if (match.kind === 'missing') out.push({ n, diagnostic: match.diagnostic });
   }
-  return tracks.length ? { missingRecordings: tracks } : {};
+  return out;
 }
 
 export function validArticulation(value: unknown): value is string {

@@ -32,19 +32,16 @@ export function bundledSkills(root: string) {
   return Object.fromEntries(Object.keys(files).map((name) => [name, readSkill(root, name)]));
 }
 
-export function matchesFile(path: string, file: string, text: string) {
+// Reads one listed file of an installed copy, or undefined when absent or unsafe.
+export function readListed(path: string, file: string): string | undefined {
   try {
     const entry = join(path, file);
     // A nested references/ or scripts/ junction must never be followed.
-    if (!lstatSync(dirname(entry)).isDirectory()) return false;
+    if (!lstatSync(dirname(entry)).isDirectory()) return undefined;
     const stat = lstatSync(entry);
-    return (
-      stat.isFile() &&
-      stat.size < 1024 * 1024 &&
-      readFileSync(entry, 'utf8').replaceAll('\r\n', '\n') === text.replaceAll('\r\n', '\n')
-    );
+    return stat.isFile() && stat.size < 1024 * 1024 ? readFileSync(entry, 'utf8') : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }
 

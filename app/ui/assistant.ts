@@ -61,9 +61,12 @@ export function assistantDialog() {
     mark.innerHTML = icon ? skillIcons[icon] : ic('open', 20);
     item.prepend(mark);
   });
-  function markInstalled(root: string, installed: boolean) {
+  // Older untouched copies get their own mark so they can be spotted without selecting each target.
+  function markInstalled(root: string, status: string) {
     buttons.forEach((item, i) => {
-      if (entries[i][1].root === root) item.classList.toggle('skill-installed', installed);
+      if (entries[i][1].root !== root) return;
+      item.classList.toggle('skill-installed', status === 'installed');
+      item.classList.toggle('skill-outdated', status === 'outdated');
     });
   }
   // Check each distinct path once. Late responses must not overwrite a user action.
@@ -75,7 +78,7 @@ export function assistantDialog() {
       : '在现有工程里写曲、改配器、试听和导出。';
     $('#skill-example').replaceChildren(skillPrompt(transcribe));
     const current = (visited = new Set<string>());
-    buttons.forEach((item) => item.classList.remove('skill-installed'));
+    buttons.forEach((item) => item.classList.remove('skill-installed', 'skill-outdated'));
     refresh('status');
     const pending = new Set([skillTargets[selected].root]);
     for (const [id, target] of entries) {
@@ -85,7 +88,7 @@ export function assistantDialog() {
         .skill(id, 'status', skill())
         .then((result) => {
           if (current === visited && !visited.has(target.root))
-            markInstalled(target.root, result.status === 'installed');
+            markInstalled(target.root, result.status);
         })
         .catch(() => {}); // Selecting this target surfaces its error.
     }
@@ -96,18 +99,23 @@ export function assistantDialog() {
     visited.add(skillTargets[selected].root);
     button.disabled = true;
     picker.inert = root.inert = action === 'install';
-    status.textContent = action === 'install' ? '正在安装…' : '正在检查安装位置…';
+    status.textContent = action === 'install' ? '正在写入…' : '正在检查安装位置…';
     button.textContent = '安装 Skill';
     try {
       const result = await window.desktop.skill(selected, action, skill());
       if (token !== request) return;
-      const prefix = { installed: '已安装 · 重新打开 AI 助手后生效', missing: '将安装到', conflict: '已有不同版本，已保留' };
+      const prefix = {
+        installed: action === 'install' ? '已是最新 · 重新打开 AI 助手后生效' : '已是最新',
+        missing: '将安装到',
+        outdated: '这里的 Skill 比软件内置旧，可一键更新',
+        conflict: '这里的 Skill 与内置不同，可能改过，已保留。需要更新时请先备份再移走',
+      };
       status.textContent = prefix[result.status] + '　' + result.path;
-      button.disabled = result.status !== 'missing';
-      button.textContent = { installed: '已安装', missing: '安装 Skill', conflict: '同名冲突' }[
+      button.disabled = result.status === 'installed' || result.status === 'conflict';
+      button.textContent = { installed: '已安装', missing: '安装 Skill', outdated: '更新 Skill', conflict: '已保留本地版' }[
         result.status
       ];
-      markInstalled(skillTargets[selected].root, result.status === 'installed');
+      markInstalled(skillTargets[selected].root, result.status);
     } catch (err) {
       if (token === request) status.textContent = err.message;
     } finally {

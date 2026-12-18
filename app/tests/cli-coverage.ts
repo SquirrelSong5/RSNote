@@ -40,6 +40,7 @@ export const directCommands = [
   'skill read',
   'skill status',
   'skill install',
+  'skill update',
   'stems',
 ];
 // main.js modules 表中已不再提供能力、只返回迁移提示的模块。
@@ -53,7 +54,6 @@ export const unprobed: Record<string, string> = {
   'samples fetch': '离线探针核对 --from 缺失和无产物。成功打包需要民族实录台账核验过的原始取次，见 docs/民族乐器实录.md',
   'community collect': '需远程连接，见 tests/community.test.ts 本机回环服务器',
   'community publish': '需远程连接，见 tests/community.test.ts 本机回环服务器',
-  'skill install': '写入助手目录，见 tests/cli.test.js 打包 CLI 的隔离安装',
 };
 
 // 成功路径使用外部发行原档。离线同步验收必须实际通过这些错误与输出保护探针。
@@ -119,7 +119,7 @@ export const channels: Record<string, string> = {
   remember: 'projects add',
   locate: 'projects list 返回 path',
   assets: 'assets list、assets cache、assets use',
-  skill: 'skill status、skill install',
+  skill: 'skill status、skill install（含更新未改动的旧版）、skill update',
   media: 'assets status 版本',
   draft: 'projects draft',
   read: 'recover',
@@ -240,3 +240,7 @@ export function preloadChannels() {
   const text = readFileSync('native/preload.cjs', 'utf8');
   return [...text.matchAll(/ipcRenderer\.invoke\('([^']+)'/g)].map((m) => m[1]);
 }
+
+// 写入回执中不发声的音符总数，按轨汇总后求和。
+export const silentCount = (d?: { silent?: { notes: number }[] }) =>
+  (d?.silent ?? []).reduce((sum, row) => sum + row.notes, 0);

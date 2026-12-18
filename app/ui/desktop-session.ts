@@ -201,7 +201,7 @@ async function execute({
     s.edit = null;
     changed();
     const warnings = recordingWarnings(project);
-    return { ...status(), ...warnings, ...writeDiagnostics(project, undefined, warnings) };
+    return { ...status(), ...warnings, ...writeDiagnostics(project) };
   } else throw Error('未知桌面操作');
   return status();
 }

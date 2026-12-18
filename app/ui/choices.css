@@ -163,6 +163,11 @@ dialog:has(#skill-target) .intro {
   background: var(--tool-accent);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 8l4 4 8-9' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+#skill-target .skill-outdated small::before {
+  content: '可更新 · ';
+  color: var(--tool-accent);
+  font-weight: 600;
+}
 .skill-path {
   margin: 10px 0;
 }

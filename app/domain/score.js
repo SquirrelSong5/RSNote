@@ -19,9 +19,12 @@ const base = voices.map((v) => v.label);
 const oct = voices.map((v) => v.octave),
   pitch = (k, i = 0) =>
     'C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' ')[midi(k, i) % 12] + (Math.floor(midi(k, i) / 12) - 1);
+// New notes and single-note auditions share one velocity, so a preview picks the
+// same recording layer that a freshly written note will play.
+const defaultVelocity = 0.5;
 const track = (name, i) => ({ name, i, clips: [], mute: false, solo: false }),
   clip = (a, b, ns = []) => ({ id: uid(), a, b, ns }),
-  note = (t, i, k, a = 0.5) => ({ id: uid(), t, i, k, a });
+  note = (t, i, k, a = defaultVelocity) => ({ id: uid(), t, i, k, a });
 const blank = () => ({
   id: uid(),
   name: '未命名工程',
@@ -250,6 +253,7 @@ function all(q) {
 const heard = (r, q) => !q.tracks[r].mute && (!q.tracks.some((t) => t.solo) || q.tracks[r].solo);
 
 export {
+  defaultVelocity,
   midi,
   keyFor,
   clamp,

@@ -18,7 +18,7 @@ declare global {
         name?: string,
       ): Promise<{
         path: string;
-        status: 'installed' | 'missing' | 'conflict';
+        status: 'installed' | 'missing' | 'outdated' | 'conflict';
       }>;
       sample(
         action: 'cue',

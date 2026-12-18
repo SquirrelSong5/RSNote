@@ -16,7 +16,7 @@ import { makeSample, gamePack, readPack, installPack, recordingPack } from '../n
 import { publicSounds, sourceLimit, mergeSamples, sampleInfo, validateSamples } from '../domain/samples.ts';
 import type { Sample } from '../domain/samples.ts';
 import { packVersion } from '../native/minecraft.js';
-import { uid, vis } from '../domain/score.js';
+import { defaultVelocity, uid, vis } from '../domain/score.js';
 import { slotSample, slotUsage } from '../domain/voice-slots.ts';
 import type { ScoreTrack } from '../domain/adapt.ts';
 import { render, play } from './audio.js';
@@ -197,7 +197,7 @@ export async function run(args: string[]) {
   }
   if (op === 'preview') {
     const target = v.midi === undefined ? midi(12, i) : parseRoot(v.midi);
-    const velocity = v.velocity === undefined ? 1 : Number(v.velocity);
+    const velocity = v.velocity === undefined ? defaultVelocity : Number(v.velocity);
     const durationMs = v['duration-ms'] === undefined ? undefined : Number(v['duration-ms']);
     if (!Number.isFinite(velocity) || velocity < 0 || velocity > 1 || v.velocity?.trim() === '')
       throw Error('力度须为 0–1');
@@ -208,7 +208,7 @@ export async function run(args: string[]) {
     const selected = selectRecording<Sample>(list, i, recording);
     if (selected.kind === 'missing') throw Error(selected.diagnostic);
     const info = {
-      target, root: selected.root, shift: selected.shift,
+      target, velocity, root: selected.root, shift: selected.shift,
       kind: selected.kind === 'legacy' ? selected.legacyKind : selected.kind,
       sample: selected.sample && sampleInfo([selected.sample])[0],
       timing: selected.kind === 'recording' ? recordingTail(recording, selected.sample.recordedDurationMs) : undefined,
@@ -299,7 +299,7 @@ export async function run(args: string[]) {
     out: dry ? null : resolve(out),
     revision: p.revision,
     ...warnings,
-    ...writeDiagnostics(p, undefined, warnings),
+    ...writeDiagnostics(p),
     samples: sampleInfo(p.samples),
   };
 }

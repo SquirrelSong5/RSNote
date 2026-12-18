@@ -12,7 +12,7 @@ import { Library, registerProject } from '../native/library.js';
 import { Preferences } from '../native/preferences.js';
 import { Drafts } from '../native/storage.js';
 
-import { manageSkill } from '../native/skills.js';
+import { manageSkill, skillNotice, updateSkills } from '../native/skills.js';
 import { skillTargets } from '../domain/skill-targets.ts';
 import manifest from '../package.json' with { type: 'json' };
 import { bundledSkills, skillName } from '../native/skill-files.ts';
@@ -83,7 +83,7 @@ const help = `RSNote ${manifest.version} · 红石音乐命令行
   rsnote propose 工程.rsn --tracks 1,3 [范围] [修改] --out 新文件.rsnp   多轨时间段试改
   rsnote propose 工程.rsn --ops 操作.json [--tracks 1,3] [范围] --out 新文件.rsnp
                 操作限 note.set、note.add、note.copy、note.delete，--ops - 从标准输入读取
-  rsnote skill status|read|install [--target 目标] [--name rsnote|rsnote-transcribe]
+  rsnote skill status|read|install|update [--target 目标] [--name rsnote|rsnote-transcribe]
 
 范围  --track 从 1 开始   --start 起始刻（含）  --end 结束刻（不含）
 修改  --shift 偏移刻数（1 刻 = 0.1 秒）  --transpose 半音（可为负）  --voice 音色 ID
@@ -254,8 +254,10 @@ function run(args) {
   const { positionals: p, values: v } = parse(args);
   if (v.help && p[0] === 'skill')
     return [
-      'rsnote skill status|read|install [--target 目标] [--name rsnote|rsnote-transcribe]',
-      '默认 agents 和基础编曲 rsnote。扒谱与改编单独用 --name rsnote-transcribe 安装，同名内容不同则保留原件。',
+      'rsnote skill status|read|install|update [--target 目标] [--name rsnote|rsnote-transcribe]',
+      '默认 agents 和基础编曲 rsnote。扒谱与改编单独用 --name rsnote-transcribe 安装。',
+      'status 为 outdated 表示未改动的旧版，install 会更新。conflict 表示本地改过或来源不明，保留原件。',
+      'update 一次更新各助手目录里未改动的旧版两项 Skill，不需要 --target 和 --name。',
       ...Object.entries(skillTargets).map(([id, { name, root, env }]) =>
         [id.padEnd(14), name.padEnd(20), '~/' + root + '/skills/<name>',
           root === '.agents' ? '（共享）' : env ? '（可设置 ' + env + '）' : ''].join(' ').trimEnd(),
@@ -287,14 +289,27 @@ function run(args) {
     if (k !== 'json' && !allowed[cmd].includes(k)) throw Error('此命令不接受 --' + k);
   const name = skillName(v.name);
   const skills = (target, action) => manageSkill(skillFiles()[name], target, action, name);
-  if (cmd === 'doctor')
+  if (cmd === 'doctor') {
+    const notice = skillNotice(skillFiles());
     return {
       version: manifest.version,
       executable: process.execPath,
       voices: voices.length,
       skills: Object.keys(skillTargets).map((t) => skills(t, 'status')),
+      ...(notice && { skillNotice: notice }),
     };
+  }
   if (cmd === 'skill') {
+    if (p[0] === 'update') {
+      if (v.target !== undefined || v.name !== undefined) throw Error('skill update 会检查全部目标，不接受 --target 或 --name');
+      const result = updateSkills(skillFiles());
+      if (v.json) return result;
+      return [
+        result.updated.length ? ['已更新 · 请重新打开助手', ...result.updated] : ['没有需要更新的旧版 Skill'],
+        ...(result.kept.length ? [['本地改过，已保留', ...result.kept]] : []),
+      ].flat().join('\n');
+    }
+    if (!['status', 'read', 'install'].includes(p[0])) throw Error('skill 仅支持 status、read、install、update');
     if (p[0] === 'read') {
       if (v.target !== undefined) throw Error('读取内置 Skill 不需要 --target');
       const files = skillFiles()[name];
@@ -303,7 +318,8 @@ function run(args) {
     const result = skills(v.target, p[0]);
     if (v.json) return result;
     return (
-      { missing: '未安装', installed: '已安装 · 请重新打开助手', conflict: '已有不同内容，未覆盖' }[
+      { missing: '未安装', installed: '已安装 · 请重新打开助手', outdated: '已装旧版，运行 skill install 或 skill update 更新',
+        conflict: '本地改过或来源不明，未覆盖' }[
         result.status
       ] +
       '  ' +

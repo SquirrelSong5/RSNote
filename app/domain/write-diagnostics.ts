@@ -1,43 +1,116 @@
 import { health, type Score } from './adapt.ts';
-import { recordingWarnings } from './recording-layers.ts';
+import { missingRecordingNotes } from './recording-layers.ts';
+import { heard } from './score.js';
 import { trackSounds, type SoundIssue } from './sound-plan.ts';
 
 type Finding = ReturnType<typeof health>['issues'][number];
 type OutputProblem = Pick<SoundIssue, 'code' | 't' | 'noteId'> & { count: number; track?: number; reason: string };
+/** Notes of one track that neither the game output nor the in-app preview will play. */
+export type SilentTrack = {
+  track: number;
+  name?: string;
+  notes: number;
+  causes: Record<string, number>;
+  t: number;
+  noteId: string;
+  reason: string;
+};
 interface Diagnostics {
   scope?: 'project';
   unavailable?: true;
-  missingRecordings?: number;
-  firstMissing?: ReturnType<typeof recordingWarnings>['missingRecordings'][number];
+  silent?: SilentTrack[];
   output?: OutputProblem[];
   facts?: number;
   listen?: number;
   examples?: Pick<Finding, 'type' | 'level' | 'track' | 't' | 'noteId' | 'reason'>[];
   notices?: Record<string, number>;
 }
+type SoundNote = Parameters<typeof trackSounds>[0]['tracks'][number]['clips'][number]['ns'][number];
+type Silence = { r: number; t: number; code: string; reason: string };
+type Project = Score & Parameters<typeof trackSounds>[0] & {
+  tracks: { name?: string; mute?: boolean; solo?: boolean }[];
+};
+
+const plain: Record<string, string> = {
+  muted: '此轨已静音，游戏和试听都不会播放',
+  solo: '其他轨开了独奏，此轨不会播放',
+  unassigned: '没有分配到可发声的音色或底座',
+  'recording-missing': '要求的实录不存在，试听和游戏都不会播放',
+};
+
+// Every reason a written note stays silent, keyed by note so causes are never counted twice.
+function silentNotes(p: Project, sounds: ReturnType<typeof trackSounds>) {
+  const silent = new Map<string, Silence>();
+  const add = (id: string, s: Silence) => {
+    if (!silent.has(id)) silent.set(id, s);
+  };
+  for (const [r, tr] of p.tracks.entries()) {
+    if (heard(r, p)) continue;
+    const code = tr.mute ? 'muted' : 'solo';
+    for (const c of tr.clips)
+      for (const n of c.ns) if (n.a !== 0 && n.t >= c.a && n.t < c.b) add(n.id, { r, t: n.t, code, reason: plain[code] });
+  }
+  const errors = new Map<string, SoundIssue>();
+  let general: SoundIssue | undefined;
+  for (const issue of sounds.issues) {
+    if (issue.level !== 'error') continue;
+    if (issue.noteId && !errors.has(issue.noteId)) errors.set(issue.noteId, issue);
+    // Version or scheme problems are reported once but silence every unmapped note.
+    if (!issue.path?.startsWith('$.tracks')) general ??= issue;
+  }
+  for (const e of sounds.byId.values()) {
+    if (e.event) continue;
+    const issue = errors.get(e.noteId) ?? general;
+    add(e.noteId, issue
+      ? { r: e.r, t: e.t, code: issue.code, reason: issue.detail ?? issue.message }
+      : { r: e.r, t: e.t, code: 'unassigned', reason: plain.unassigned });
+  }
+  for (const [r] of p.tracks.entries())
+    if (heard(r, p))
+      for (const { n, diagnostic } of missingRecordingNotes<SoundNote>(p, r))
+        add(n.id, { r, t: n.t, code: 'recording-missing', reason: diagnostic || plain['recording-missing'] });
+  return silent;
+}
+
+function byTrack(p: Project, silent: Map<string, Silence>) {
+  const tracks = new Map<number, SilentTrack>();
+  for (const [noteId, { r, t, code, reason }] of silent) {
+    let row = tracks.get(r);
+    if (!row) {
+      row = { track: r + 1, ...(p.tracks[r].name && { name: p.tracks[r].name }), notes: 0, causes: {}, t, noteId, reason };
+      tracks.set(r, row);
+    }
+    row.notes++;
+    row.causes[code] = (row.causes[code] ?? 0) + 1;
+    if (t < row.t) Object.assign(row, { t, noteId, reason });
+  }
+  return [...tracks.values()].sort((a, b) => a.track - b.track);
+}
 
 // A write has already succeeded. Diagnostics must never turn that into a failed
 // command, nor repeat the entire score in the assistant's context.
-export function writeDiagnostics(project: unknown, report?: ReturnType<typeof health>,
-  recordings?: ReturnType<typeof recordingWarnings>): { diagnostics?: Diagnostics } {
+export function writeDiagnostics(project: unknown, report?: ReturnType<typeof health>): { diagnostics?: Diagnostics } {
   try {
-    const p = project as Score & Parameters<typeof trackSounds>[0] & Parameters<typeof recordingWarnings>[0];
+    const p = project as Project;
     const sheet = report ?? health(p);
-    const missing = (recordings ?? recordingWarnings(p)).missingRecordings ?? [];
+    const sounds = trackSounds(p);
+    const silent = silentNotes(p, sounds);
     const errors = new Map<string, OutputProblem>();
     const notices: Record<string, number> = {};
-    for (const issue of trackSounds(p).issues) {
+    for (const issue of sounds.issues) {
       const { code, level, r, t, noteId } = issue;
       if (level !== 'error') {
         notices[code] = (notices[code] ?? 0) + 1;
         continue;
       }
+      // Silent notes are already listed per track.
+      if (noteId && silent.has(noteId)) continue;
       const prev = errors.get(code);
       if (prev && prev.t <= t) prev.count++;
       else errors.set(code, { code, count: (prev?.count ?? 0) + 1, track: r == null ? undefined : r + 1, t, noteId,
         reason: issue.detail ?? issue.message });
     }
-    if (!sheet.factCount && !sheet.listenCount && !missing.length && !errors.size && !Object.keys(notices).length)
+    if (!sheet.factCount && !sheet.listenCount && !silent.size && !errors.size && !Object.keys(notices).length)
       return {};
     const seen = new Set<string>();
     const examples: Diagnostics['examples'] = [];
@@ -48,8 +121,7 @@ export function writeDiagnostics(project: unknown, report?: ReturnType<typeof he
     }
     return { diagnostics: {
       scope: 'project',
-      ...(missing.length && { missingRecordings: missing.reduce((sum, item) => sum + item.missing, 0),
-        firstMissing: missing.reduce((a, b) => a.firstTick <= b.firstTick ? a : b) }),
+      ...(silent.size && { silent: byTrack(p, silent) }),
       ...(errors.size && { output: [...errors.values()] }),
       ...(sheet.factCount && { facts: sheet.factCount }),
       ...(sheet.listenCount && { listen: sheet.listenCount }),

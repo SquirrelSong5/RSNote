@@ -29,7 +29,8 @@ window.desktop = { skill: async (id, action, name) => {
   const root = skillTargets[id].root;
   const path = 'C:/Users/Demo/' + root + '/skills/' + name;
   if(action === 'install') installed.add(path);
-  return {path, status: id==='cursor'?'conflict':installed.has(path)?'installed':'missing'};
+  const old = id==='kiro' && name==='rsnote';
+  return {path, status: id==='cursor'?'conflict':installed.has(path)?'installed':old?'outdated':'missing'};
 }};
 window.second = text => document.querySelector('.dbody').append(codeBlock(text));
 assistantDialog();
@@ -126,8 +127,29 @@ try {
         ),
       );
       assert.equal(await submit.isDisabled(), id === 'cursor');
+      if (id === 'cursor') assert.equal(await submit.innerText(), '已保留本地版');
     }
   }
+  // An untouched older copy is marked in the grid and updated with one click.
+  const kiro = page.locator('[data-choice="kiro"]');
+  await page.waitForFunction(() => document.querySelector('[data-choice="kiro"]')!.classList.contains('skill-outdated'));
+  assert.equal(await kiro.locator('small').evaluate((el) => getComputedStyle(el, '::before').content), '"可更新 · "');
+  await select('kiro');
+  assert.match(await page.locator('.skill-path').innerText(), /比软件内置旧，可一键更新/);
+  assert.equal(await submit.innerText(), '更新 Skill');
+  await page.locator('dialog').evaluate((el) => (el.scrollTop = 0));
+  await shot('outdated-dark');
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
+  await shot('outdated-light');
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+  await submit.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('dialog button[type=submit]')!.textContent === '已安装');
+  assert.match(await page.locator('.skill-path').innerText(), /^已是最新 · 重新打开/);
+  assert.equal(await kiro.evaluate((el) => el.classList.contains('skill-outdated')), false);
+  assert.equal(await kiro.evaluate((el) => el.classList.contains('skill-installed')), true);
+  await select('cursor');
+  assert.match(await page.locator('.skill-path').innerText(), /可能改过，已保留/);
   await select('agents');
   await submit.click();
   await select('goose');

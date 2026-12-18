@@ -8,7 +8,7 @@ import { timelineLength as length } from './history.js';
 import { autosave } from './projects.js';
 import { head } from './timeline.js';
 import { state } from './session.js';
-import { bytes, hits, clamp } from '../domain/score.js';
+import { bytes, hits, clamp, defaultVelocity } from '../domain/score.js';
 import { D, prepareMedia } from './media.js';
 import { decodeZones, pickRecording } from './sample-bank.ts';
 import { recordingRequest, recordingTail } from '../domain/recording-layers.ts';
@@ -172,7 +172,7 @@ export async function audition(project, cursor) {
   };
 }
 async function preview(i, k = 12, recording) {
-  return listenNote({ i, k, a: 0.48, recording }, 1);
+  return listenNote({ i, k, a: defaultVelocity, recording }, 1);
 }
 let timer, recordingEnd = 0;
 const playbackMissing = new Set();
