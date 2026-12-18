@@ -61,11 +61,14 @@ export class Library {
           continue;
         const id = keyOf(r.path);
         if (id + '.json' !== name) continue;
+        // Opening a file refreshes the recent index, not the file's modification time.
+        const file = removed ? undefined : await stat(r.path).catch(() => undefined);
         this.files.set(id, {
           id,
           name: r.name,
           path: r.path,
           date: r.date,
+          modifiedAt: file?.isFile() ? file.mtime.getTime() : null,
           folder: dirname(r.path),
         });
       } catch {

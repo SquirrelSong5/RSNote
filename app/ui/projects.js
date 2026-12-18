@@ -96,8 +96,8 @@ export function showSaveStatus() {
   if (!state.p || !label) return;
   const time = (ms) => new Date(ms).toLocaleTimeString('zh-CN', { hour12: false });
   if (state.savedAt && !state.dirty) label.textContent = '文件已保存 ' + time(state.savedAt);
-  else if (state.draftAt && state.draftRevision === state.p.revision)
-    label.textContent = '草稿已保存 ' + time(state.draftAt);
+  else if (state.dirty && state.draftAt && state.draftRevision === state.p.revision)
+    label.textContent = '更改已暂存 ' + time(state.draftAt);
   else label.textContent = state.dirty ? '有未保存的更改' : '';
 }
 export function setAutoDraft(enabled) {

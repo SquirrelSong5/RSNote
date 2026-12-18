@@ -4,34 +4,52 @@ import { recover } from './projects.js';
 import { queueCliProject } from './cli-project-open.ts';
 import { guideRecent } from './onboarding.ts';
 
-let removed = false, rows = [],
+let removed = false, rows = [], archived = [],
   epoch = 0;
-const date = (ms) => new Date(ms).toLocaleDateString();
-const label = (r) => r.name + (r.draft && r.path ? ' · 草稿' : '');
+// Rows hidden before the main process confirms. A failure restores only its own row.
+const pending = new Set();
+const visible = (list) => list.filter((r) => !pending.has(r.id));
+const stamp = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+function when(row) {
+  const ms = row.draft ? row.date : row.modifiedAt;
+  if (!Number.isFinite(ms)) return '<time>文件不可用</time>';
+  const label = row.draft ? '暂存' : '修改';
+  return `<time datetime="${new Date(ms).toISOString()}">${label} ${stamp.format(ms)}</time>`;
+}
+function status(row) {
+  return !row.draft ? '' : row.path ? '恢复版' : '未存为文件';
+}
+function renderHome() {
+  const list = visible(rows);
+  guideRecent(list.length > 0);
+  $('#recent').innerHTML = list.length
+    ? list
+        .slice(0, 6)
+        .map((r) =>
+          btn(
+            'recent:' + r.id,
+            ic(r.draft ? 'pen' : 'file') + '<span>' + esc(r.name) + '</span>' +
+              (r.draft ? '<em>' + status(r) + '</em>' : '') + '<small>' + when(r) + '</small>',
+            r.draft ? (r.path ? '恢复未保存的更改 · ' + r.path : '仅保存在本机') : r.path,
+          ),
+        )
+        .join('')
+    : '<p class="muted">在这里继续上次的创作</p>';
+}
 export async function refreshList() {
   if (state.p) return;
   const token = ++epoch;
   const data = await window.desktop.recent();
   if (token !== epoch || state.p) return;
   rows = data;
-  guideRecent(rows.length > 0);
-  $('#recent').innerHTML = rows.length
-    ? rows
-        .slice(0, 6)
-        .map((r) =>
-          btn(
-            'recent:' + r.id,
-            ic('clock') + '<span>' + esc(label(r)) + '</span><small>' + date(r.date) + '</small>',
-            r.path || '本机草稿',
-          ),
-        )
-        .join('')
-    : '<p class="muted">在这里继续上次的创作</p>';
+  renderHome();
   if (dlg.open && $('#project-search')) {
     if (removed) {
-      const archived = await window.desktop.recent(true);
+      const list = await window.desktop.recent(true);
       if (token !== epoch || state.p || !dlg.open || !$('#project-search')) return;
-      rows = archived;
+      archived = list;
     }
     filter();
   }
@@ -39,19 +57,43 @@ export async function refreshList() {
 function filter() {
   $('#project-removed').textContent = removed ? '返回全部工程' : '已移除草稿';
   const q = $('#project-search').value.trim().toLowerCase();
-  const found = rows.filter((r) => (r.name + ' ' + (r.path || '')).toLowerCase().includes(q));
+  const found = visible(removed ? archived : rows).filter((r) => (r.name + ' ' + (r.path || '')).toLowerCase().includes(q));
   $('#project-total').textContent = found.length + ' 个工程';
   $('#project-list').innerHTML =
     found
       .map(
         (r) => `<div class="project-line">
  <button type="button" data-open="${r.id}" data-tip="${esc(r.path || '本机草稿')}">
- ${ic(r.draft ? 'pen' : 'file', 18)}<span><b>${esc(label(r))}</b><small>${esc(r.path || '本机草稿 · 尚未保存为文件')}</small></span>
- <time>${date(r.date)}</time></button>
+ ${ic(r.draft ? 'pen' : 'file', 18)}<span><b>${esc(r.name)}</b><small>${esc([status(r), r.path].filter(Boolean).join(' · '))}</small></span>
+ ${when(r)}</button>
  ${r.path ? `<button type="button" data-show="${r.id}" data-tip="在文件夹中显示" aria-label="在文件夹中显示">${ic('open')}</button>` : ''}
  ${removed ? `<button type="button" data-restore="${r.id}" aria-label="恢复草稿" data-tip="恢复到工程列表">${ic('undo', 16)}</button>` : `<button type="button" data-remove="${r.id}" data-tip="从列表移除，保留文件和草稿" aria-label="从列表移除">${ic('close', 14)}</button>`}</div>`,
       )
       .join('') || '<p>没有匹配的工程</p>';
+}
+// Optimistic: the row leaves at once, the index is updated in the background.
+async function drop(button, id, restore) {
+  const line = button.closest('.project-line');
+  const index = [...$('#project-list').querySelectorAll('.project-line')].indexOf(line);
+  pending.add(id);
+  renderHome();
+  filter();
+  const next = $('#project-list').querySelectorAll('.project-line')[index] ??
+    [...$('#project-list').querySelectorAll('.project-line')].at(-1);
+  (next?.querySelector('[data-remove],[data-restore]') ?? $('#project-search'))?.focus();
+  try {
+    await window.desktop.forget(id, restore);
+    rows = rows.filter((r) => r.id !== id);
+    archived = archived.filter((r) => r.id !== id);
+    pending.delete(id);
+    await refreshList();
+  } catch (err) {
+    pending.delete(id);
+    renderHome();
+    if (dlg.open && $('#project-search')) filter();
+    tip((restore ? '恢复失败 · ' : '移除失败，已放回列表 · ') +
+      err.message.replace(/^Error invoking remote method .*?: Error: /, ''));
+  }
 }
 $('#all-projects').onclick = () => {
   removed = false;
@@ -79,13 +121,8 @@ $('#all-projects').onclick = () => {
         await recover(open);
       }
       if (show) await window.desktop.reveal(show);
-      if (remove || restore) {
-        b.disabled = true;
-        await window.desktop.forget(remove || restore, !!restore);
-        await refreshList();
-      }
+      if (remove || restore) await drop(b, remove || restore, !!restore);
     } catch (err) {
-      b.disabled = false;
       tip(err.message);
     }
   };
