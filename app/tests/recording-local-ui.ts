@@ -69,13 +69,14 @@ try {
   await page.click('[data-a=brush]');
   await page.click('dialog [data-a=samples]');
   await page.click('[data-slot=harp]');
-  await page.click('#sample-layer-fields summary');
+  await page.click('#sample-layer-fields .disclosure-toggle');
   const chooser = page.waitForEvent('filechooser');
   await page.click('[data-op=map]');
   await (
     await chooser
   ).setFiles(['takes.json', ...entries.map((row) => row.file)].map((file) => join(dir, file)));
   await page.waitForFunction(() => document.querySelector('#sample-zone')?.children.length === 4);
+  await page.click('#sample-detail .disclosure-toggle');
   const options = await page
     .locator('#sample-zone option')
     .evaluateAll((nodes) => nodes.map((option) => (option as HTMLOptionElement).value));

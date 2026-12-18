@@ -192,8 +192,32 @@ dialog:has(#samples) {
 .sample-file small {
   user-select: text;
 }
-#sample-install-hint {
-  margin-bottom: 10px;
+.sample-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 12px 0;
+}
+.sample-facts dt {
+  color: var(--subtle);
+}
+.sample-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sample-replace {
+  margin: 12px 0 4px;
+}
+#sample-detail,
+#sample-layer-fields {
+  margin-top: 8px;
+}
+:is(#sample-detail, #sample-layer-fields) .disclosure-toggle {
+  min-height: 36px;
+  padding-block: 6px;
+}
+:is(#sample-detail, #sample-layer-fields) .disclosure-body {
+  padding-block: 6px;
 }
 #sample-status:not(:empty) {
   margin-bottom: 10px;

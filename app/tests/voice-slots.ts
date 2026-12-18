@@ -159,7 +159,8 @@ async function session(reopen: boolean) {
     }
     if (!reopen) {
       await manage();
-      assert.match(await p.innerText('.sample-panel p'), /2 条轨道.*2 个音符/);
+      assert.match(await p.innerText('#sample-usage'), /2 条轨道.*2 个音符/);
+      await p.click('#sample-detail .disclosure-toggle');
       await p.fill('#sample-name', name);
       await p.setInputFiles('#sample-input', {
         name: 'sine.wav',

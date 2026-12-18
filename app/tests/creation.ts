@@ -54,7 +54,7 @@ try {
     mimeType: 'audio/wav',
     buffer: wave,
   });
-  await page.waitForSelector('[data-op=original]');
+  await page.waitForSelector('[data-op=original]', { state: 'attached' });
   await page.click('[data-op=preview]');
   await page.click('[data-op=pack]');
   await page.waitForFunction(() =>

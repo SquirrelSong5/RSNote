@@ -39,6 +39,7 @@ for (const restart of [false, true]) {
     await page.click('[data-a=brush]');
     await page.click('dialog [data-a=samples]');
     await page.click('[data-slot=harp]');
+    await page.click('#sample-detail .disclosure-toggle');
     if (!restart) {
       for (const root of [60, 72]) {
         await page.fill('#sample-root', String(root));

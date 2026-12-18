@@ -8,8 +8,9 @@ import { voices } from '../domain/catalog.js';
 import { bytes } from '../domain/score.js';
 import type { Sample } from '../domain/samples.ts';
 import { mergeSamples, validateSamples, sourceLimit } from '../domain/samples.ts';
-import { slotSample, slotUsage } from '../domain/voice-slots.ts';
+import { slotUsage } from '../domain/voice-slots.ts';
 import { mountDownloads } from './sample-downloads.ts';
+import { bindDisclosures, disclosure, setExpanded } from './disclosure.ts';
 import { btn, tool, modal, esc, dlg, $, on } from './dom.js';
 import { state } from './session.js';
 import { update, curr } from './history.js';
@@ -22,6 +23,8 @@ const layerLabel = ({ articulation, velocity, durationMs }: RecordingLayer) =>
   articulation + ' · 力度 ' + velocity.join('–') + ' · ' +
   (durationMs ? durationMs.join('–') + ' ms' : '自然尾音');
 const midpoint = ([min, max]: [number, number]) => (min + max) / 2;
+// Folds stay as the user left them while the dialog re-renders after each edit.
+const open: Record<string, boolean> = {};
 
 export function samplesDialog(index = curr().i, notice = '', selected?: number | string) {
   pause();
@@ -46,19 +49,28 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
   const layered = list.some((s) => s.layer);
   const command = (action: string, title: string, cls = '', off = false) =>
     btn({ 'data-op': action }, title, '', cls, off);
+  const slots = new Set(list.map((s) => s.id)).size;
+  const users = project.tracks.filter((t) => t.i === index || t.clips.some((c) => c.ns.some((n) => n.i === index)));
+  const names = users.slice(0, 3).map((t) => '「' + esc(t.name) + '」').join('、') + (users.length > 3 ? ' 等' : '');
+  const origin = custom
+    ? esc(custom.source || custom.name) + (custom.license ? '' : ' · 未声明授权')
+    : D.bank?.[id] ? 'Minecraft 原版' : '原版音色（当前用合成声试听）';
+  const recordings = zones.length > 1 ? zones.length + ' 条录音' : custom ? '自定义录音' : '原版';
+  const fold = (key: string, title: string, content: string) =>
+    disclosure(key, title, content).replace('aria-expanded="false"', 'aria-expanded="' + !!open[key] + '"')
+      .replace('class="control-fold" inert', open[key] ? 'class="control-fold"' : 'class="control-fold" inert');
   modal(
     '修改方块声音与资源包 · ' + project.name,
     `
  <section id="samples">
-  <div class="sample-tools btn-row"><strong>工程音色 · ${list.length} 项自定义</strong>
-   ${command('import', '导入音色包')}${command('pack', layered ? '导出录音 ZIP' : '导出 ZIP', 'light', disabled)}${btn({ 'data-op': 'install', 'aria-describedby': 'sample-install-hint' }, '安装到存档', '', 'light', disabled || layered)}
+  <div class="sample-tools btn-row"><strong data-tip="一条采样是一段录音。一个音色槽对应一种音符盒方块，可放多条录音，按音高和力度挑选。">${list.length ? list.length + ' 条采样 · 用在 ' + slots + ' 个音色槽' : '全部使用原版音色'}</strong>
+   ${command('import', '导入音色包')}${command('pack', layered ? '导出录音 ZIP' : '导出 ZIP', 'light', disabled)}${btn({ 'data-op': 'install', 'data-tip': layered ? '逐音实录层请由结构交付包写入游戏' : '按工程版本安装到单人存档，不覆盖已有文件' }, '安装到存档', '', 'light', disabled || layered)}
   </div>
-  <small id="sample-install-hint">${layered ? '逐音实录层请由结构交付包写入游戏。录音 ZIP 供 RSNote 重新导入。' : '按工程版本安装到单人存档。26.1 起放在 resourcepacks 子目录，旧版放在根目录。不会覆盖已有文件。'}</small>
   <div role="status" id="sample-status">${esc(notice)}</div>
   <div class="sample-main">
    <nav aria-label="原版音符盒槽位">${voices
      .map((v, i) => {
-       const s = slotSample(list, i);
+       const count = list.filter((s) => s.id === v.id).length;
        return btn(
          { 'data-op': 'choose', 'data-index': i, 'data-slot': v.id },
          cube(i) +
@@ -66,7 +78,7 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
            esc(voiceName(i)) +
            '<small>' +
            v.label +
-           (s ? ' · 自定义' : '') +
+           (count ? ' · ' + count + ' 条' : '') +
            '</small></span>',
          '',
          on(i === index),
@@ -76,7 +88,14 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
      })
      .join('')}</nav>
    <div class="sample-panel">
-    <div class="sample-title btn-row">${cube(index)}<div><strong>${esc(voiceName(index))}</strong><small>${current.name} · ${current.label} · ${id}</small></div>${tool({ 'data-op': 'preview' }, '试听', { icon: 'speaker', size: 14, cls: 'light' })}</div>
+    <div class="sample-title btn-row">${cube(index)}<div><strong>${esc(voiceName(index))}</strong><small>${current.label} · ${recordings}</small></div>${tool({ 'data-op': 'preview' }, '试听', { icon: 'speaker', size: 14, cls: 'light' })}</div>
+    <dl class="sample-facts">
+     <dt>来源</dt><dd id="sample-origin">${origin}</dd>
+     <dt>影响</dt><dd id="sample-usage">${affected ? affected + ' 条轨道 · ' + notes + ' 个音符' + (names ? ' · ' + names : '') : '暂无音轨使用'}</dd>
+    </dl>
+    <div class="sample-row btn-row sample-replace">${command('local', '换成本地录音', 'white')}${custom ? command('reset', '恢复原版') : ''}</div>
+    <div id="sample-downloads"></div>
+    ${fold('sample-detail', '录音与根音', `
     <div class="sample-row btn-row">
     ${
       zones.length > 1
@@ -90,19 +109,16 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
     }
     <label for="sample-root">根音 MIDI</label><input id="sample-root" type="number" min="0" max="127" value="${pitch}">
     </div><small id="sample-match" aria-live="polite"></small>
+    <div class="sample-row btn-row"><input id="sample-name" aria-label="音色名称" placeholder="音色名称（默认使用文件名）" maxlength="48" value="${esc(custom?.name ?? '')}">${custom ? command('rename', '改名', 'light') : ''}</div>
+    <small>WAV、MP3、FLAC 或 Ogg Vorbis · 最长 15 秒 · 最大 4 MiB。重复根音或相同录音层会先确认再替换。</small>
     ${
       custom
-        ? `<div class="sample-file"><small>${esc(custom.file)} · SHA-256 ${custom.sha256.slice(0, 12)}…</small>${custom.layer ? '<small>' + esc(layerLabel(custom.layer)) + ' · 源录音 ' + Math.round(custom.recordedDurationMs) + ' ms</small>' : ''}<small>${esc(custom.source)}</small><small>${esc(custom.license || '未声明授权，请确认使用权限')}</small>
-    <div class="btn-row">${command('original', '保存原文件')}${zones.length > 1 ? command('drop', '移除此录音') : ''}${command('reset', '恢复原版')}</div></div>`
+        ? `<div class="sample-file"><small>${esc(custom.file)} · SHA-256 ${custom.sha256.slice(0, 12)}…</small>${custom.layer ? '<small>' + esc(layerLabel(custom.layer)) + ' · 源录音 ' + Math.round(custom.recordedDurationMs) + ' ms</small>' : ''}<small>${esc(custom.license || '未声明授权，请确认使用权限')}</small>
+    <div class="btn-row">${command('original', '保存原文件')}${zones.length > 1 ? command('drop', '移除此录音') : ''}</div></div>`
         : ''
-    }
-    <p>本工程有 ${affected} 条轨道使用「${current.label}」，共 ${notes} 个音符（含裁剪隐藏）。替换影响所有使用该方块的音符，包括后续写音和新轨。</p>
-    <small>输入根音试听或导入，重复根音或相同录音层需确认替换。</small>
-    <div class="sample-row btn-row"><input id="sample-name" aria-label="音色名称" placeholder="音色名称（默认使用文件名）" maxlength="48" value="${esc(custom?.name ?? '')}">${custom ? command('rename', '改名', 'light') : ''}${command('local', '导入本地单音', 'white')}</div>
-    <small>WAV、MP3、FLAC 或 Ogg Vorbis · 最长 15 秒 · 最大 4 MiB</small>
-    <details id="sample-layer-fields">
-      <summary>实录层与批量映射</summary>
-      <p>填写奏法、力度和来源以导入实录层。时值留空时匹配自然尾音。录音总量上限 32 MiB，可按本曲所需层分批选择或使用无损 FLAC。</p>
+    }`)}
+    ${fold('sample-layer-fields', '实录层与批量映射', `
+      <small>填写奏法、力度和来源后，「换成本地录音」会导入为实录层。时值留空时匹配自然尾音。录音总量上限 32 MiB。</small>
       <div class="sample-row btn-row">
         <label>奏法 <input id="sample-articulation" placeholder="如 staccato" maxlength="48"></label>
         <label>力度范围 <input id="sample-velocity" placeholder="如 0,0.5"></label>
@@ -113,9 +129,7 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
         <input id="sample-license" aria-label="录音授权" placeholder="录音授权" maxlength="512">
       </div>
       ${command('map', '选择映射 JSON 与录音文件')}
-      <small>同时选择一个 JSON 和映射中的本地录音。映射字段见命令行文档。</small>
-    </details>
-    <div id="sample-downloads"></div>
+      <small>同时选择一个 JSON 和映射中的本地录音。映射字段见命令行文档。</small>`)}
    </div>
   </div>
   <input type="file" id="sample-input" hidden>
@@ -125,6 +139,11 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
     input = $('#sample-input'),
     status = $('#sample-status');
   const field = $('#sample-root') as HTMLInputElement;
+  bindDisclosures(root);
+  for (const key of ['sample-detail', 'sample-layer-fields'])
+    root.querySelector('#' + key + ' .disclosure-toggle').addEventListener('click', (e) => {
+      open[key] = (e.currentTarget as HTMLElement).getAttribute('aria-expanded') === 'true';
+    });
   function match() {
     try {
       const target = parseRoot(field.value);
@@ -289,9 +308,15 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
     if (op === 'preview') {
       const request = match();
       if (request) return preview(index, keyFor(request.pitch, index), request);
+      setExpanded($('#sample-detail'), true);
+      open['sample-detail'] = true;
       return field.focus();
     }
-    if (op === 'local' && match() === undefined) return field.focus();
+    if (op === 'local' && match() === undefined) {
+      setExpanded($('#sample-detail'), true);
+      open['sample-detail'] = true;
+      return field.focus();
+    }
     if (op === 'local' || op === 'import' || op === 'map') {
       input.multiple = op === 'map';
       input.accept = op === 'local' ? '.wav,.mp3,.ogg,.flac' : op === 'map' ? '.json,.wav,.mp3,.ogg,.flac' : '.zip';
