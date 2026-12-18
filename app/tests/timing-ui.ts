@@ -53,7 +53,10 @@ try {
   const viewport = () => p.viewportSize()!;
   async function verifyTooltip(selector: string, message: RegExp, hover = true) {
     const target = p.locator(selector);
-    if (hover) await target.hover();
+    if (hover) {
+      await p.mouse.move(1, 1);
+      await target.hover();
+    }
     await tooltip.waitFor();
     assert.match(await tooltip.innerText(), message);
     assert.equal(await tooltip.evaluate(el => el.parentElement === document.querySelector('#engineering')?.closest('dialog')), true);
@@ -77,7 +80,7 @@ try {
     measurements[name] = await p.evaluate(() => Object.fromEntries(
       Object.entries({
         range: '#eng-range', input: '#eng-release', label: '.eng-release',
-        text: '.eng-release span', detail: '#eng-detail .disclosure-toggle', listen: '#eng-listen',
+        text: '.eng-release span', listen: '#eng-listen',
       }).map(([name, selector]) => {
         const rect = document.querySelector(selector).getBoundingClientRect();
         return [name, { x: rect.x, y: rect.y + rect.height / 2, width: rect.width, height: rect.height }];
@@ -127,19 +130,20 @@ try {
     const wide = await capture('heads-wide-' + theme, 1540, theme);
     aligned(wide.input, wide.text);
     aligned(wide.label, wide.range);
-    aligned(wide.label, wide.detail);
+    aligned(wide.label, wide.listen);
     const rect = await verifyTooltip('.eng-release', releaseWording);
     assert.ok(rect.height >= 48, 'long tooltip must wrap');
     await p.screenshot({ path: join(profile, 'tooltip-wide-' + theme + '.png') });
   }
   const wrapped = await capture('heads-wrapped-light', 760, 'light');
-  aligned(wrapped.label, wrapped.range);
-  assert.ok(wrapped.detail.y > wrapped.label.y);
+  assert.ok(wrapped.label.y > wrapped.range.y);
+  aligned(wrapped.input, wrapped.text);
+  aligned(wrapped.label, wrapped.listen);
   const narrow = await capture('heads-narrow-light', 650, 'light');
   aligned(narrow.input, narrow.text);
   aligned(narrow.label, narrow.listen);
   assert.ok(narrow.label.y > narrow.range.y);
-  assert.ok(narrow.detail.y > narrow.label.y);
+  assert.equal(await p.locator('#eng-detail').count(),0);
   assert.ok(await p.locator('.eng-sound').evaluate(el => el.scrollWidth <= el.clientWidth));
   await verifyTooltip('#eng-range label:has([value=recording-heads])', /缺少必需实录/);
   await p.screenshot({ path: join(profile, 'tooltip-narrow-light.png') });
@@ -167,10 +171,9 @@ try {
   assert.match(await help.innerText(), /纯原版方案/);
   await choose('recording-heads');
   assert.equal(await release.isChecked(), false);
+  assert.equal(await p.locator('#eng-issues').getByText(/录音时长与谱面不同/).count(),1);
   await p.locator('.eng-release span').click();
-  await p.click('#eng-detail .disclosure-toggle');
-  assert.match(await p.textContent('#eng-explain'), /按音符时长淡出 2 音，生成 2 个独立声音事件/);
-  await p.click('#eng-detail .disclosure-toggle');
+  assert.ok(await release.isChecked());
   await verifyTooltip('.eng-release', /短录音不会被拉长/);
   await choose('recordings');
   await tooltip.waitFor({ state: 'hidden' });
@@ -204,12 +207,11 @@ try {
   }, Array.from({ length: 15 }, (_, j) => ({ id: uid(), t: 24 + j, i: 1 + j, k: 12, a: 0.6 })));
   await open();
   await choose('hybrid');
-  assert.match(await p.innerText('#eng-detail-summary'), /发声底座 16\/16.*头颅 1 个/);
+  assert.ok(await p.isVisible('#eng-closeup'));
   assert.match(await help.innerText(), /用底座播放的实录仍保留自然尾音。其他音色沿用原有发声方式/);
   assert.equal(await release.isChecked(), true);
   await capture('hybrid-wide-light', 1540, 'light');
-  await p.click('#eng-detail .disclosure-toggle');
-  assert.match(await p.textContent('#eng-explain'), /按音符时长淡出 1 音，生成 1 个独立声音事件/);
+  assert.equal(await p.locator('#eng-issues .eng-error').count(),0);
   await verifyTooltip('.eng-release', releaseWording);
   await p.locator('#engineering').evaluate(el => el.closest('dialog')!.close());
   await tooltip.waitFor({ state: 'hidden' });
@@ -221,7 +223,7 @@ try {
   }, uid());
   await open();
   await choose('recording-heads');
-  assert.match(await p.innerText('#eng-detail-summary'), /缺样 1 音/);
+  assert.ok(await p.locator('#eng-issues .eng-error').count() >= 1);
   assert.match(await p.innerText('#eng-issues'), /缺实录层/);
   assert.equal(await p.locator('#eng-export').isDisabled(), true);
   assert.equal(await release.count(), 0);

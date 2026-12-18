@@ -4,12 +4,13 @@ import { dlg, modal, tip, esc, ic } from './dom.js';
 import { update } from './history.js';
 import { chooseTrack, revealTrack, viewWidth } from './workspace.js';
 import { groupName } from './groups.js';
-import { noteLabel, revealNote } from './roll-pitch.ts';
+import { revealNote } from './roll-pitch.ts';
 import { autosave } from './projects.js';
 import { audioRef, decodeRef, pause, seek, audition } from './audio.js';
 import { fmt, trackNotes, clamp } from '../domain/score.js';
 import { validate } from '../domain/validate.js';
 import { adaptScore, health, precise, scaleView, suggest } from '../domain/adapt.ts';
+import { recordingWarnings } from '../domain/recording-layers.ts';
 import { transform, wave } from '../domain/adapt-audio.ts';
 
 import type { Score, View } from '../domain/adapt.ts';
@@ -70,82 +71,64 @@ function layout(p: Score, report: ReturnType<typeof health>) {
   </div>`;
 }
 
-type HealthIssue = ReturnType<typeof health>['issues'][number];
-
 function healthTrackName(p: Score, track: number) {
   const { name } = p.tracks[track - 1];
   return p.tracks.some((other, index) => index !== track - 1 && other.name === name)
     ? `${name}（轨 ${track}）` : name;
 }
 
-function healthCopy({ detail, track, tracks, noteId }: HealthIssue, p: Score) {
-  const label = (n: { k: number; i: number }) => noteLabel(n.k, n.i);
-  const seconds = (ticks: number) => (ticks / 10).toFixed(1);
-  switch (detail.kind) {
-    case 'leap':
-      return [
-        `${seconds(detail.to.t - detail.from.t)} 秒内从 ${label(detail.from)} ${detail.semitones > 0 ? '向上' : '向下'}跳到 ${label(detail.to)}，超过一个八度`,
-        '听感提醒 · 如果是有意安排的大跳，可以忽略。',
-      ];
-    case 'overlap':
-      return [`同一轨有两个 ${label(detail.note)} 同时起音`, '如果是重复写入，可以定位后核对这两个音。'];
-    case 'tail':
-      return [
-        `${label(detail.note)} 的长音只保留了 ${seconds(detail.actualTicks)} 秒，原设 ${seconds(detail.requestedTicks)} 秒`,
-        '如果想听到完整长音，检查片段末端和后面的同键音。',
-      ];
-    case 'silent':
-      return [`${label(detail.note)} 的力度为 0，播放时听不到`, '如果这个音应该响，可以调高力度。'];
-    case 'timing':
-      return [
-        `${label(detail.note)} 的原起音比格线${detail.offsetMs < 0 ? '早' : '晚'} ${+Math.abs(detail.offsetMs).toFixed(1)} 毫秒`,
-        '节奏提醒 · 定位后可以试听这一拍。',
-      ];
-    case 'density': {
-      const otherTracks = tracks.filter((r) => r !== track);
-      const names = otherTracks.slice(0, 3).map((r) => healthTrackName(p, r)).join('、');
-      const suffix = otherTracks.length > 3 ? `等 ${otherTracks.length} 轨` : '';
-      const anchor = detail.triggers.find((hit) => hit.id === noteId);
-      const pitches = [...new Set([label(anchor), ...detail.triggers.filter((hit) => hit.track === track).map(label)])];
-      return [
-        `同一刻触发 ${detail.count} 次，定位轨有 ${pitches.slice(0, 3).join('、')}${pitches.length > 3 ? ' 等音' : ''}`,
-        `听感提醒 · 可以试听这一刻是否太密，触发数含延音。${names ? `同时触发的轨还有 ${names}${suffix}。` : ''}`,
-      ];
-    }
-  }
-}
-
 function healthDialog(p: Score, report: ReturnType<typeof health>, scope: string) {
   const revision = p.revision;
-  const { issues, counts, notes } = report;
+  const { issues, factCount, listenCount, notes } = report;
   issues.sort((a, b) => Math.abs(a.t - state.cursor) - Math.abs(b.t - state.cursor));
-  const problems = (counts['同轨同键重合'] ?? 0) + (counts['长音截断'] ?? 0) + (counts['零力度'] ?? 0);
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  const reminders = total - problems;
-  const summary = total
-    ? [problems && `${problems} 处问题`, reminders && `${reminders} 条提醒`].filter(Boolean).join('，')
-    : notes ? '音乐体检未发现问题' : '还没有可检查的音符';
-  const rows = issues.map((issue, i) => {
+  // Missing recordings silence notes in game, so they come before score facts.
+  const missing = recordingWarnings(p).missingRecordings ?? [];
+  const silent = missing.reduce((sum, item) => sum + item.missing, 0);
+  const total = factCount + listenCount;
+  const summary = total || silent
+    ? [silent && `${silent} 个音缺录音`, factCount && `${factCount} 条谱面记录`, listenCount && `${listenCount} 条试听建议`].filter(Boolean).join('，')
+    : notes ? '没有需要核对的音符' : '还没有可检查的音符';
+  const missingRows = missing.map(({ track, missing: count, firstTick }, i) => `<li>${action('missing' + i, `
+      <span class="health-where"><strong>${esc(healthTrackName(p, track))}</strong><span class="health-time"><span aria-hidden="true">·</span> <time>${fmt(firstTick)}</time></span><small class="health-alert">缺录音</small></span>
+      <span class="health-copy">${count} 个音没有匹配的录音，游戏里不会响</span>
+      <span class="health-locate">${ic('arrow', 14)}定位</span>`, 'health-row')}</li>`).join('');
+  const rows = missingRows + issues.map((issue, i) => {
     const { t, track } = issue;
     const tr = p.tracks[track - 1];
-    const [description, hint] = healthCopy(issue, p);
     const name = healthTrackName(p, track);
     return `<li>${action('issue' + i, `
-      <span class="health-where"><strong>${esc(name)}</strong><span class="health-time"><span aria-hidden="true">·</span> <time>${fmt(t)}</time></span>${tr.mute ? '<small>静音</small>' : ''}</span>
-      <span class="health-copy">${esc(description)}</span>
-      <span class="health-hint">${esc(hint)}</span>
+      <span class="health-where"><strong>${esc(name)}</strong><span class="health-time"><span aria-hidden="true">·</span> <time>${fmt(t)}</time></span>${tr.mute ? '<small>静音</small>' : ''}${issue.level === 'listen' ? '<small>建议试听</small>' : ''}</span>
+      <span class="health-copy">${esc(issue.reason)}</span>
       <span class="health-locate">${ic('arrow', 14)}定位</span>`, 'health-row')}</li>`;
   }).join('');
   modal('音乐体检', `<div id="adapt" class="health-dialog">
     <div class="health-summary"><strong>${summary}</strong>
       <div id="ad-scope">${scope}，含静音轨和折叠组</div>
-      ${notes && !total ? '<div>建造音域和材料可在结构编辑器检查。</div>' : ''}
+      ${notes && !total && !silent ? '<div>建造音域和材料可在结构编辑器检查。</div>' : ''}
       ${total > issues.length ? `<div>仅列出 ${issues.length} 条，还有 ${total - issues.length} 条未显示。</div>` : ''}
     </div>
     ${rows ? `<ul id="ad-issues" aria-label="检查结果">${rows}</ul>` : ''}
   </div>`);
   dlg.querySelector('.dfoot').remove();
-  const buttons = (dlg as HTMLDialogElement).querySelectorAll<HTMLButtonElement>('#ad-issues button');
+  missing.forEach(({ track, firstTick }, i) => {
+    (dlg as HTMLDialogElement).querySelector<HTMLButtonElement>('#ad-missing' + i).onclick = () => {
+      if (p !== state.p || p.revision !== revision) return tip('工程已变化，请重新检查');
+      const tr = p.tracks[track - 1];
+      const ids = tr.clips.flatMap((c) => c.ns.filter((n) => n.t === firstTick).map((n) => n.id));
+      chooseTrack(track - 1);
+      state.folded.delete(groupName(tr));
+      state.selected = state.writing ? ids : [];
+      state.edit = null;
+      state.range = null;
+      dlg.close();
+      state.scroll = Math.max(0, firstTick * state.z - viewWidth() / 2);
+      seek(firstTick);
+      revealTrack();
+      revealNote(ids);
+      autosave();
+    };
+  });
+  const buttons = (dlg as HTMLDialogElement).querySelectorAll<HTMLButtonElement>('#ad-issues button[id^="ad-issue"]');
   buttons.forEach((button, i) => {
     button.onclick = () => {
       if (p !== state.p || p.revision !== revision) return tip('工程已变化，请重新检查');

@@ -167,14 +167,12 @@ try {
   assert.ok(await page.isChecked('#eng-range input[value=vanilla]'));
   assert.equal(await page.inputValue('#eng-format'), 'litematic');
   await page.click('#eng-range label:has(input[value=recordings])');
-  assert.match(await page.innerText('#eng-detail-summary'), /头颅 0 个/);
-  await page.click('#eng-detail .disclosure-toggle');
-  await page.locator('#eng-explain').filter({ hasText: /2 段独立实录/ }).waitFor();
-  await page.click('#eng-detail .disclosure-toggle');
+  assert.equal(await page.locator('#eng-detail').count(),0);
+  assert.ok(await page.isHidden('#eng-closeup'));
   await page.click('#eng-range label:has(input[value=hybrid])');
-  assert.match(await page.innerText('#eng-detail-summary'), /头颅 0 个/);
+  assert.ok(await page.isHidden('#eng-closeup'));
   await page.click('#eng-range label:has(input[value=recording-heads])');
-  assert.match(await page.innerText('#eng-detail-summary'), /头颅 2 个（各占上方 1 格）/);
+  assert.ok(await page.isVisible('#eng-closeup'));
   await page.evaluate(() => {
     const started = [];
     Object.assign(window, { recordingStarts: started });
@@ -191,9 +189,8 @@ try {
   assert.equal(playback.rate, 1);
   assert.equal(playback.args.length, 1);
   assert.ok(Math.abs(playback.duration - .8) < .01);
-  await page.click('#eng-detail .disclosure-toggle');
-  await page.locator('#eng-recording-details').filter({ hasText: /fixture\.ogg.*测试来源/ }).waitFor();
-  await page.click('#eng-detail .disclosure-toggle');
+  assert.equal(await page.locator('#eng-recording-details').count(),0);
+  assert.doesNotMatch(await page.innerText('.eng-sound'), /fixture\.ogg|声音明细|测试来源/);
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await shot('structure-dark');
   const file = join(dir, 'plan.json');
@@ -242,24 +239,20 @@ try {
   ]);
   await click('engineering');
   await page.click('#eng-range label:has(input[value=recordings])');
-  assert.match(await page.innerText('#eng-detail-summary'),
-    /发声底座 16\/17 · 缺额 1 · 可借 0 · 头颅 0 个/);
+  assert.ok(await page.isHidden('#eng-closeup'));
   assert.ok(await page.isDisabled('#eng-export'));
   await page.locator('#engineering').evaluate(el => { el.scrollTop = 0; });
   await shot('base-conflict');
-  await page.click('#eng-detail .disclosure-toggle');
-  await page.locator('#eng-explain').filter({ hasText: /已分配 16，总需求 17，缺额 1，剩余可借 0。\s+.*1 次触发有底座冲突/ }).waitFor();
+  assert.equal(await page.locator('#eng-issues .eng-error').count(),1);
   await page.locator('#eng-issues button').filter({ hasText: /没有独立的实录底座.*回到乐谱/ }).click();
   await page.waitForSelector('#engineering', { state: 'detached' });
   await click('engineering');
   await page.click('#eng-range label:has(input[value=hybrid])');
-  assert.match(await page.innerText('#eng-detail-summary'),
-    /发声底座 16\/16 · 缺额 0 · 可借 0 · 头颅 1 个（各占上方 1 格）/);
+  assert.ok(await page.isVisible('#eng-closeup'));
   assert.ok(await page.isEnabled('#eng-export'));
   await page.locator('#engineering').evaluate(el => { el.scrollTop = 0; });
   await shot('base-conflict-resolved');
-  await page.click('#eng-detail .disclosure-toggle');
-  await page.locator('#eng-explain').filter({ hasText: /0 次触发有底座冲突/ }).waitFor();
+  assert.equal(await page.locator('#eng-issues .eng-error').count(),0);
   assert.deepEqual(errors, []);
 } finally {
   await app.close();

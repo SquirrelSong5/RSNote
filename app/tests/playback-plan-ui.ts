@@ -266,7 +266,7 @@ try {
   await page.click('#eng-play');
   await page.locator('#eng-play[aria-label=暂停]').waitFor();
   assert.equal(await page.isChecked('#eng-listen input[value=output]'), true);
-  assert.match(await page.innerText('#eng-detail-summary'), /原声 15 · 借底座 1 · 头颅 2/);
+  assert.equal(await page.locator('#eng-detail').count(),0);
   await page.click('#eng-closeup');
   await shot('structure-output-dark-narrow');
   const bundlePath = join(profile, 'custom-output.zip');
@@ -283,9 +283,9 @@ try {
   assert.ok(bundle['structure.nbt']);
   await page.selectOption('#eng-scheme', 'no-heads');
   assert.equal((await song()).buildSoundScheme, 'custom');
-  assert.match(await page.innerText('#eng-detail-summary'), /未分配 1/);
+  assert.ok(await page.isDisabled('#eng-export'));
   await page.selectOption('#eng-scheme', 'heads');
-  assert.match(await page.innerText('#eng-detail-summary'), /头颅 18/);
+  assert.ok(await page.isVisible('#eng-closeup'));
   await page.selectOption('#eng-scheme', 'vanilla');
   assert.equal(await page.isDisabled('#eng-export'), true);
   assert.equal(await page.isDisabled('#eng-play'), false);

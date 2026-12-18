@@ -94,41 +94,8 @@ dialog:has(#engineering) {
   font-size: 12px;
   line-height: 1.5;
 }
-#eng-detail {
-  flex: 1 1 340px;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  --inset: 8px;
-}
-.eng-sound:has(#eng-detail .disclosure-toggle[aria-expanded='true']) {
-  align-items: flex-start;
-}
-#eng-detail .disclosure-toggle {
-  min-height: 36px;
-  padding-block: 4px;
-}
-#eng-detail .disclosure-label {
-  justify-content: flex-start;
-}
-#eng-detail .disclosure-body {
-  font-size: 12px;
-  line-height: 1.6;
-  padding-block: 6px;
-  max-height: 15vh;
-  overflow-y: auto;
-}
-#eng-detail label {
-  display: inline-flex;
-  margin-right: 12px;
-  margin-bottom: 4px;
-}
-#eng-explain {
-  display: block;
-  white-space: pre-line;
-}
-#eng-recording-details {
-  overflow-wrap: anywhere;
+#eng-listen {
+  margin-inline-start: auto;
 }
 #eng-closeup {
   align-self: center;
@@ -142,10 +109,6 @@ dialog:has(#engineering) {
   .eng-sound {
     padding: 4px 8px;
     gap: 4px;
-  }
-  #eng-detail {
-    order: 1;
-    flex-basis: 100%;
   }
   #engineering .eng-sound .segmented label {
     padding-inline: 6px;
@@ -565,9 +528,6 @@ dialog:has(#engineering) {
     flex-basis: 100%;
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-  #engineering #eng-version {
-    flex-basis: 100%;
   }
   #engineering #eng-format {
     flex: 1;

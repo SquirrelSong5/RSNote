@@ -1,7 +1,7 @@
-import {trackSounds,type TrackBand} from '../domain/sound-plan.ts';
+import {trackSounds,type TrackBand,type SoundIssue} from '../domain/sound-plan.ts';
 import {baseId} from '../domain/circuit-check.ts';
 import {base,clipSpans,heard,pitch,keyFor} from '../domain/score.js';
-import {esc,ic} from './dom.js';
+import {btn,esc,ic} from './dom.js';
 import {cube,voiceName} from './instruments.js';
 import {state} from './session.js';
 
@@ -9,7 +9,8 @@ type Mapping=ReturnType<typeof trackSounds>;
 type Span={start:number;end:number};
 const timingCache=new WeakMap<Mapping,Map<string,Span[]>>();
 let mapping:Mapping, ranges:Map<string,Span[]>;
-const warnings=new Map<number,Map<string,string>>();
+type Example=SoundIssue & {count:number};
+const warnings=new Map<number,Map<string,Example>>();
 let last=-1;
 let hint:HTMLElement;
 let liveHint:HTMLElement[]=[];
@@ -56,11 +57,14 @@ export function prepareBases(){
  // Keep one example per cause, even if thousands of pitches fail.
  for(const issue of mapping.issues){
   if(!score.buildSoundScheme && !['target','pitch','slots','base','range'].includes(issue.code) &&
-     !issue.code.startsWith('recording-'))continue;
+     !issue.code?.startsWith('recording-'))continue;
   const r=issue.r??-1;
   if(!warnings.has(r))warnings.set(r,new Map());
   const causes=warnings.get(r);
-  if(!causes.has(issue.code))causes.set(issue.code,issue.message);
+  const cause=issue.level+':'+issue.code;
+  const existing=causes.get(cause);
+  if(existing)existing.count++;
+  else causes.set(cause,{...issue,count:1});
  }
  ranges=timings(score,mapping);
  selected=new Set();
@@ -70,8 +74,22 @@ export function prepareBases(){
  }
 }
 
-function messages(r:number){
- return [...(warnings.get(-1)?.values()??[]),...(warnings.get(r)?.values()??[])];
+function issuesFor(r:number){
+ const rank=(i:Example)=>i.level==='error'?0:i.code==='pack'?2:1;
+ return [...(warnings.get(-1)?.values()??[]),...(warnings.get(r)?.values()??[])].sort((a,b)=>rank(a)-rank(b));
+}
+function describe(issue:Example){
+ const event=mapping.byId.get(issue.noteId);
+ const level=issue.level==='info'||issue.code==='recording-tail'?'提示':issue.level==='warning'?'提醒':'建造受限';
+ const message=issue.detail??issue.message;
+ if(issue.code==='pack')return '全曲提示 · 需启用配套资源包';
+ if(!event)return level+' · '+message;
+ const time=(event.t/10).toFixed(1)+' 秒';
+ const note=pitch(keyFor(event.midi));
+ const missing=issue.code==='recording-missing' && /^缺实录层（(.+?)）/.exec(message);
+ const reason=missing?'缺少匹配这个'+missing[1]+'的录音':issue.code==='recording-tail'?message.split('。')[0]:message;
+ const count=issue.count>1?'（共 '+issue.count+' 处）':'';
+ return level+count+' · 第 '+(event.r+1)+' 轨 · '+time+' · '+note+'\n'+reason;
 }
 function bandLabel(b:TrackBand){
  const label=(m:number)=>pitch(keyFor(m),0);
@@ -84,9 +102,12 @@ export function baseDisplay(r:number){
  const slots=[...new Set(bands.map(b=>b.slot))].sort((a,b)=>a-b);
  const noAssignment=heard(r,state.p)?'无发声音符':'未参与试听';
  const heads=bands.some(b=>b.heads);
- const issues=messages(r);
+ const issues=issuesFor(r);
+ const alert=issues.some(issue=>issue.level==='error');
  const detail=[bands.length?'全曲底座预估 · '+state.p.tracks[r].name:noAssignment+' · 无底座分配',
-   ...bands.map(bandLabel),...new Set(issues)].join('\n');
+   ...bands.map(bandLabel),...issues.map(describe)].join('\n');
+ const warning=issues.length?btn({'data-base-warning':''},ic(alert?'alert':'info',15),detail,alert?'base-warning':'base-warning base-info',false,false,
+   '固定第 '+(r+1)+' 轨「'+state.p.tracks[r].name+'」的建造提示'):'';
  const info=`tabindex="0" data-tip="${esc(detail)}" aria-label="${esc(detail)}"`;
  const part=(slot:number)=>{
   const id=key(r,slot);
@@ -101,7 +122,7 @@ export function baseDisplay(r:number){
  const material=single?'':blocks+more;
  return {
   icon:single?`<span class="base-icon" data-tip="${esc(detail)}">${blocks}</span>`:'',
-  details:`<small class="base-list" ${info}>${material}${label}${suffix}${issues.length?ic('alert',13):''}</small>`
+  details:`<small class="base-list" ${info}>${material}${label}${suffix}</small>${warning}`
  };
 }
 export function bindBases(){
@@ -128,10 +149,11 @@ export function lightBases(){
 }
 export function materialHint(bubble:HTMLElement,el:HTMLElement){
  liveHint=[];
- if(!el.matches('.base-list,.base-icon'))return;
+ if(!el.matches('.base-list,.base-icon,[data-base-warning]'))return;
  const r=Number(el.closest<HTMLElement>('[data-r]').dataset.r);
  const bands=mapping.tracks[r];
- if(!bands?.length)return;
+ const warning=el.hasAttribute('data-base-warning');
+ if(!bands?.length&&!warning)return;
  const container=document.createElement('div');
  container.className='material-hint';
  container.style.columnCount=String(Math.ceil(bands.length/Math.max(1,Math.floor((innerHeight-100)/28))));
@@ -149,12 +171,24 @@ export function materialHint(bubble:HTMLElement,el:HTMLElement){
  hint=bubble;
  const list=document.createElement('div');
  list.className='material-detail';
- list.innerHTML='<b>全曲底座 · '+esc(state.p.tracks[r].name)+'</b>';
- list.append(container);
- for(const message of messages(r)){
+ list.innerHTML='<b>'+esc(state.p.tracks[r].name)+'</b>';
+ if(!warning)list.append(container);
+ for(const issue of issuesFor(r)){
   const line=document.createElement('div');
-  line.textContent=message;
+  line.className='material-issue';
+  const [title,...body]=describe(issue).split('\n');
+  if(body.length){
+   const origin=document.createElement('span');
+   origin.className='material-origin';
+   origin.textContent=title;
+   line.append(origin,body.join('\n'));
+  }else line.textContent=title;
   list.append(line);
+ }
+ if(warning){
+  const help=document.createElement('small');
+  help.textContent=el.ariaPressed==='true'?'已固定 · Esc 关闭':'点击图标固定';
+  list.append(help);
  }
  bubble.replaceChildren(list);
 }

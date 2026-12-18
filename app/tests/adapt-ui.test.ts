@@ -299,7 +299,7 @@ test(
         for (const tr of state.p.tracks) for (const c of tr.clips) for (const n of c.ns) n.a = 1;
       });
       await open('health');
-      assert.match(await page.textContent('#adapt'), /未发现问题/);
+      assert.match(await page.textContent('#adapt'), /没有需要核对的音符/);
       await shot('healthy');
       await close();
       await page.evaluate(() => {
@@ -316,7 +316,7 @@ test(
       await fits();
       assert.match(
         await page.textContent('#ad-issue0'),
-        /轨道9.*00:00\.0.*同一刻触发 9 次.*听感提醒.*轨道1、轨道2、轨道3等 8 轨/s,
+        /轨道9.*00:00\.0.*建议试听.*同一刻触发 9 次/s,
       );
       await shot('cross-track');
       await page.click('#ad-issue0');

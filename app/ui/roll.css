@@ -68,6 +68,13 @@
 .writing .chord-line:has(.roll-range) {gap:5px}
 .writing .chord-line:has(.roll-range) output {font-size:11px}
 #hint:has(.material-detail) {max-width:min(92vw,860px);white-space:normal}
+.rail .voice .base-warning {flex:none;width:20px;height:20px;min-width:0;padding:0;color:light-dark(#9d370c,#ffb670)}
+.rail .voice .base-warning.base-info {color:inherit}
+.rail .voice:has(.base-warning) .base-list {max-width:54%}
+#hint.material-tip {display:block;pointer-events:auto;user-select:text;overflow:auto;overscroll-behavior:contain;width:fit-content;max-width:min(350px,90vw);padding:10px 12px}
+.material-issue {white-space:pre-line;margin:6px 0}
+.material-origin {display:block;font-size:12px;opacity:.8}
+.material-detail>small {display:block;margin-top:6px;font-size:12px;color:inherit;opacity:.7}
 .material-detail b {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px;margin-bottom:6px}
 .material-band {display:flex;align-items:center;gap:9px;border-radius:var(--radius-control);padding:3px 6px;break-inside:avoid}
 .material-band .cube {width:16px;height:18px}

@@ -281,8 +281,7 @@ dialog:has(#adapt) output {
   background: light-dark(#dbdbdb, #393939);
 }
 .health-where,
-.health-copy,
-.health-hint {
+.health-copy {
   grid-column: 1;
 }
 .health-where {
@@ -303,12 +302,12 @@ dialog:has(#adapt) output {
   color: var(--fg);
   font-weight: 600;
 }
-.health-hint {
-  color: var(--subtle);
-  font-size: 12px;
+.health-where .health-alert {
+  color: light-dark(#9d370c, #ffb670);
+  font-weight: 600;
 }
 .health-locate {
-  grid-area: 1 / 2 / 4;
+  grid-area: 1 / 2 / 3;
   display: flex;
   align-items: center;
   gap: 5px;

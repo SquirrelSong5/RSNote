@@ -1,6 +1,5 @@
 import { editSpatialLayout } from './spatial-editor.ts';
-import { bindDisclosures } from './disclosure.ts';
-import { rangeBar, rangeSummary, outputBank, legacyAssets, recordingDetails, recordingLabel, releaseAvailability, releaseLabel } from './engineering-range.ts';
+import { rangeBar, rangeOutput, outputBank, legacyAssets, recordingLabel, releaseAvailability, releaseLabel } from './engineering-range.ts';
 import { recordingDiagnostic } from './recording-note.ts';
 import { eventsFor, setSoundScheme, type SoundMode, type SoundScheme, type Trigger } from '../domain/sound-plan.ts';
 import { allocationDisplay, pitchIssue } from './playback-display.ts';
@@ -111,7 +110,10 @@ function template(q: Project, range: [number, number]) {
     <div class="eng-head">
       <b>结构编辑器</b><span class="eng-title">${esc(q.name)}</span>
       <span class="fill"></span>
-      <span class="muted" id="eng-version">${esc(versionLabel(q))}</span>
+      <select id="eng-target" aria-label="切换工程游戏版本" data-tip="${esc(versionLabel(q))}">
+        <option value="" disabled>选择版本</option>
+        ${releases.map(v=>'<option value="'+esc(v)+'">Java '+esc(v)+'</option>').join('')}
+      </select>
       <select id="eng-format" aria-label="导出格式">
         <option value="litematic">投影 · .litematic</option>
         <option value="bundle">交付包 · 结构与演出</option>
@@ -154,6 +156,7 @@ function template(q: Project, range: [number, number]) {
           <div class="eng-tools">
             <button id="eng-fit">全景</button><button id="eng-top">俯视</button><button id="eng-home">起点</button>
             <button id="eng-out" aria-label="缩小">${ic('minus')}</button><button id="eng-in" aria-label="放大">${ic('plus')}</button>
+            <button id="eng-changed" hidden aria-label="定位受影响音符" data-tip="定位下一个发声方式有变化的音符">${ic('zoom')}</button>
           </div>
           <div id="eng-texture">
             <span id="eng-cache" role="status"></span>
@@ -254,8 +257,6 @@ export function engineering() {
     : draftRange ?? legacy;
   radio('range', savedChoice).checked = true;
   if (legacyAssets(q) && draftRange !== 'vanilla') el('format').value = 'bundle';
-  bindDisclosures(el('detail'));
-  el('detail-summary').setAttribute('aria-live','polite');
   let getOutput: ReturnType<typeof outputBank>, getVanilla: ReturnType<typeof outputBank>;
   let heads: Block[], source: Trigger[] = [], needsPack = false;
   const timbre = (i:number) => plan.pureVanilla ? voices[i].name : voiceName(i);
@@ -407,11 +408,6 @@ export function engineering() {
     el('up').disabled = isNote(b ?? {}) && midi(b.k,b.i) === 127;
     el('down').disabled = isNote(b ?? {}) && midi(b.k,b.i) === 0;
     const info = el('info');
-    const recording = el('recording-details');
-    recording.hidden = !b?.sound?.recording;
-    recording.textContent = b?.sound?.recording
-      ? ['当前选中录音', recordingDetails(q, b.sound), soundId(b)].filter(Boolean).join(' · ')
-      : '';
     if (!b) {
       info.title = '';
       info.textContent = plan.blocks.length
@@ -556,9 +552,18 @@ export function engineering() {
   function renderIssues() {
     const box = el('issues');
     const events = new Map(plan.sounds.events.map(e => [e.noteId, e]));
-    box.hidden = !plan.issues.length;
+    const tails = plan.issues.filter(b => b.code === 'recording-tail');
+    const visible = plan.issues.filter(b => b.code !== 'recording-tail');
+    if (tails.length) visible.push(tails[0]);
+    box.hidden = !visible.length;
     box.replaceChildren(
-      ...plan.issues.slice(0,100).map((b) => {
+      ...visible.slice(0,100).map((b) => {
+        if (b.code === 'recording-tail') {
+          const line = document.createElement('p');
+          line.className = 'eng-info';
+          line.textContent = `${tails.length} 个音的录音时长与谱面不同`;
+          return line;
+        }
         const point = [b.x, b.y, b.z].every(Number.isFinite);
         const entrance = !point && Number.isFinite(b.z);
         const pos = point ? coord(b) : entrance ? '入口 Z = ' + b.z : '';
@@ -584,7 +589,7 @@ export function engineering() {
         return item;
       }),
     );
-    if(plan.issues.length>100) box.append('仅显示前 100 项，共 '+plan.issues.length+' 项。');
+    if(visible.length>100) box.append('仅显示前 100 项，共 '+visible.length+' 项。');
     box.scrollTop = 0;
   }
   function icon(id: string) {
@@ -740,7 +745,7 @@ export function engineering() {
         await loadBank(q.gameVersion, q.samples);
         if (state.p === q && draftVersion === q.gameVersion) {
           getOutput = outputBank(q,plan);
-          el('version').textContent = versionLabel(q);
+          target.dataset.tip = versionLabel(q);
         }
       } catch(error) { message(error.message); }
     }
@@ -802,7 +807,7 @@ export function engineering() {
       getVanilla = outputBank(q,plan,true);
       if (!root.isConnected || !dlg.open || state.p !== q || q.gameVersion !== version) return;
       await loadBank(version, q.samples);
-      if (state.p === q && q.gameVersion === version) el('version').textContent = versionLabel(q);
+      if (state.p === q && q.gameVersion === version) target.dataset.tip = versionLabel(q);
     } catch (error) {
       if (current()) message('资源加载失败 · ' + error.message);
     } finally {
@@ -870,12 +875,9 @@ export function engineering() {
     release.parentElement.hidden = !available;
     if (el('release-help').textContent !== help) el('release-help').textContent = help;
     target.value = draftVersion ?? '';
-    el('version').textContent=draftVersion===q.gameVersion ? versionLabel(q) : '预览 Java '+draftVersion;
-    const summary = rangeSummary(plan,preview,opts.end);
+    target.dataset.tip = draftVersion === q.gameVersion ? versionLabel(q) : '预览 Java ' + draftVersion;
+    const summary = rangeOutput(plan,preview,opts.end);
     needsPack = summary.pack;
-    el('detail-summary').textContent = summary.summary +
-      (plan.pureVanilla && (q.cues?.length || q.stage?.length) ? ' · 不含音频与舞台' : '');
-    el('explain').textContent = summary.explain;
     const pack = el('format').querySelector<HTMLOptionElement>('option[value=pack]');
     pack.hidden = draftScheme ? !needsPack : plan.range === 'vanilla' || (opts.soundMode !== 'legacy' && !needsPack);
     if (pack.hidden && el('format').value === 'pack') el('format').value='bundle';

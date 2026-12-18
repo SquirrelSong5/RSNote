@@ -1,19 +1,13 @@
 import { modeGuideButton } from './mode-guide.ts';
-import { disclosure } from './disclosure.ts';
-import { hasHeadSkin } from '../domain/head-skin.ts';
 import { headSince, type SoundEvent } from '../domain/sound-plan.ts';
 import { selectSample } from '../domain/multisample.ts';
 import { recordingPitch } from './engineering-data.ts';
 import type { CircuitPlan, CircuitProject } from '../domain/circuit.ts';
-import { voices } from '../domain/catalog.js';
 import { slotSample } from '../domain/voice-slots.ts';
 import { synth } from '../domain/synth.js';
-import releases from '../domain/releases.json' with { type: 'json' };
 import { decodeBank, bank, ctx } from './audio.js';
-import { esc, ic } from './dom.js';
-import { baseId } from '../domain/circuit-check.ts';
-import { label } from './engineering-data.ts';
-import { articulationLabel, recordingTiming, sampleLabel } from './recording-note.ts';
+import { ic } from './dom.js';
+import { articulationLabel, recordingTiming } from './recording-note.ts';
 import { sampleKey } from '../domain/multisample.ts';
 import { circuitNeedsSoundPack } from '../domain/circuit-sound.ts';
 import { schemeOptions } from './playback-display.ts';
@@ -24,11 +18,6 @@ const releaseTip = '仅对用头颅播放的实录生效。开启后，比音符
 function recordedSample(q: CircuitProject, e: SoundEvent) {
   const recording = e.recording;
   return recording && q.samples?.find(entry => sampleKey(entry) === recording.key && entry.sha256 === recording.sha256);
-}
-
-export function recordingDetails(q: CircuitProject, e: SoundEvent) {
-  const sample = recordedSample(q, e);
-  return sample ? sampleLabel(sample) : e.recording?.layer.source;
 }
 
 export function recordingLabel(q: CircuitProject, e: SoundEvent) {
@@ -44,12 +33,6 @@ export function recordingLabel(q: CircuitProject, e: SoundEvent) {
   if (sample?.unpitched) return '无固定音高录音 · ' + (tuning ? '调音 ' + tuning + ' 半音' : '原速');
   const origin = sample ? (shift ? '近似 · 工程录音' : '原样 · 原音录音') : '合成单音';
   return [origin, '根音 MIDI ' + root, shift ? `移调 ${shift} 半音` : '无移调', tuning ? `底座调音 ${tuning} 半音` : ''].filter(Boolean).join(' · ');
-}
-
-function releaseText(plan: CircuitPlan) {
-  const released = plan.sounds.events.filter(e => e.release);
-  if (!released.length) return '';
-  return `${releaseLabel} ${released.length} 音，生成 ${new Set(released.map(e => e.event)).size} 个独立声音事件。`;
 }
 
 export function releaseAvailability(plan: CircuitPlan) {
@@ -93,14 +76,6 @@ export function rangeBar(q: CircuitProject & { cues?: unknown[]; stage?: unknown
       ${choice('recording-heads', '实录 · 同底座全头颅', '用头颅播放匹配的录音，保留音色对应的底座标识。每次触发占音符盒上方一格，需要资源包和 Java ' + headSince + ' 或更新版本。沿用旧方案的音仍可能移调或合成，缺少必需实录时会报错。')}
     </div></div>
     <label class="eng-release" hidden><input type="checkbox" role="switch" id="eng-release" aria-describedby="eng-release-help" data-tip="${releaseTip}"><span>${releaseLabel}</span></label>
-    ${disclosure('eng-detail','声音明细',`
-      <label>工程版本<select id="eng-target" aria-label="切换工程游戏版本">
-        <option value="" disabled>未设置</option>
-        ${releases.map(v=>'<option>'+esc(v)+'</option>').join('')}
-      </select></label>
-      <button type="button" id="eng-changed" hidden>${ic('zoom')}定位受影响音符</button>
-      <span id="eng-explain"></span>
-      <p id="eng-recording-details" hidden></p>`)}
     <label class="eng-hide-heads" hidden><input type="checkbox" role="switch" id="eng-hide-heads" data-tip="在预览和导出的资源包里隐藏头颅。声音不变，头颅仍占音符盒上方一格。交付包内另附可恢复外观的资源包。"><span>隐藏头颅</span></label>
     <button id="eng-closeup" hidden>${ic('zoom')}头颅特写</button>
     <div class="segmented" role="radiogroup" aria-label="试听来源" id="eng-listen">
@@ -111,109 +86,27 @@ export function rangeBar(q: CircuitProject & { cues?: unknown[]; stage?: unknown
   </div>`;
 }
 
-export function rangeSummary(plan: CircuitPlan, q: CircuitProject & { cues?: { t: number }[] }, end = Infinity) {
-  const events = plan.sounds.events;
-  const allocation = plan.sounds.allocation;
-  if (plan.sounds.soundScheme) {
-    const stats = plan.sounds.stats;
-    const affected = new Set(events.filter(e => !e.vanilla).map(e => e.noteId));
-    const slots = new Set(events.filter(e => e.event && !e.head && e.slot >= 0).map(e => e.slot));
-    const pack = circuitNeedsSoundPack(plan) ||
-      (!plan.pureVanilla && !!q.cues?.some(c => c.t >= plan.origin && c.t < end));
-    const summary = [
-      stats.vanilla && `原声 ${stats.vanilla}`,
-      stats.bases && `借底座 ${stats.bases}`,
-      stats.heads && `头颅 ${stats.heads}`,
-      stats.unassigned && `未分配 ${stats.unassigned}`,
-      pack ? '需资源包' : '无需音色包',
-    ].filter(Boolean).join(' · ');
-    const explain = [
-      `已用发声槽 ${slots.size} 个` + (allocation ? `，剩余可借 ${allocation.remaining.length} 个。` : '。'),
-      stats.heads ? `需 ${stats.heads} 个头颅，每个占音符盒上方一格。` : '',
-      releaseText(plan),
-      '以上统计按本次建造范围和延音设置计算。选择「保存到工程」可在乐谱中继续使用此方案。',
-    ].filter(Boolean).join('\n');
-    return { summary, explain, pack, affected };
+export function rangeOutput(plan: CircuitPlan, q: CircuitProject & { cues?: { t: number }[] }, end = Infinity) {
+  const { events, soundScheme, allocation } = plan.sounds;
+  const audio = !!q.cues?.some(c => c.t >= plan.origin && c.t < end);
+  const affected = new Set<string>();
+  if (soundScheme || allocation) {
+    for (const e of events)
+      if (soundScheme ? !e.vanilla : e.head || e.recording || !e.event) affected.add(e.noteId);
+    const pack = soundScheme ? circuitNeedsSoundPack(plan) || (!plan.pureVanilla && audio)
+      : events.some(e => e.event && !e.vanilla) || audio;
+    return { pack, affected };
   }
-  if (allocation) {
-    const issues = plan.sounds.issues;
-    const missing = new Set(issues.filter(issue => issue.code === 'recording-missing').map(issue => issue.noteId));
-    const conflicts = issues.filter(issue => issue.code === 'recording-slots' || issue.code === 'recording-target');
-    const blocked = new Set(conflicts.map(issue => issue.noteId));
-    const deficit = new Set(events.flatMap(e => e.recording && !e.event && blocked.has(e.noteId)
-      ? [e.recording.sha256] : [])).size;
-    const pack = events.some(e => e.event && !e.vanilla) || !!q.cues?.some(c => c.t >= plan.origin && c.t < end);
-    const headCount = plan.materials.player_head ?? 0;
-    const physicalSlots = new Set(events.filter(e => e.event && e.slot >= 0).map(e => e.slot));
-    const assigned = new Set(events.filter(e => e.event && !e.head && e.slot >= 0).map(e => e.slot)).size;
-    const summary = [
-      `发声底座 ${assigned}/${assigned + deficit} · 缺额 ${deficit} · 可借 ${allocation.remaining.length}`,
-      `头颅 ${headCount} 个` + (headCount ? '（各占上方 1 格）' : ''),
-      missing.size ? `缺样 ${missing.size} 音` : '',
-      pack ? '需资源包' : issues.some(i => i.level === 'error') ? '' : '无需音色包',
-    ].filter(Boolean).join(' · ');
-    const slotNames = (slots: number[]) => slots.map(slot => label(baseId(slot))).join('、') || '无';
-    const affected = new Set(events.filter(e => e.head || e.recording || !e.event).map(e => e.noteId));
-    const explain = [
-      `底座已分配 ${assigned}，总需求 ${assigned + deficit}，缺额 ${deficit}，剩余可借 ${allocation.remaining.length}。`,
-      `${allocation.recordings} 段独立实录，${missing.size} 音缺样，${conflicts.length} 次触发有底座冲突。`,
-      '已落位的实体底座 ' + slotNames([...physicalSlots]) + '。',
-      '实录音色占用槽 ' + slotNames(allocation.used) + '。',
-      '可借用底座 ' + slotNames(allocation.available) + '。',
-      '剩余底座 ' + slotNames(allocation.remaining) + '。',
-      events.some(e => e.head) ? '需 ' + events.filter(e => e.head).length + ' 个玩家头颅，每个占音符盒上方一格。' : '',
-      headCount && hasHeadSkin(q.gameVersion)
-        ? '「隐藏头颅」会改变预览和导出贴图。要切换外观，将交付包中附带的外观包放在主包上方。头颅仍占位。'
-        : headCount ? '此版本使用默认头颅外观。' : '',
-      '输出试听按当前方案发声。实录使用匹配的录音，保留的尾音可能重叠。',
-      releaseText(plan),
-      pack ? '需资源包。' : '无需音色包。',
-    ].filter(Boolean).join('\n');
-    return { summary, explain, pack, affected };
-  }
-  const total = new Set<string>(), affected = new Set<string>(), blocked = new Set<string>();
-  const slots = new Set<number>();
-  const fixed = new Set<string>();
-  const heads = plan.range === 'heads', extended = plan.range === 'extended';
-  const target = releases.indexOf(q.gameVersion);
-  const capacity = target >= 0 && target <= releases.indexOf('26.1') ? voices.length : 16;
   let custom = false;
   for (const e of events) {
-    total.add(e.noteId);
-    if (e.slot >= 0) slots.add(e.slot);
     const sample = !plan.pureVanilla && q.samples?.length
       ? selectSample(q.samples, e.i, e.sampleTarget ?? e.midi).sample
-      : slotSample(q.samples,e.i);
-    if (!plan.pureVanilla && sample?.unpitched && (heads || e.unpitched)) {
-      fixed.add(e.noteId);
-      affected.add(e.noteId);
-    }
+      : slotSample(q.samples, e.i);
     custom ||= !!sample;
-    if (heads || e.slot !== e.i || e.shift || (sample && plan.pureVanilla)) affected.add(e.noteId);
-    if (e.slot < 0 || e.clicks < 0 || (!heads && e.slot >= capacity && target >= 0)) blocked.add(e.noteId);
+    if (plan.range === 'heads' || e.slot !== e.i || e.shift ||
+        (sample && (plan.pureVanilla || (sample.unpitched && e.unpitched)))) affected.add(e.noteId);
   }
-  const unavailable = plan.sounds.issues.some(i=>i.level==='error' && !['pitch','slots'].includes(i.code));
-  const kept = !total.size ? '无可分析音符' : unavailable ? '无法完整输出' :
-    `保留 ${total.size-blocked.size}/${total.size} ` + (fixed.size ? `音符 · ${fixed.size} 音原速` : '音高');
-  const usage = heads ? `${events.length} 个头颅 · 上方占 1 格` : `${slots.size}/${capacity} 槽`;
-  const audio = q.cues?.some(c => c.t >= plan.origin && c.t < end);
-  const pack = extended || heads || (!plan.pureVanilla && (custom || !!audio));
-  const hint = heads
-    ? (hasHeadSkin(q.gameVersion) ? '音箱贴图示意' : '默认头颅轮廓')
-    : custom && plan.pureVanilla ? '改听原版音色' : '';
-  const summary = [kept, unavailable ? total.size+' 音受影响' : affected.size+' 音受影响', usage, pack?'需资源包':'无需音色包', hint].filter(Boolean).join(' · ');
-  const explain = [
-    heads ? `普通世界从 Java ${headSince} 起，每次触发在音符盒正上方放一个玩家头颅，宽高深各半格。底座用于辨识，逐音选取最近的录音，必要时移调。没有录音时使用合成音。` + (hasHeadSkin(q.gameVersion)
-      ? '可用「隐藏头颅」切换预览和导出贴图，不改变声音或占位。'
-      : '本版本只预览头颅轮廓，游戏中可见默认头颅。')
-      : extended ? 'Java 1.16.5 起，借用空闲底座播放移调采样。已有音色占用的槽位不会被覆盖。'
-      : '每种音色有 25 档调音（0–24），超出时保留原谱并暂停导出。',
-    custom && plan.pureVanilla ? '仅输出改用原版音色，工程采样仍保留。' : '',
-    pack ? '请导出交付包并在游戏中启用 resources.zip。' : '',
-    extended || heads ? '输出试听用工程采样或合成音模拟，不含游戏混音与编码损耗。' : '本地缺少原版采样时用合成音试听。',
-    '版本和音域方案点「保存到工程」后生效，可回乐谱撤销。',
-  ].join('');
-  return {summary,explain,pack,affected};
+  return { pack: plan.range === 'extended' || plan.range === 'heads' || (!plan.pureVanilla && (custom || audio)), affected };
 }
 
 // Cache only for one immutable preview plan. A version change invalidates the bank.

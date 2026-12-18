@@ -33,7 +33,7 @@ const hints: Record<string, readonly [string, string?]> = {
   reference: ['导入或更换原曲与歌词，音频和 LRC 文件可单独或一起导入'],
   group: ['新建分组，便于一起折叠或静音多条音轨'],
   add: ['选择音色添加音轨，也可添加人声或独立音效'],
-  options: ['重命名、音乐体检、新建分组或删除音轨'],
+  options: ['音轨选项 · 换音色、重命名和分组'],
   mute: ['静音或恢复这一轨'],
   solo: ['只听独奏轨，可同时独奏多轨'],
   groupmute: ['静音或恢复组内的全部音轨'],
@@ -107,7 +107,7 @@ function hide() {
   }
   if (bubble.matches(':popover-open')) bubble.hidePopover();
   bubble.hidden = true;
-  bubble.classList.remove('mode-tip');
+  bubble.classList.remove('mode-tip','material-tip');
   bubble.style.removeProperty('max-height');
   owner = null;
 }
@@ -134,13 +134,26 @@ function show(el: HTMLElement) {
     bubble.role = 'dialog';
     bubble.setAttribute('aria-label', '音符盒发声图解');
     stopTour = openTour(bubble, selector, dismissTour);
-  } else materialHint(bubble, el);
+  } else {
+    bubble.classList.toggle('material-tip',el.hasAttribute('data-base-warning'));
+    materialHint(bubble, el);
+  }
   const descriptions = el.getAttribute('aria-describedby');
   if (!selector) el.setAttribute('aria-describedby', descriptions ? descriptions + ' hint' : 'hint');
   (el.closest('dialog') || document.body).append(bubble);
   bubble.hidden = false;
   bubble.showPopover();
   const rect = anchor(el).getBoundingClientRect();
+  if (bubble.classList.contains('material-tip')) {
+    const below = innerHeight - rect.bottom - 8;
+    const above = rect.top - 8;
+    const up = bubble.offsetHeight > below && above > below;
+    bubble.style.maxHeight = (up ? above : below) + 'px';
+    bubble.style.left = Math.max(8, Math.min(rect.left - 36, innerWidth - bubble.offsetWidth - 8)) + 'px';
+    bubble.style.top = (up ? rect.top - bubble.offsetHeight : rect.bottom) + 'px';
+    bubble.scrollTop = 0;
+    return;
+  }
   if (selector) {
     const { offsetHeight: h, offsetWidth: w } = bubble;
     if (pinned) {
@@ -185,6 +198,14 @@ function queue(e: PointerEvent | FocusEvent) {
     if (bubble.matches(':popover-open')) clearTimeout(timer);
     return;
   }
+  if (e.type === 'pointerover' && bubble.classList.contains('material-tip')) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      hide();
+      if (el?.matches(':hover')) queue(e);
+    }, 450);
+    return;
+  }
   hide();
   if (!el || ('buttons' in e && e.buttons) || (el.closest('#popup') && el.dataset.a !== 'reference')) return;
   owner = el;
@@ -194,7 +215,10 @@ document.addEventListener('pointerover', queue);
 document.addEventListener('pointerout', (e) => {
   if (pinned) return;
   if (!owner || (e.relatedTarget instanceof Node && anchor(owner).contains(e.relatedTarget))) return;
-  if (owner.dataset.modeGuide && bubble.matches(':popover-open')) {
+  if (bubble.classList.contains('material-tip')) {
+    clearTimeout(timer);
+    timer = setTimeout(hide, 450);
+  } else if (owner.dataset.modeGuide && bubble.matches(':popover-open')) {
     // Give the pointer time to cross the gap into a scrollable tooltip.
     clearTimeout(timer);
     timer = setTimeout(hide, 180);
@@ -204,6 +228,26 @@ document.addEventListener('focusin', (e) => {
   if (e.target instanceof Element && e.target.matches(':focus-visible')) queue(e);
 });
 document.addEventListener('keydown', (e) => {
+  if (e.target instanceof Element && e.target.matches('[data-base-warning]') &&
+      (e.key === 'Enter' || e.key === ' ')) {
+    if (e.repeat) e.preventDefault();
+    e.stopPropagation();
+    return;
+  }
+  if (bubble.classList.contains('material-tip')) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      hide();
+      return;
+    }
+    if (e.target === owner && (e.key === 'PageUp' || e.key === 'PageDown')) {
+      e.preventDefault();
+      e.stopPropagation();
+      bubble.scrollBy(0, bubble.clientHeight * (e.key === 'PageUp' ? -0.8 : 0.8));
+      return;
+    }
+  }
   if (owner?.dataset.modeGuide && bubble.matches(':popover-open')) {
     if (['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
       e.preventDefault();
@@ -243,10 +287,15 @@ document.addEventListener('keydown', (e) => {
 }, true);
 for (const type of ['pointerdown', 'focusout', 'change', 'scroll', 'click', 'wheel', 'close'])
   document.addEventListener(type, (event) => {
+    // Clicking selectable text or switching to a screenshot tool can blur the
+    // trigger without moving DOM focus. Outside pointerdown still dismisses it.
+    if (type === 'focusout' && bubble.classList.contains('material-tip') &&
+        !(event as FocusEvent).relatedTarget) return;
     if (type === 'focusout' && pinned && ((event as FocusEvent).relatedTarget === owner ||
       bubble.contains((event as FocusEvent).relatedTarget as Node))) return;
     if (event.target instanceof Element) {
-      const button = event.target.closest<HTMLElement>('[data-mode-guide]');
+      if (bubble.classList.contains('material-tip') && bubble.contains(event.target)) return;
+      const button = event.target.closest<HTMLElement>('[data-mode-guide],[data-base-warning]');
       if (button && (type === 'click' || type === 'pointerdown')) {
         if (type === 'pointerdown') return;
         const dismiss = pinned && button === owner;
@@ -254,8 +303,8 @@ for (const type of ['pointerdown', 'focusout', 'change', 'scroll', 'click', 'whe
         if (!dismiss) {
           owner = button;
           pinned = true;
-          show(button);
           button.setAttribute('aria-pressed', 'true');
+          show(button);
         }
         return;
       }
@@ -270,7 +319,11 @@ for (const type of ['pointerdown', 'focusout', 'change', 'scroll', 'click', 'whe
     }
     hide();
   }, true);
-for (const type of ['resize', 'blur']) window.addEventListener(type, hide);
+window.addEventListener('resize', hide);
+window.addEventListener('blur', () => {
+  if (!pinned || !bubble.classList.contains('material-tip')) hide();
+});
 new MutationObserver(() => {
-  if (owner && !owner.isConnected) hide();
-}).observe(document.body, { subtree: true, childList: true });
+  if (owner && (!owner.isConnected ||
+      (owner.hasAttribute('data-base-warning') && owner.closest('[hidden]')))) hide();
+}).observe(document.body, { subtree: true, childList: true, attributeFilter: ['hidden'] });
