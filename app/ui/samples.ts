@@ -233,7 +233,8 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
       root.inert = false;
     }
   }
-  mountDownloads(root, list, id, (items) => add(items, true));
+  mountDownloads(root, list, id, (items) => add(items, true), !!open['sample-roots'],
+    (expanded) => (open['sample-roots'] = expanded));
   async function addMapped(files: File[]) {
     const manifests = files.filter((f) => /\.json$/i.test(f.name));
     if (manifests.length !== 1 || manifests[0].size > 1048576)

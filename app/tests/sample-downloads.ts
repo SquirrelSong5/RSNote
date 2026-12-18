@@ -71,13 +71,22 @@ for (const restart of [false, true]) {
     await page.setInputFiles('#file', file);
     await page.click('[data-a=brush]');
     await page.click('dialog [data-a=samples]');
+    const roots = page.locator('#sample-roots .disclosure-toggle');
+    // The catalog starts folded; only its summary is on the first screen.
+    assert.equal(await roots.getAttribute('aria-expanded'), 'false');
+    assert.ok(await page.isHidden('#sample-public'));
+    assert.ok(await page.isHidden('[data-op=download]'));
+    if (!restart) {
+      assert.equal(await roots.locator('svg').count(), 1);
+      await page.screenshot({ path: join(dir, 'folded.png') });
+    }
+    await roots.click();
+    await page.waitForSelector('#sample-public', { state: 'visible' });
     if (!restart) {
       await page.selectOption('#sample-public', 'piano');
       await page.locator('#sample-local').filter({ hasText: '本机未下载' }).waitFor();
       assert.match(await page.innerText('#sample-category'), /13 份录音 · MIDI 42–90/);
-      const roots = page.locator('#sample-roots .disclosure-toggle');
-      assert.equal(await roots.locator('svg').count(), 1);
-      assert.equal(await roots.getAttribute('aria-expanded'), 'false');
+      assert.match(await page.innerText('#sample-zones'), /根音 MIDI/);
       await roots.scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(dir, 'piano.png') });
       await page.click('#sample-public');
@@ -87,6 +96,8 @@ for (const restart of [false, true]) {
       await page.waitForSelector('#sample-public:open', { state: 'detached' });
       await page.setViewportSize({ width: 640, height: 800 });
       await roots.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await roots.getAttribute('aria-expanded'), 'false');
       await page.keyboard.press('Enter');
       await page.waitForSelector('#sample-roots-panel:not([inert]) small');
       await roots.evaluate(async (button) => {
@@ -105,7 +116,7 @@ for (const restart of [false, true]) {
           return (
             range.getClientRects().length === 1 &&
             panel.scrollWidth <= panel.clientWidth &&
-            details.getBoundingClientRect().bottom <= button.getBoundingClientRect().top
+            details.contains(button)
           );
         }),
       );
@@ -121,8 +132,9 @@ for (const restart of [false, true]) {
             getComputedStyle(button.nextElementSibling).transitionDuration === '0s',
         ),
       );
+      await page.keyboard.press('Space');
       await page.selectOption('#sample-public', 'vcsl-snare');
-      assert.ok(await roots.isHidden());
+      assert.match(await page.innerText('#sample-category'), /非定音/);
       assert.match(await page.innerText('#sample-percussion'), /非定音/);
       await page.setViewportSize({ width: 1360, height: 850 });
     }

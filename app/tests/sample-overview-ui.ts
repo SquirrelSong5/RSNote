@@ -47,6 +47,9 @@ try {
   assert.match(await page.innerText('#sample-origin'), /TimGM6mb/);
   assert.ok(await page.isHidden('#sample-root'), 'root and file details stay folded');
   assert.ok(await page.isHidden('#sample-articulation'), 'layer fields stay folded');
+  for (const hidden of ['#sample-public', '[data-op=download]', '[data-op=cache]', '#sample-credit'])
+    assert.ok(await page.isHidden(hidden), hidden + ' stays in the public catalog fold');
+  assert.match(await page.innerText('#sample-category'), /tonejs-instruments/);
   await page.screenshot({ path: join(dir, 'samples-first.png') });
   await page.click('#sample-detail .disclosure-toggle');
   await page.waitForSelector('#sample-root', { state: 'visible' });

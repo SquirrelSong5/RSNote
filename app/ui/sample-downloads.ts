@@ -3,7 +3,7 @@ import type { DownloadStatus } from '../native/sample-cache.ts';
 import { publicZones } from '../domain/recorded-public-sound.ts';
 import { optionTags } from './choices.js';
 import { btn } from './dom.js';
-import { bindDisclosures, disclosure } from './disclosure.ts';
+import { bindDisclosures, disclosure, setExpanded } from './disclosure.ts';
 
 const labels = {
   ready: '本机已下载',
@@ -18,6 +18,8 @@ export function mountDownloads(
   list: Sample[],
   id: string,
   apply: (sample: Sample[]) => Promise<void>,
+  expanded = false,
+  toggled?: (open: boolean) => void,
 ) {
   const panel = root.querySelector<HTMLElement>('#sample-downloads');
   const matches = (item: (typeof publicSounds)[number], sample: Sample) =>
@@ -38,9 +40,8 @@ export function mountDownloads(
   const selected =
     publicSounds.find((item) => item.revision && appliedToSlot(item)) ??
     publicSounds.find((item) => complete(item, id));
-  panel.innerHTML = `
-    ${disclosure('sample-roots', '公共音色', '<small></small>', 'sample-category')}
-    <h4 id="sample-percussion" hidden><strong>公共音色</strong><small></small></h4>
+  // The whole public catalog folds away. Only its summary stays on the first screen.
+  panel.innerHTML = disclosure('sample-roots', '公共音色', `
     <div class="sample-row btn-row">
       <select aria-label="公共音色" id="sample-public"></select>
       ${btn({ 'data-op': 'cache' }, '仅下载', '', 'light', true)}
@@ -52,9 +53,15 @@ export function mountDownloads(
       <label>力度 <input id="sample-public-velocity" aria-label="公共录音力度" type="text" inputmode="decimal" size="5" placeholder="全部"></label>
     </div>
     <small role="status" id="sample-local"></small>
+    <small id="sample-zones"></small>
+    <small id="sample-percussion" hidden></small>
     <small id="sample-credit"></small>
-    <small id="sample-homepage" hidden></small>`;
+    <small id="sample-homepage" hidden></small>`, 'sample-category');
   bindDisclosures(panel);
+  const fold = panel.querySelector<HTMLElement>('#sample-roots');
+  if (expanded) setExpanded(fold, true);
+  fold.querySelector('.disclosure-toggle').addEventListener('click', () =>
+    toggled?.(fold.querySelector('.disclosure-toggle').getAttribute('aria-expanded') === 'true'));
   const select = panel.querySelector<HTMLSelectElement>('#sample-public');
   const range = panel.querySelector<HTMLInputElement>('#sample-root-range');
   const articulation = panel.querySelector<HTMLSelectElement>('#sample-public-articulation');
@@ -114,7 +121,7 @@ export function mountDownloads(
   function display() {
     const item = publicSounds[select.selectedIndex];
     const local = index[item.key]?.state;
-    const details = panel.querySelector<HTMLElement>('#sample-roots');
+    const details = panel.querySelector<HTMLElement>('#sample-zones');
     const percussion = panel.querySelector<HTMLElement>('#sample-percussion');
     const homepage = panel.querySelector<HTMLElement>('#sample-homepage');
     const layered = !!item.revision;
@@ -123,9 +130,10 @@ export function mountDownloads(
     if (layered) homepage.textContent = item.homepage;
     details.hidden = !item.zones;
     percussion.hidden = !!item.zones;
+    const category = panel.querySelector('#sample-category');
     if (item.zones) {
       const roots = Array.from(new Set(item.zones.map((z) => z.root))).sort((a, b) => a - b);
-      details.querySelector('#sample-category').textContent =
+      category.textContent =
         item.provider +
         ' · ' +
         item.zones.length +
@@ -150,13 +158,13 @@ export function mountDownloads(
             ),
           )
         : [];
-      details.querySelector('small').textContent = [
+      details.textContent = [
         (layered ? '实录 MIDI ' : '根音 MIDI ') + roots.join(' / '),
         ...layers,
         ...(item.gaps ?? []),
       ].join(' · ');
     } else {
-      percussion.querySelector('small').textContent = item.provider + ' · 1 份录音 · 非定音';
+      category.textContent = percussion.textContent = item.provider + ' · 1 份录音 · 非定音';
     }
     panel.querySelector('#sample-credit').textContent = item.license;
     let chosen = [];

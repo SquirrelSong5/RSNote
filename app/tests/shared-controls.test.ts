@@ -128,6 +128,7 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
     assert.ok(await page.isDisabled('[data-op=install]'));
     await page.click('[data-op=choose][data-index="1"]');
     assert.ok(await page.isVisible('[data-index="1"][aria-pressed=true]:focus'));
+    await page.click('#sample-roots .disclosure-toggle');
     await page.click('#sample-public');
     await page.waitForSelector('#sample-public:open');
     await page.keyboard.press('ArrowDown');
