@@ -274,7 +274,7 @@ if (mode !== '--offline') {
           '--out',
           join(out, 'missing.wav'),
         ]),
-        /缺实录层/,
+        /的录音/,
       );
     }
   }

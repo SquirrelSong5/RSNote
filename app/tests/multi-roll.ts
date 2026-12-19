@@ -190,7 +190,7 @@ try{
  const lead=p.locator('#trackList [data-r="0"] .base-list');
  await lead.hover();
  await p.waitForSelector('#hint');
- assert.match(await p.locator('#hint').innerText(),/原版调音超出范围/);
+ assert.match(await p.locator('#hint').innerText(),/超出原版音域/);
  await shot('07-unassigned');
  await p.locator('#trackList [data-r="2"] .voice').click();
  await checkKeys(2);

@@ -149,7 +149,7 @@ dialog:has(#skill-target) .intro {
   height: 16px;
 }
 #skill-target small {
-  font: 11px var(--mono);
+  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
 }

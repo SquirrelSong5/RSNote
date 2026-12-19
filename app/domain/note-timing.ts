@@ -1,4 +1,5 @@
 import { voices } from './catalog.js';
+import { pitchName } from './pitch.ts';
 import { sampleKey } from './multisample.ts';
 import { planSounds, type SoundEvent, type SoundPlan, type SoundRange } from './sound-plan.ts';
 import type { CircuitIssue, CircuitProject } from './circuit.ts';
@@ -90,8 +91,9 @@ export function releaseVariant(data: Float32Array, sampleRate: number, ms: numbe
   return out;
 }
 
+// Track and tick stay in the structured r and t fields, not in the sentence.
 const name = (e: Pick<SoundEvent, 'i' | 'midi' | 't' | 'r'>) =>
-  '第 ' + (e.r + 1) + ' 轨 · 第 ' + e.t + ' 刻 · ' + voices[e.i].name + ' MIDI ' + e.midi + ' · ';
+  voices[e.i].name + ' ' + pitchName(e.midi) + '：';
 
 function samplesByKey(q: CircuitProject) {
   return new Map((q.samples ?? []).filter((s) => s.layer).map((s) => [sampleKey(s), s]));

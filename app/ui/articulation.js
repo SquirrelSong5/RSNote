@@ -19,14 +19,14 @@ import {
   spanOf,
 } from '../domain/score.js';
 import { curr, update } from './history.js';
-import { articulationLabel, noteRecording, recordingDiagnostic, recordingHits, recordingTiming, sampleLabel, usesRecording } from './recording-note.ts';
+import { articulationLabel, noteRecording, recordingHits, recordingTiming, sampleLabel, usesRecording } from './recording-note.ts';
 function durationButton(n) {
   const c = curr().clips.find((c) => c.ns.includes(n)),
     span = clipSpans(c).get(n.id) ?? 1;
   return btn(
     'duration',
     ic('clock', 14) + '时长　' + tailText(n, span),
-    '音符时长与触发明细 · D',
+    '设置音符时长 · 快捷键 D',
     'durationBtn',
   );
 }
@@ -141,7 +141,7 @@ function durationDialog() {
     boundary.textContent =
       match?.kind === 'recording' ? '原样 · ' + articulationLabel(match.sample.layer.articulation) + ' · ' +
         recordingTiming(tmp.tail ? tmp.tail.ticks * 100 : undefined, match.sample.recordedDurationMs)
-      : match?.kind === 'missing' ? '缺样 · ' + recordingDiagnostic(match.diagnostic)
+      : match?.kind === 'missing' ? match.diagnostic
       : recording ? '可写至 ' + limit + ' 刻。'
       : limit < 2
         ? '下一格已有同音或片段边界。移开后可延长。'

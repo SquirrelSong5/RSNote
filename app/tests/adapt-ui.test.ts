@@ -93,7 +93,7 @@ test(
         );
       };
       await open('fit');
-      assert.match(await page.textContent('#ad-scope'), /全曲.*3 音/);
+      assert.match(await page.textContent('#ad-scope'), /全曲.*3 个音/);
       assert.ok(await page.isHidden('#ad-gap'));
       await page.fill('#ad-speed', '1.4');
       await page.click('#ad-suggest');
@@ -125,10 +125,10 @@ test(
       });
       await open('health');
       await shot('health');
-      assert.match(await page.textContent('#ad-scope'), /全曲.*3 音/);
+      assert.match(await page.textContent('#ad-scope'), /检查了全曲 2 条音轨/);
       assert.match(
         await page.textContent('#ad-issue0'),
-        /伴奏 <远>.*00:01\.9.*静音.*力度为 0.*播放时听不到/s,
+        /伴奏 <远>.*0:01.*静音.*力度为 0，不会响/s,
       );
       await page.click('#ad-issue0');
       assert.deepEqual(
@@ -299,7 +299,7 @@ test(
         for (const tr of state.p.tracks) for (const c of tr.clips) for (const n of c.ns) n.a = 1;
       });
       await open('health');
-      assert.match(await page.textContent('#adapt'), /没有需要核对的音符/);
+      assert.match(await page.textContent('#adapt'), /没发现问题/);
       await shot('healthy');
       await close();
       await page.evaluate(() => {
@@ -316,7 +316,7 @@ test(
       await fits();
       assert.match(
         await page.textContent('#ad-issue0'),
-        /轨道9.*00:00\.0.*建议试听.*同一刻触发 9 次/s,
+        /轨道9.*0:00.*建议听一下.*同一瞬间敲了 9 下/s,
       );
       await shot('cross-track');
       await page.click('#ad-issue0');

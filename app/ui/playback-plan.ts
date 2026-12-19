@@ -3,7 +3,7 @@ import { setSoundScheme, setSoundRoute, requestedSoundRoute, soundRoutes, trackS
   type SoundScheme, type SoundRoute } from '../domain/sound-plan.ts';
 import type { Sample } from '../domain/samples.ts';
 import { slotSample } from '../domain/voice-slots.ts';
-import { base, pitch, voice } from '../domain/score.js';
+import { base, clock, pitch, voice } from '../domain/score.js';
 import { btn, dlg, esc, ic, modal, onModalClose } from './dom.js';
 import { update } from './history.js';
 import { state } from './session.js';
@@ -53,7 +53,7 @@ export function playbackPlan(scope?: 'track' | 'selection') {
       ${routeControl('note-route', '所选音符', '沿用音轨设置', '自动混合（忽略音轨设置）')}
       <p id="playback-inheritance" aria-live="polite"></p>
     </div>
-    ${disclosure('playback-details', '音符明细', `
+    ${disclosure('playback-details', '每个音的声音', `
     <div id="playback-inspect"></div>
     <label id="playback-filter" hidden><input id="playback-selected" type="checkbox">只看所选音符</label>
     <ul id="playback-notes" aria-label="音符实际分配"></ul>
@@ -90,10 +90,11 @@ export function playbackPlan(scope?: 'track' | 'selection') {
     link.onclick = () => { handoff = true; locatePlaybackNote(row.r, row.t, row.noteId); };
     return link;
   }
-  function add(list: HTMLElement, text: string, link?: HTMLButtonElement, secondary?: string) {
+  function add(list: HTMLElement, text: string, link?: HTMLButtonElement, secondary?: string, hover?: string) {
     const item = document.createElement('li');
     const detail = document.createElement('span');
     detail.textContent = text;
+    if (hover) detail.title = hover;
     if (secondary) {
       const small = document.createElement('small');
       small.textContent = secondary;
@@ -102,6 +103,14 @@ export function playbackPlan(scope?: 'track' | 'selection') {
     item.append(detail);
     if (link) item.append(link);
     list.append(item);
+  }
+  // Problems first, then where the rest of the notes get their sound.
+  function summary(stats: { vanilla: number; bases: number; heads: number; unassigned: number }, pack: boolean) {
+    const rest = [stats.vanilla && `游戏原声 ${stats.vanilla}`, stats.bases && `借用方块 ${stats.bases}`,
+      stats.heads && `头颅 ${stats.heads}`].filter(Boolean).join('、');
+    return [stats.unassigned && `${stats.unassigned} 个音还没有地方发声`,
+      rest && (stats.unassigned ? '其余：' : '') + rest,
+      pack && '要配套资源包'].filter(Boolean).join('。');
   }
   function draw() {
     stop();
@@ -117,10 +126,7 @@ export function playbackPlan(scope?: 'track' | 'selection') {
     el('help').textContent = current ? schemes[current][1] : '保持原工程的音域和音色设置。';
     el('audition').hidden = !hasAudio;
     el('summary').textContent = !hasAudio ? current === 'custom' ? '' : '写下第一个音后，就可以对比原谱和游戏效果。'
-      : stats ? [stats.vanilla && `原声 ${stats.vanilla}`, stats.bases && `借底座 ${stats.bases}`,
-        stats.heads && `头颅 ${stats.heads}`, stats.unassigned && `未分配 ${stats.unassigned}`,
-        (stats.bases || stats.heads || current !== 'vanilla' && project.cues?.length) && '需资源包']
-        .filter(Boolean).join(' · ') : '';
+      : stats ? summary(stats, !!(stats.bases || stats.heads || current !== 'vanilla' && project.cues?.length)) : '';
     const custom = current === 'custom';
     const trackNotes: Row[] = track.clips.flatMap(c => c.ns
       .filter(n => n.t >= c.a && n.t < c.b).map(n => ({ n, j: r })));
@@ -155,12 +161,13 @@ export function playbackPlan(scope?: 'track' | 'selection') {
       const fix = 'fix' in issue ? issue.fix : '';
       const note = map.byId.get(issue.noteId);
       const pitch = pitchIssue(issue, note);
-      add(issueList, pitch?.headline ?? [issue.message, fix && !issue.message.includes(String(fix)) ? fix : '']
-        .filter(Boolean).join(' · '),
-        issue.r != null && Number.isFinite(issue.t) ? location({ r: issue.r, t: issue.t, noteId: issue.noteId }) : undefined,
-        pitch?.detail);
+      const located = issue.r != null && Number.isFinite(issue.t);
+      const where = located ? project.tracks[issue.r].name + ' · ' + clock(issue.t) + '　' : '';
+      add(issueList, where + (pitch?.headline ?? issue.message),
+        located ? location({ r: issue.r, t: issue.t, noteId: issue.noteId }) : undefined,
+        pitch?.detail ?? fix, located ? issue.t + ' 刻' : undefined);
     }
-    if (issues.length > 100) add(issueList, '显示前 100 项。');
+    if (issues.length > 100) add(issueList, '只显示前 100 项');
     const selectedRoutes = new Set(selected.map(({ n }) => n.soundRoute ?? ''));
     trackRoute.value = track.soundRoute ?? '';
     noteRoute.value = selectedRoutes.size > 1 ? 'mixed' : selectedRoutes.values().next().value ?? '';
@@ -186,12 +193,12 @@ export function playbackPlan(scope?: 'track' | 'selection') {
       const e = map.byId.get(n.id);
       const requested = current && requestedSoundRoute(current, project.tracks[j].soundRoute, n.soundRoute);
       const display = e && current ? allocationDisplay(e) : undefined;
-      const actual = display?.actual ?? (e ? e.slot < 0 ? '未分配' : base[e.slot] : '未参与预估');
+      const actual = display?.actual ?? (e ? e.slot < 0 ? '还没有地方发声' : base[e.slot] : '不在试听范围内');
       const source = display?.source ?? (requested && sourceLabel[requested.source]);
-      const headline = [`${n.t} 刻`, pitch(n.k, n.i), actual, source].filter(Boolean).join(' · ');
+      const headline = [clock(n.t), pitch(n.k, n.i), actual + (source ? `（${source}）` : '')].join(' · ');
       const detail = [multipleTracks && project.tracks[j].name, display?.detail,
         !e && requested && routeLabel[requested.route]].filter(Boolean).join(' · ');
-      add(list, headline, location({ r: j, t: n.t, noteId: n.id }), detail);
+      add(list, headline, location({ r: j, t: n.t, noteId: n.id }), detail, n.t + ' 刻');
     }
     const pages = Math.ceil(rows.length / pageSize);
     el('pages').hidden = pages < 2;

@@ -11,6 +11,7 @@
 - 新增逻辑和测试使用 TypeScript，导入写真实扩展名。新增工程能力同步提供 CLI 支持和测试，更新[命令行文档](docs/命令行.md)与[覆盖清单](docs/CLI覆盖.md)。
 - 功能改动须通过 `app/tests/cli-coverage.test.ts`。新增命令、选项、界面依赖或 IPC 通道时，在 `app/tests/cli-coverage.ts` 登记并补可实际运行的探针，不得只加关键词或扩大豁免。见[同步验收](docs/CLI覆盖.md#同步验收)。
 - 优先复用公共控件和 `ic()` 的共享 SVG，保留键盘操作、焦点和可访问名称。见[组件复用审查](docs/组件复用审查.md)。
+- 界面和 CLI 诊断文字按[界面文案](docs/界面文案.md)的验收清单自查，新词先查其中的术语表。
 - 在 `app/` 下运行 `npm run typecheck` 检查类型，`npm run compile` 编译。确认环境和入口符合上述隔离要求后，运行 `npm test` 及相关专项测试。详见[构建与测试](docs/构建与测试.md)和[npm 脚本](app/package.json)。
 
 ## 分支命名

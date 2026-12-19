@@ -122,7 +122,7 @@ try {
         id,
       );
       assert.ok(
-        (await page.locator('.skill-path').innerText()).endsWith(
+        (await page.locator('.skill-path').getAttribute('title')).endsWith(
           '/' + target.root + '/skills/' + (await option.inputValue()),
         ),
       );
@@ -135,7 +135,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-choice="kiro"]')!.classList.contains('skill-outdated'));
   assert.equal(await kiro.locator('small').evaluate((el) => getComputedStyle(el, '::before').content), '"可更新 · "');
   await select('kiro');
-  assert.match(await page.locator('.skill-path').innerText(), /比软件内置旧，可一键更新/);
+  assert.match(await page.locator('.skill-path').innerText(), /比软件里的旧，可以更新/);
   assert.equal(await submit.innerText(), '更新 Skill');
   await page.locator('dialog').evaluate((el) => (el.scrollTop = 0));
   await shot('outdated-dark');
@@ -145,11 +145,11 @@ try {
   await submit.focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('dialog button[type=submit]')!.textContent === '已安装');
-  assert.match(await page.locator('.skill-path').innerText(), /^已是最新 · 重新打开/);
+  assert.match(await page.locator('.skill-path').innerText(), /^已装好，重新打开/);
   assert.equal(await kiro.evaluate((el) => el.classList.contains('skill-outdated')), false);
   assert.equal(await kiro.evaluate((el) => el.classList.contains('skill-installed')), true);
   await select('cursor');
-  assert.match(await page.locator('.skill-path').innerText(), /可能改过，已保留/);
+  assert.match(await page.locator('.skill-path').innerText(), /没有覆盖/);
   await select('agents');
   await submit.click();
   await select('goose');
@@ -158,21 +158,21 @@ try {
   assert.equal(await creative.isChecked(), true);
   assert.equal(await creative.evaluate((el) => el === document.activeElement), true);
   await page.keyboard.press('Enter');
-  assert.match(await page.locator('.skill-path').innerText(), /skills\/rsnote-transcribe$/);
+  assert.match(await page.locator('.skill-path').getAttribute('title'), /skills\/rsnote-transcribe$/);
   assert.equal(await submit.isEnabled(), true);
   await submit.click();
   await select('agents');
   assert.equal(await submit.innerText(), '已安装');
   await creative.press('ArrowLeft');
   assert.equal(await basic.isChecked(), true);
-  assert.match(await page.locator('.skill-path').innerText(), /skills\/rsnote$/);
+  assert.match(await page.locator('.skill-path').getAttribute('title'), /skills\/rsnote$/);
   await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
   await checkColors();
   await shot('agents-light');
   const prompt = page.locator('#skill-example pre');
   const copyPrompt = page.getByRole('button', { name: '复制示例', exact: true });
   const basicPrompt = await prompt.innerText();
-  assert.equal(await page.locator('.skill-caption').innerText(), '提示词示例');
+  assert.equal(await page.locator('.skill-caption').innerText(), '可以这样对 AI 说');
   assert.match(basicPrompt, /红石音乐.*MIDI.*副歌.*伴奏/);
   const height = () => page.locator('#skill-example').evaluate((el) => el.clientHeight);
   const initialHeight = await height();
@@ -192,7 +192,7 @@ try {
   await select('codex');
   await picker.getByText('扒谱与改编').click();
   assert.match(
-    await page.locator('.skill-path').innerText(),
+    await page.locator('.skill-path').getAttribute('title'),
     /\.codex\/skills\/rsnote-transcribe$/,
   );
   assert.equal(await picker.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
@@ -209,7 +209,7 @@ try {
   await copyPrompt.locator('path[d="' + icons.copy + '"]').waitFor();
   await select('qoder');
   await creative.press('ArrowLeft');
-  assert.match(await page.locator('.skill-path').innerText(), /\.qoder\/skills\/rsnote$/);
+  assert.match(await page.locator('.skill-path').getAttribute('title'), /\.qoder\/skills\/rsnote$/);
   await shot('agents-narrow-dark');
   await first.scrollIntoViewIfNeeded();
   assert.ok(await page.locator('.skill-terminal pre').evaluate((el) => el.scrollWidth > el.clientWidth));

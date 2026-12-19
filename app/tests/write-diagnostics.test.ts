@@ -29,9 +29,9 @@ test('out-of-range notes are silent, listed once per track with the first positi
   const ns = Array.from({ length: 500 }, (_, t) => note(t, 0, keyFor(96)));
   const { diagnostics: d } = writeDiagnostics({ ...song(ns), buildSoundScheme: 'vanilla' });
   assert.equal(d.silent.length, 1);
-  assert.deepEqual({ ...d.silent[0], reason: undefined }, {
-    track: 1, name: '钢琴', notes: 500, causes: { pitch: 500 }, t: 0, noteId: ns[0].id, reason: undefined });
-  assert.match(d.silent[0].reason, /0–24/);
+  assert.deepEqual({ ...d.silent[0], message: undefined }, {
+    track: 1, name: '钢琴', notes: 500, causes: { pitch: 500 }, t: 0, noteId: ns[0].id, message: undefined });
+  assert.match(d.silent[0].message, /原版音域/);
   // Silent notes are not repeated as output problems.
   assert.equal(d.output, undefined);
   assert.equal(d.facts, undefined);
@@ -51,7 +51,7 @@ test('muted, solo-hidden and missing-recording tracks are silent, each note coun
     { track: 2, notes: 2, causes: { muted: 2 }, t: 4, noteId: muted[1].id },
     { track: 3, notes: 2, causes: { 'recording-missing': 2 }, t: 3, noteId: recorded[1].id },
   ]);
-  assert.match(d.silent[0].reason, /静音/);
+  assert.match(d.silent[0].message, /静音/);
   assert.equal(d.output, undefined);
   // Soloing another track silences the rest, including the old muted reason.
   p.tracks[0].solo = true;

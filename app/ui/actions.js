@@ -95,7 +95,7 @@ function menus(j, el) {
       ['write', '写音'],
       ['arrange', '编排'],
       ['fit', '在编排中显示全曲'],
-      ['triggers', '同刻触发明细'],
+      ['triggers', '这一刻敲了哪些音符盒'],
       ['pro', state.pro ? '隐藏调音次数' : '显示调音次数'],
       ['beat', '切换节拍 / 红石刻'],
       ['tempo', '速度和拍号'],

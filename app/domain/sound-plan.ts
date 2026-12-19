@@ -61,7 +61,8 @@ export type SoundPlan = {
     heads: number;
   };
 };
-export type SoundIssue = CircuitIssue & { fix?: string; detail?: string };
+/** message is the one player-facing sentence; r, t, noteId, i and midi locate it. */
+export type SoundIssue = CircuitIssue & { fix?: string; i?: number; midi?: number };
 
 function recordingLength(recorded: number, written: number) {
   const seconds = (ms: number) => Number((ms / 1000).toFixed(2));
@@ -186,30 +187,11 @@ export function mapSounds(
     let path = '$.tracks[' + r + '].clips';
     if (code === 'target' || code === 'recording-target') path = '$.gameVersion';
     if (code === 'recording-mode') path = '$.buildSoundMode';
-    issues.push({
-      detail: text,
-      level,
-      code,
-      t,
-      r,
-      noteId,
-      path,
-      message:
-        '第 ' +
-        (r + 1) +
-        ' 轨 · 第 ' +
-        t +
-        ' 刻 · ' +
-        voices[e.i].name +
-        ' MIDI ' +
-        e.midi +
-        ' · ' +
-        text,
-    });
+    issues.push({ level, code, t, r, noteId, i: e.i, midi: e.midi, path, message: text });
   };
   if (!events.length) return plan;
   if (!soundRanges.includes(range)) {
-    report(events[0], 'range', '未知音域方案');
+    report(events[0], 'range', '不认识的音域设置');
     return plan;
   }
   const version = releases.indexOf(q.gameVersion);
@@ -222,7 +204,7 @@ export function mapSounds(
     (soundMode !== 'legacy' && range === 'vanilla') ||
     (soundMode === 'hybrid' && range !== 'extended')
   ) {
-    report(events[0], 'recording-mode', '实录方案需要扩展底座或头颅，混合仅适用于扩展底座。');
+    report(events[0], 'recording-mode', '真实录音要用底座方块或头颅，混合只支持底座方块');
     return plan;
   }
   if (soundMode !== 'legacy') {
@@ -248,14 +230,14 @@ export function mapSounds(
     if (!own.length) continue;
     const recordings = q.samples?.filter((s) => s.id === voices[i].id);
     if (q.buildRange === 'vanilla' && allSamples?.some((s) => s.id === voices[i].id))
-      report(own[0], 'override', '纯原版忽略自定义采样，实际音色将不同。', 'warning');
+      report(own[0], 'override', '纯原版不用自定义录音，游戏里的声音会不同', 'warning');
     else if (recordings?.length) {
       usesRecording = true;
-      if (recordings.some((s) => !s.ogg)) report(own[0], 'sample', '缺少自定义音色 OGG');
+      if (recordings.some((s) => !s.ogg)) report(own[0], 'sample', '自定义录音缺少 OGG 文件');
     }
     if (range === 'heads') {
       if (i >= slots)
-        report(own[0], 'base', '本版本没有铜号底座，改用泥土作标识，头颅仍播放铜号。', 'warning');
+        report(own[0], 'base', '这个版本没有铜号方块，用泥土代替，头颅照样放铜号', 'warning');
       continue;
     }
     if (range === 'vanilla') {
@@ -290,8 +272,8 @@ export function mapSounds(
     const band = bands.get(e.i * 128 + e.midi);
     if (!band || band.slot < 0) {
       if (range === 'vanilla')
-        report(e, 'pitch', '原版调音超出范围 0–24，请选择扩展底座或头颅方案');
-      else report(e, 'slots', '没有可用底座，请改用头颅方案');
+        report(e, 'pitch', '超出原版音域（25 个音），换成底座方块或头颅模式');
+      else report(e, 'slots', '没有空闲的底座方块了，改用头颅模式');
       continue;
     }
     e.slot = band.slot;
@@ -305,7 +287,7 @@ export function mapSounds(
     report(
       events[0],
       'pack',
-      '需同步生成并启用匹配的资源包，单独放置结构无法还原音色。',
+      '要配套资源包才能听到这些声音，只放结构还原不了音色',
       'warning',
     );
   return plan;
@@ -339,17 +321,16 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
     if (!selected.has(e.noteId)) return;
     const { r, t, noteId } = e;
     issues.push({
-      level, code, r, t, noteId, path: paths.get(noteId) ?? '$.tracks[' + r + '].clips', fix,
-      detail: `${reason}。 ${fix}`,
-      message: `第 ${r + 1} 轨 · 第 ${t} 刻 · ${voices[e.i].name} MIDI ${e.midi} · ${reason}。 ${fix}`,
+      level, code, r, t, noteId, i: e.i, midi: e.midi, path: paths.get(noteId) ?? '$.tracks[' + r + '].clips',
+      message: reason, fix,
     });
   }
 
   function markHead(e: SoundEvent) {
     if (!allowHeads) {
-      report(e, 'heads-disabled', '当前播放方案禁用头颅', '允许头颅，或更换可用的发声方式。');
+      report(e, 'heads-disabled', '当前模式不用头颅', '换成允许头颅的模式，或改用别的声音来源');
     } else if (headProblem) {
-      report(e, 'head-target', headProblem, '升级目标版本，或分配可用底座。');
+      report(e, 'head-target', headProblem, '升级游戏版本，或改用底座方块');
     } else {
       const voice = voices[e.i].id;
       const event = e.recording ? 'note.' + voice + '.recording.' + e.recording.sha256 : 'note.' + voice + '.' + e.midi;
@@ -371,8 +352,8 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
     e.requestedRoute = route;
     e.routeSource = source;
     if (n.tail?.kind === 'recording' && n.articulation === 'legacy') {
-      report(e, 'recording-route', '音符同时指定了实录时长和旧采样奏法',
-        '清除旧采样奏法，或为音符选择普通延音。');
+      report(e, 'recording-route', '这个音既要真实录音，又指定了旧奏法',
+        '去掉旧奏法，或改用普通长音');
       return;
     }
     const native = !baseProblem && e.i < slots && e.k >= 0 && e.k <= 24;
@@ -385,11 +366,11 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
     }
     if (route === 'vanilla') {
       if (explicitlyRecorded(n))
-        report(e, 'recording-route', '原版事件无法播放指定实录', '允许底座或头颅，或在乐谱中取消实录要求。');
+        report(e, 'recording-route', '游戏原声放不了真实录音', '允许底座方块或头颅，或在乐谱里取消录音');
       else if (!native)
         report(e, baseProblem || e.i >= slots ? 'target' : 'pitch',
-          baseProblem || (e.i >= slots ? '目标版本没有该原版底座' : '原版调音超出 0–24'),
-          '选择允许扩展的方案或更改目标版本。');
+          baseProblem || (e.i >= slots ? '这个游戏版本没有这种乐器的方块' : '超出原版音域（25 个音）'),
+          '换一个能扩展音域的模式，或改游戏版本');
       else keepVanilla();
       return;
     }
@@ -403,8 +384,8 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
       }
       const { sample, root } = selectSample(candidates, e.i, e.midi);
       if (sample && (!sample.ogg || (sample.unpitched && root !== e.midi))) {
-        report(e, 'sample', !sample.ogg ? '项目采样缺少 OGG' : '固定音高采样无法发出所写音高',
-          '补充该音高的可用采样，或在可用时指定原版。');
+        report(e, 'sample', !sample.ogg ? '自定义录音缺少 OGG 文件' : '这段录音音高固定，弹不出这个音',
+          '补一段这个音高的录音，或改用游戏原声');
       } else if (route === 'head') pendingHeads.push(e);
       else byVoice[e.i].push(e);
       return;
@@ -412,8 +393,8 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
     const sample = chosen.sample;
     if (chosen.kind !== 'recording' || !sample?.layer || !sample.original ||
         !sample.ogg || !/^[0-9a-f]{64}$/.test(sample.sha256 ?? '')) {
-      report(e, 'recording-missing', chosen.diagnostic ?? '缺少可校验的精确原始录音',
-        '补充匹配音高、奏法、力度和时值的录音。');
+      report(e, 'recording-missing', chosen.diagnostic ?? '没有可用的原始录音',
+        '补一段匹配的录音');
       return;
     }
     const hash = sample.sha256;
@@ -432,8 +413,8 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
     const exactHead = q.buildRelease === 'exact' && writtenTicks !== undefined &&
       Math.round(sample.recordedDurationMs) > writtenTicks * 100;
     if (exactHead && (route === 'base' || !allowHeads)) {
-      report(e, 'recording-release', '底座无法按谱面时刻独立为这段实录收音',
-        '允许头颅按刻淡出，或改用自然收音。');
+      report(e, 'recording-release', '这段录音收不住尾音',
+        '允许头颅后可以按时淡出，或让它自然结束');
     } else if (route === 'head' || exactHead) pendingHeads.push(e);
     else {
       const group = recordings.get(hash) ?? { i: e.i, key: hash, notes: [] };
@@ -458,7 +439,7 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
 
   const validRecordingSource = (e: SoundEvent) => {
     if (!e.recording || recordingPitches.get(e.recording.sha256).size === 1) return true;
-    report(e, 'recording-source', '同一原始录音被标注为不同 MIDI 音高', '核对录音根音及音层元数据。');
+    report(e, 'recording-source', '同一段录音被标成了不同音高', '核对这段录音的音高');
     return false;
   };
   const groups = [...recordings.values()].filter((g) => g.notes.filter(validRecordingSource).length);
@@ -495,8 +476,8 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
       if (slot < 0) {
         if (e.requestedRoute !== 'base' && allowHeads) pendingHeads.push(e);
         else report(e, baseProblem ? 'base-target' : 'slots',
-          baseProblem || '没有空闲底座事件，原版和其他已分配事件需要保留',
-          '释放底座，或在支持的版本上允许头颅。');
+          baseProblem || '没有空闲的底座方块了',
+          '腾出底座方块，或允许头颅');
       } else {
         const band = group.band;
         const shift = band?.shift ?? 0;
@@ -519,7 +500,7 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
   }
   const firstPacked = events.find((e) => e.event && !e.vanilla);
   if (firstPacked)
-    report(firstPacked, 'pack', '此输出需要配套资源包', '请同时启用生成的资源包。', 'warning');
+    report(firstPacked, 'pack', '要配套资源包才能听到这些声音', '进游戏时一起启用资源包', 'warning');
   return {
     range: rangeForScheme(scheme), soundScheme: scheme, events, issues, stats,
     allocation: {
@@ -564,10 +545,10 @@ function mapRecordings(
         });
         if (!approximation.has(e.i)) {
           approximation.add(e.i);
-          report(e, 'recording-legacy', '此音色沿用旧头颅渲染，可能移调或合成。', 'warning');
+          report(e, 'recording-legacy', '这种乐器沿用旧的头颅声音，可能是移调或合成的', 'warning');
         }
       } else if (e.i >= slots || e.k < 0 || e.k > 24) {
-        report(e, 'recording-missing', '没有精确实录，目标版本或调音也无法使用原版透传。');
+        report(e, 'recording-missing', '没有匹配的录音，也超出了游戏原声的范围');
       } else {
         reserved.add(e.i);
         Object.assign(e, {
@@ -579,7 +560,7 @@ function mapRecordings(
         });
         if (candidates?.length && !approximation.has(e.i)) {
           approximation.add(e.i);
-          report(e, 'recording-legacy', '此音色沿用原版事件，旧采样未覆盖。', 'warning');
+          report(e, 'recording-legacy', '这种乐器沿用游戏原声，旧录音不会用上', 'warning');
         }
       }
       continue;
@@ -592,7 +573,7 @@ function mapRecordings(
       !sample.ogg ||
       !/^[0-9a-f]{64}$/.test(sample.sha256 ?? '')
     ) {
-      report(e, 'recording-missing', selected.diagnostic ?? '缺少可校验的精确原始录音。');
+      report(e, 'recording-missing', selected.diagnostic ?? '没有可用的原始录音');
       continue;
     }
     e.recording = { key: sampleKey(sample), sha256: sample.sha256, layer: sample.layer };
@@ -616,7 +597,7 @@ function mapRecordings(
   ).filter(({ hash, notes }) => {
     if (!inconsistent.has(hash)) return true;
     for (const e of notes)
-      report(e, 'recording-source', '同一原始录音被标为不同 MIDI 音高，请核对源录音。');
+      report(e, 'recording-source', '同一段录音被标成了不同音高，核对这段录音的音高');
     return false;
   });
   const { available, assigned, remaining } = allocateRecordingSlots(
@@ -631,7 +612,7 @@ function mapRecordings(
     for (const e of notes) {
       const slot = head ? (e.i < slots ? e.i : 0) : base;
       if (slot < 0) {
-        report(e, headProblem ? 'recording-target' : 'recording-slots', headProblem || '没有独立的实录底座。请释放底座，或明确启用头颅。');
+        report(e, headProblem ? 'recording-target' : 'recording-slots', headProblem || '没有空闲的底座方块放这段录音，腾出底座或允许头颅');
         continue;
       }
       const event = head
@@ -640,7 +621,7 @@ function mapRecordings(
       Object.assign(e, { slot, head, clicks: head ? 0 : 12, event });
       if (head && e.i >= slots && !unavailable.has(e.i)) {
         unavailable.add(e.i);
-        report(e, 'base', '本版本没有此音色底座，头颅下改用泥土标识。', 'warning');
+        report(e, 'base', '这个版本没有这种乐器的方块，用泥土代替', 'warning');
       }
     }
   }
@@ -652,7 +633,7 @@ function mapRecordings(
     heads: new Set(plan.events.filter((e) => e.head).map((e) => e.event)).size,
   };
   if (plan.events.some((e) => e.event && !e.vanilla))
-    report(plan.events[0], 'pack', '需启用配套资源包。已分配的底座事件会在资源包生效范围内全局覆盖。', 'warning');
+    report(plan.events[0], 'pack', '要配套资源包才能听到这些声音，资源包会替换整个存档里这些方块的声音', 'warning');
 }
 
 export type TrackBand = {

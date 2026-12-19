@@ -27,7 +27,7 @@ export function writable(k:number){
 }
 export function allowWrite(k:number){
  if(writable(k))return true;
- tip('超出当前音色的原版 25 档 · 点击轨头「原版 25 档」切换自由写音');
+ tip('超出原版音域（25 个音）。点轨头的「原版 25 档」可以放开限制');
  return false;
 }
 export function tuning(k:number,i:number){

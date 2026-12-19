@@ -1,5 +1,5 @@
 import { tuning } from './roll-pitch.ts';
-import { triggers, fmt, base, heard } from '../domain/score.js';
+import { triggers, clock, base, heard } from '../domain/score.js';
 import { state } from './session.js';
 import { $, modal, esc } from './dom.js';
 import { pause } from './audio.js';
@@ -13,10 +13,10 @@ export function showTriggers() {
   let tick = Math.floor(state.cursor);
   const p = state.p;
   modal(
-    '同刻触发明细',
-    `<div class="pulse-browse"><button type="button" id="previous-hit">上一组</button>
- <b id="hit-time"></b><button type="button" id="next-hit">下一组</button></div>
- <div id="hit-list"></div><p>每刻 0.1 秒。包含所有音轨和延音补触发，灰色行表示当前未参与试听。调音次数从新放置的音符盒算起。</p>`,
+    '这一刻敲了哪些音符盒',
+    `<div class="pulse-browse"><button type="button" id="previous-hit">上一刻</button>
+ <b id="hit-time"></b><button type="button" id="next-hit">下一刻</button></div>
+ <div id="hit-list"></div><p>灰色的是静音轨</p>`,
   );
   function show() {
     const rows = [];
@@ -34,10 +34,11 @@ export function showTriggers() {
           );
       }
     }
-    $('#hit-time').textContent = fmt(tick) + '　' + count + ' 次触发';
+    $('#hit-time').textContent = clock(tick) + '　敲了 ' + count + ' 下';
+    $('#hit-time').title = tick + ' 刻';
     $('#hit-list').innerHTML =
-      (rows.join('') || '<p>这一刻没有音符盒触发</p>') +
-      (count > rows.length ? '<p>仅显示前 256 次触发。</p>' : '');
+      (rows.join('') || '<p>这一刻没有音符盒响</p>') +
+      (count > rows.length ? '<p>只显示前 256 下</p>' : '');
     $('#previous-hit').disabled = prev < 0;
     $('#next-hit').disabled = !Number.isFinite(next);
     $('#previous-hit').onclick = () => {

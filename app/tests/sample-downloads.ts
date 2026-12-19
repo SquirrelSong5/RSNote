@@ -147,13 +147,13 @@ for (const restart of [false, true]) {
         button.click();
       });
     }
-    await status.filter({ hasText: '本机已下载 · 工程未应用' }).waitFor();
+    await status.filter({ hasText: '本机已下载 · 还没用上' }).waitFor();
     assert.equal(await page.locator('[data-op=reset]').count(), 0);
     assert.equal(await page.innerText('[data-op=download]'), '使用本机音色');
     await page.screenshot({ path: join(dir, name + '.png') });
     if (restart) {
       await page.click('[data-op=download]');
-      await status.filter({ hasText: '本机已下载 · 当前槽位已应用' }).waitFor();
+      await status.filter({ hasText: '本机已下载 · 这种乐器已在用' }).waitFor();
       assert.equal(await page.inputValue('#sample-public'), item.key);
       assert.ok(await page.isDisabled('[data-op=download]'));
       await page.locator('#sample-local').scrollIntoViewIfNeeded();
@@ -175,7 +175,7 @@ for (const restart of [false, true]) {
     assert.match(await status.innerText(), /已下载部分录音/);
     if (restart) {
       await page.click('[data-op=download]');
-      await status.filter({ hasText: '当前槽位含此来源录音' }).waitFor();
+      await status.filter({ hasText: '这种乐器已用上其中的录音' }).waitFor();
       assert.equal(await page.inputValue('#sample-public'), layered.key);
       assert.ok(await page.isDisabled('[data-op=download]'));
       await page.screenshot({ path: join(dir, 'layered-offline.png') });

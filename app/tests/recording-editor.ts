@@ -244,7 +244,7 @@ try {
   await page.locator('#engineering').evaluate(el => { el.scrollTop = 0; });
   await shot('base-conflict');
   assert.equal(await page.locator('#eng-issues .eng-error').count(),1);
-  await page.locator('#eng-issues button').filter({ hasText: /没有独立的实录底座.*回到乐谱/ }).click();
+  await page.locator('#eng-issues button').filter({ hasText: /没有空闲的底座方块放这段录音.*回到乐谱/ }).click();
   await page.waitForSelector('#engineering', { state: 'detached' });
   await click('engineering');
   await page.click('#eng-range label:has(input[value=hybrid])');

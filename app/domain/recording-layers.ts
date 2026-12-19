@@ -1,6 +1,17 @@
 import { voices } from './catalog.js';
 import { selectSample } from './multisample.ts';
-import { midi } from './pitch.ts';
+import { midi, pitchName } from './pitch.ts';
+
+const articulations = new Map([
+  ['natural', '自然奏法'], ['legacy', '旧模式'],
+  ['pizz', '拨弦'], ['pizzicato', '拨弦'], ['staccato', '断奏'],
+  ['sustain', '持续音'], ['legato', '连奏'], ['tremolo', '震音'],
+]);
+
+export function articulationLabel(value: string) {
+  return articulations.get(value.toLowerCase()) ?? value;
+}
+const seconds = (ms: number) => +(ms / 1000).toFixed(2) + ' 秒';
 
 type Range = [number, number];
 export type RecordingLayer = {
@@ -31,18 +42,18 @@ type Score = {
 
 // Match the monitor's visible, positive-velocity notes. Do not expand legacy tails.
 export function recordingWarnings(p: Score, start = 0, end = Infinity, track?: number) {
-  const tracks: { track: number; missing: number; firstTick: number; reason: string }[] = [];
+  const tracks: { track: number; missing: number; firstTick: number; message: string }[] = [];
   for (const [index, tr] of p.tracks.entries()) {
     if (track && index + 1 !== track) continue;
-    let missing = 0, firstTick = Infinity, reason = '';
+    let missing = 0, firstTick = Infinity, message = '';
     for (const { n, diagnostic } of missingRecordingNotes(p, index, start, end)) {
       missing++;
       if (n.t < firstTick) {
         firstTick = n.t;
-        reason = diagnostic;
+        message = diagnostic;
       }
     }
-    if (missing) tracks.push({ track: index + 1, missing, firstTick, reason });
+    if (missing) tracks.push({ track: index + 1, missing, firstTick, message });
   }
   return tracks.length ? { missingRecordings: tracks } : {};
 }
@@ -114,7 +125,7 @@ export function recordingRequest(n: Note): RecordingRequest {
 export function recordingTail({ pitch, durationMs }: RecordingRequest, actualMs: number) {
   if (durationMs === undefined || !Number.isFinite(actualMs) || Math.round(actualMs) === durationMs)
     return undefined;
-  return `MIDI ${pitch} · 实录 ${Math.round(actualMs)} ms，谱面 ${durationMs} ms，保留录音尾音`;
+  return `${pitchName(pitch)} 的录音长 ${seconds(actualMs)}，谱面写了 ${seconds(durationMs)}，按录音原样收尾`;
 }
 
 const contains = ([min, max]: Range, value: number) => min <= value && value <= max;
@@ -172,18 +183,23 @@ export function selectRecording<T extends Entry>(
       shift: 0,
       diagnostic: undefined,
     };
-  const reason = !pitched.length
-    ? '音高'
+  // One player sentence. Structured callers already hold the voice, pitch and request.
+  const name = voices[i].name + ' ' + pitchName(pitch);
+  const style = '「' + articulationLabel(technique) + '」';
+  const diagnostic = !pitched.length
+    ? `${name} 没有这个音高的录音`
     : !performed.length
-      ? '奏法'
+      ? `${name} 没有${style}的录音`
       : !played.length
-        ? '力度'
-        : '时值';
+        ? `${name} ${style}的录音不含力度 ${Math.round(velocity * 100)}%`
+        : durationMs === undefined
+          ? `${name} ${style}缺一段自然收尾的录音`
+          : `${name} ${style}没有长约 ${seconds(durationMs)}的录音`;
   return {
     kind: 'missing' as const,
     sample: undefined,
     root: pitch,
     shift: 0,
-    diagnostic: `缺实录层（${reason}）：${voices[i].id} · MIDI ${pitch} · ${technique} · 力度 ${velocity} · ${durationMs === undefined ? '自然尾音' : durationMs + ' ms'}`,
+    diagnostic,
   };
 }

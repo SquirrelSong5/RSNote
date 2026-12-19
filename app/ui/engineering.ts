@@ -1,6 +1,5 @@
 import { editSpatialLayout } from './spatial-editor.ts';
 import { rangeBar, rangeOutput, outputBank, legacyAssets, recordingLabel, releaseAvailability, releaseLabel } from './engineering-range.ts';
-import { recordingDiagnostic } from './recording-note.ts';
 import { eventsFor, setSoundScheme, type SoundMode, type SoundScheme, type Trigger } from '../domain/sound-plan.ts';
 import { allocationDisplay, pitchIssue } from './playback-display.ts';
 import { locatePlaybackNote } from './playback-locate.ts';
@@ -20,7 +19,7 @@ import { buildSettings } from '../domain/build-settings.ts';
 import { exportIntro } from './engineering-intro.ts';
 import { baseId } from '../domain/circuit-check.ts';
 import { voiceName } from './instruments.js';
-import { fmt, clamp, modify, pitch, midi } from '../domain/score.js';
+import { fmt, clamp, clock, modify, pitch, midi } from '../domain/score.js';
 import { dlg, esc, ic } from './dom.js';
 import { state } from './session.js';
 import { pause, ctx, bank, loadBank, cueBuffer } from './audio.js';
@@ -568,14 +567,14 @@ export function engineering() {
         const entrance = !point && Number.isFinite(b.z);
         const pos = point ? coord(b) : entrance ? '入口 Z = ' + b.z : '';
         const general = b.code === 'pack' || b.code === 'target';
-        const time = general ? '' : Number.isFinite(b.t) ? b.noteId ? (notes.length ? '定位' : '回到乐谱') : b.t + ' 刻' : '';
+        const time = general ? '' : Number.isFinite(b.t) ? b.noteId ? (notes.length ? '定位' : '回到乐谱') : clock(b.t) : '';
         const item = document.createElement(pos || time ? 'button' : 'p');
+        if (!general && Number.isFinite(b.t)) item.title = b.t + ' 刻';
         item.className = 'eng-' + b.level;
         const severity = { error: '错误', warning: '警告', info: '提示' }[b.level];
         const pitchProblem = pitchIssue(b, events.get(b.noteId));
-        const reason = pitchProblem?.headline ?? (general ? b.message.split(' · ').slice(-1)[0]
-          : b.code?.startsWith('recording-') ? recordingDiagnostic(b.message)
-          : b.code === 'timing-base' ? b.message.replace('按刻收音', releaseLabel) : b.message);
+        const reason = pitchProblem?.headline ??
+          (b.code === 'timing-base' ? b.message.replace('按刻收音', releaseLabel) : b.message);
         const fix = !pitchProblem && 'fix' in b ? b.fix : '';
         item.textContent = [severity, reason, fix && !reason.includes(String(fix)) ? fix : '', time, pos]
           .filter(Boolean).join(' · ');

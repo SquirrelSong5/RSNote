@@ -141,7 +141,7 @@ try {
   await page.keyboard.press('Enter');
   await page.locator('#playback-scheme').waitFor();
   assert.equal(await page.inputValue('#playback-scheme'), 'auto');
-  assert.match(await page.innerText('#playback-summary'), /原声 15 · 借底座 2 · 头颅 1 · 需资源包/);
+  assert.match(await page.innerText('#playback-summary'), /游戏原声 15、借用方块 2、头颅 1。要配套资源包/);
   assert.equal(await page.locator('#playback-issues .disclosure-toggle svg').count(), 1);
   await page.locator('#playback-issues .disclosure-toggle').press('Enter');
   assert.equal(await page.locator('#playback-issues .disclosure-toggle').getAttribute('aria-expanded'), 'true');
@@ -210,8 +210,8 @@ try {
   await open();
   await page.click('#playback-details .disclosure-toggle');
   await page.click('#playback-next');
-  assert.match(await page.innerText('#playback-notes'), /头颅发声[^\n]*\n[^\n]*上方占 1 格/);
-  await page.getByRole('listitem').filter({ hasText: '18 刻' }).getByRole('button', { name: '定位' }).click();
+  assert.match(await page.innerText('#playback-notes'), /头颅[^\n]*\n[^\n]*音符盒上方要空一格放头颅/);
+  await page.locator('#playback-notes li:has(span[title="18 刻"])').getByRole('button', { name: '定位' }).click();
   assert.ok(await page.locator('#grid [data-n].picked, #grid [data-n].selected').count() ||
     await page.evaluate(async () => {
       const path = './session.js';
@@ -225,13 +225,13 @@ try {
   await page.click('#playback-details .disclosure-toggle');
   await page.locator('#playback-notes').waitFor();
   await page.selectOption('#playback-track-route', 'head');
-  assert.match(await page.innerText('#playback-notes'), /头颅发声 · 音轨指定/);
+  assert.match(await page.innerText('#playback-notes'), /头颅（跟随音轨）/);
   await page.selectOption('#playback-note-route', 'auto');
-  assert.match(await page.innerText('#playback-notes'), /自动分配，跳过音轨指定/);
+  assert.match(await page.innerText('#playback-notes'), /这个音单独设成了自动/);
   await page.selectOption('#playback-note-route', '');
-  assert.match(await page.innerText('#playback-notes'), /头颅发声 · 音轨指定/);
+  assert.match(await page.innerText('#playback-notes'), /头颅（跟随音轨）/);
   await page.selectOption('#playback-track-route', '');
-  assert.match(await page.innerText('#playback-notes'), /· 工程方案/);
+  assert.match(await page.innerText('#playback-notes'), /（跟随全曲）/);
   await close();
   const selectable = project.tracks[0].clips[0].ns.filter(n => n.t === 16 || n.t === 17);
   async function selectNotes() {
@@ -290,8 +290,8 @@ try {
   assert.equal(await page.isDisabled('#eng-export'), true);
   assert.equal(await page.isDisabled('#eng-play'), false);
   assert.equal(await page.isChecked('#eng-listen input[value=source]'), true);
-  assert.match(await page.innerText('#eng-empty'), /D♯6 超出竖琴的原版音域.*自动混合/);
-  assert.match(await page.innerText('#eng-issues'), /MIDI 87.*调音 0–24/);
+  assert.match(await page.innerText('#eng-empty'), /D♯6 超出竖琴的原版音域（/);
+  assert.match(await page.innerText('#eng-issues'), /D♯6 超出竖琴的原版音域[\s\S]*自动混合/);
   assert.doesNotMatch(await page.innerText('#eng-issues'), /更改目标版本/);
   await page.click('#eng-play');
   await page.locator('#eng-play[aria-label=暂停]').waitFor();

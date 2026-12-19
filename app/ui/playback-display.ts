@@ -1,6 +1,6 @@
 import { soundSchemes, type SoundEvent, type SoundRoute, type SoundScheme } from '../domain/sound-plan.ts';
 import type { CircuitIssue } from '../domain/circuit.ts';
-import { base, midi, pitch } from '../domain/score.js';
+import { base, pitch } from '../domain/score.js';
 import { voices } from '../domain/catalog.js';
 import { btn, ic } from './dom.js';
 import { state } from './session.js';
@@ -13,9 +13,9 @@ export const schemes: Record<SoundScheme, [string, string]> = {
   custom: ['自定义', '一条音轨可以写主旋律，另一条写伴奏。你可以让它们用不同的方式发声。'],
 };
 export const routeLabel: Record<SoundRoute, string> = {
-  auto: '自动分配', vanilla: '游戏原声', base: '资源包底座', head: '头颅发声',
+  auto: '自动分配', vanilla: '游戏原声', base: '借用方块', head: '头颅',
 };
-export const sourceLabel = { note: '音符指定', track: '音轨指定', project: '工程方案' };
+export const sourceLabel = { note: '单独设置', track: '跟随音轨', project: '跟随全曲' };
 export const option = (value: string, title: string) => `<option value="${value}">${title}</option>`;
 
 export function schemeOptions(legacy = '沿用旧方案') {
@@ -35,29 +35,28 @@ export function playbackButton() {
 }
 
 export function allocationDisplay(event: SoundEvent) {
-  const actual = !event.event ? '未分配' : event.head ? routeLabel.head :
-    event.vanilla ? routeLabel.vanilla : routeLabel.base;
+  const actual = !event.event ? '还没有地方发声' : event.head ? '头颅'
+    : event.vanilla ? '游戏原声' : '借用' + base[event.slot] + '方块';
   const source = event.routeSource && sourceLabel[event.routeSource];
-  const slot = event.slot >= 0 ? (event.head ? '标识底座 ' : '底座 ') + base[event.slot] : '';
   const automatic = event.requestedRoute === 'auto';
-  const reason = automatic && event.event
-    ? event.vanilla ? '保留原版事件' : event.release ? '按谱面时长淡出' :
-      event.head ? '无可用发声底座' : '使用空闲槽'
-    : '';
-  const detail = [
-    automatic && event.routeSource === 'note' ? '自动分配，跳过音轨指定' : '',
-    slot, reason, event.recording ? '匹配实录' : '', event.head ? '上方占 1 格' : '',
-  ].filter(Boolean).join(' · ');
+  // One short sentence about what the player has to build, not how it was allocated.
+  const detail = !event.event ? '' : [
+    automatic && event.routeSource === 'note' ? '这个音单独设成了自动' : '',
+    event.head ? '音符盒上方要空一格放头颅' + (event.slot >= 0 ? '，下面垫' + base[event.slot] : '')
+      : !event.vanilla && automatic ? '这个方块原本没用到，资源包会换成本乐器的声音' : '',
+    event.recording ? '用真实录音' : '',
+    event.release ? '按谱面时长淡出' : '',
+  ].filter(Boolean).join('，');
   return { actual, source, detail };
 }
 
 export function pitchIssue(issue: CircuitIssue, note?: { i: number; k: number }) {
   if (issue?.code !== 'pitch') return;
-  const solution = '可改用「自动混合」，或在乐谱中调整音高。';
-  if (!note || !voices[note.i]) return { headline: '音符超出原版音域。' + solution, detail: '' };
+  const solution = '可改用「自动混合」，或在乐谱里调整音高';
+  if (!note || !voices[note.i]) return { headline: '这个音超出原版音域', detail: solution };
   const { i, k } = note;
   return {
-    headline: `${pitch(k, i)} 超出${voices[i].name}的原版音域。${solution}`,
-    detail: `${issue.t} 刻 · MIDI ${midi(k, i)} · 原版范围 ${pitch(0, i)}–${pitch(24, i)}（调音 0–24）`,
+    headline: `${pitch(k, i)} 超出${voices[i].name}的原版音域（${pitch(0, i)}–${pitch(24, i)}）`,
+    detail: solution,
   };
 }

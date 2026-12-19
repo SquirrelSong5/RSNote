@@ -81,13 +81,12 @@ function issuesFor(r:number){
 function describe(issue:Example){
  const event=mapping.byId.get(issue.noteId);
  const level=issue.level==='info'||issue.code==='recording-tail'?'提示':issue.level==='warning'?'提醒':'建造受限';
- const message=issue.detail??issue.message;
+ const message=issue.message;
  if(issue.code==='pack')return '全曲提示 · 需启用配套资源包';
  if(!event)return level+' · '+message;
  const time=(event.t/10).toFixed(1)+' 秒';
  const note=pitch(keyFor(event.midi));
- const missing=issue.code==='recording-missing' && /^缺实录层（(.+?)）/.exec(message);
- const reason=missing?'缺少匹配这个'+missing[1]+'的录音':issue.code==='recording-tail'?message.split('。')[0]:message;
+ const reason=issue.code==='recording-tail'?message.split('。')[0]:message;
  const count=issue.count>1?'（共 '+issue.count+' 处）':'';
  return level+count+' · 第 '+(event.r+1)+' 轨 · '+time+' · '+note+'\n'+reason;
 }

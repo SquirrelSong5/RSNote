@@ -1,8 +1,8 @@
 import { optionTags } from './choices.js';
 import { parseRoot, sampleRoot, sampleKey, selectSample } from '../domain/multisample.ts';
-import { selectRecording, validRecordingLayer, type RecordingLayer } from '../domain/recording-layers.ts';
+import { articulationLabel, selectRecording, validRecordingLayer, type RecordingLayer } from '../domain/recording-layers.ts';
 import { recordingMap } from '../domain/recording-map.ts';
-import { midi, keyFor } from '../domain/pitch.ts';
+import { midi, keyFor, pitchName } from '../domain/pitch.ts';
 import { D } from './media.js';
 import { voices } from '../domain/catalog.js';
 import { bytes, defaultVelocity } from '../domain/score.js';
@@ -19,9 +19,10 @@ import { pause, preview, replaceBank } from './audio.js';
 import { cube, voiceName } from './instruments.js';
 
 const zoneValue = (s: Sample) => s.layer ? sampleKey(s) : String(sampleRoot(s));
+const seconds = (ms: number) => +(ms / 1000).toFixed(2) + ' 秒';
 const layerLabel = ({ articulation, velocity, durationMs }: RecordingLayer) =>
-  articulation + ' · 力度 ' + velocity.join('–') + ' · ' +
-  (durationMs ? durationMs.join('–') + ' ms' : '自然尾音');
+  articulationLabel(articulation) + ' · 力度 ' + velocity.map((v) => Math.round(v * 100) + '%').join('–') + ' · ' +
+  (durationMs ? durationMs.map((ms) => +(ms / 1000).toFixed(2)).join('–') + ' 秒' : '自然收尾');
 const midpoint = ([min, max]: [number, number]) => (min + max) / 2;
 // Folds stay as the user left them while the dialog re-renders after each edit.
 const open: Record<string, boolean> = {};
@@ -53,7 +54,7 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
   const users = project.tracks.filter((t) => t.i === index || t.clips.some((c) => c.ns.some((n) => n.i === index)));
   const names = users.slice(0, 3).map((t) => '「' + esc(t.name) + '」').join('、') + (users.length > 3 ? ' 等' : '');
   const origin = custom
-    ? esc(custom.source || custom.name) + (custom.license ? '' : ' · 未声明授权')
+    ? esc(custom.source || custom.name) + (custom.license ? '' : ' · 没写授权')
     : D.bank?.[id] ? 'Minecraft 原版' : '原版音色（当前用合成声试听）';
   const recordings = zones.length > 1 ? zones.length + ' 条录音' : custom ? '自定义录音' : '原版';
   const fold = (key: string, title: string, content: string) =>
@@ -63,7 +64,7 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
     '修改方块声音与资源包 · ' + project.name,
     `
  <section id="samples">
-  <div class="sample-tools btn-row"><strong data-tip="一条采样是一段录音。一个音色槽对应一种音符盒方块，可放多条录音，按音高和力度挑选。">${list.length ? list.length + ' 条采样 · 用在 ' + slots + ' 个音色槽' : '全部使用原版音色'}</strong>
+  <div class="sample-tools btn-row"><strong>${list.length ? slots + ' 种乐器换了声音' : '全部是游戏原声'}</strong>
    ${command('import', '导入音色包')}${command('pack', layered ? '导出录音 ZIP' : '导出 ZIP', 'light', disabled)}${btn({ 'data-op': 'install', 'data-tip': layered ? '逐音实录层请由结构交付包写入游戏' : '按工程版本安装到单人存档，不覆盖已有文件' }, '安装到存档', '', 'light', disabled || layered)}
   </div>
   <div role="status" id="sample-status">${esc(notice)}</div>
@@ -95,41 +96,41 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
     </dl>
     <div class="sample-row btn-row sample-replace">${command('local', '换成本地录音', 'white')}${custom ? command('reset', '恢复原版') : ''}</div>
     <div id="sample-downloads"></div>
-    ${fold('sample-detail', '录音与根音', `
+    ${fold('sample-detail', '录音与音高', `
     <div class="sample-row btn-row">
     ${
       zones.length > 1
         ? '<select id="sample-zone" aria-label="已导入录音">' +
           optionTags(
-            zones.map((s) => [zoneValue(s), 'MIDI ' + sampleRoot(s) + ' · ' + (s.layer ? layerLabel(s.layer) : s.name)]),
+            zones.map((s) => [zoneValue(s), pitchName(sampleRoot(s)) + ' · ' + (s.layer ? layerLabel(s.layer) : s.name)]),
             custom ? zoneValue(custom) : String(pitch),
           ) +
           '</select>'
         : ''
     }
-    <label for="sample-root">根音 MIDI</label><input id="sample-root" type="number" min="0" max="127" value="${pitch}">
+    <label for="sample-root">录音音高</label><input id="sample-root" type="number" min="0" max="127" value="${pitch}" title="MIDI 编号，60 是 C4"><output id="sample-root-name" for="sample-root">${pitchName(pitch)}</output>
     </div><small id="sample-match" aria-live="polite"></small>
     <div class="sample-row btn-row"><input id="sample-name" aria-label="音色名称" placeholder="音色名称（默认使用文件名）" maxlength="48" value="${esc(custom?.name ?? '')}">${custom ? command('rename', '改名', 'light') : ''}</div>
-    <small>WAV、MP3、FLAC 或 Ogg Vorbis · 最长 15 秒 · 最大 4 MiB。重复根音或相同录音层会先确认再替换。</small>
+    <small>WAV、MP3、FLAC 或 Ogg，15 秒、4 MB 以内</small>
     ${
       custom
-        ? `<div class="sample-file"><small>${esc(custom.file)} · SHA-256 ${custom.sha256.slice(0, 12)}…</small>${custom.layer ? '<small>' + esc(layerLabel(custom.layer)) + ' · 源录音 ' + Math.round(custom.recordedDurationMs) + ' ms</small>' : ''}<small>${esc(custom.license || '未声明授权，请确认使用权限')}</small>
+        ? `<div class="sample-file"><small>${esc(custom.file)}</small>${custom.layer ? '<small>' + esc(layerLabel(custom.layer)) + ' · 录音长 ' + seconds(custom.recordedDurationMs) + '</small>' : ''}<small>${esc(custom.license || '没写授权，确认你能用这段录音')}</small>
     <div class="btn-row">${command('original', '保存原文件')}${zones.length > 1 ? command('drop', '移除此录音') : ''}</div></div>`
         : ''
     }`)}
-    ${fold('sample-layer-fields', '实录层与批量映射', `
-      <small>填写奏法、力度和来源后，「换成本地录音」会导入为实录层。时值留空时匹配自然尾音。录音总量上限 32 MiB。</small>
+    ${fold('sample-layer-fields', '高级：分奏法和力度的录音', `
+      <small>填好后，「换成本地录音」只在匹配的音上使用这段录音</small>
       <div class="sample-row btn-row">
-        <label>奏法 <input id="sample-articulation" placeholder="如 staccato" maxlength="48"></label>
-        <label>力度范围 <input id="sample-velocity" placeholder="如 0,0.5"></label>
-        <label>时值范围（毫秒） <input id="sample-duration" placeholder="如 100,300"></label>
+        <label>奏法 <input id="sample-articulation" placeholder="如 staccato（断奏）" maxlength="48"></label>
+        <label>力度 <input id="sample-velocity" placeholder="0 到 1，如 0,0.5"></label>
+        <label>音长（毫秒） <input id="sample-duration" placeholder="可留空，如 100,300"></label>
       </div>
       <div class="sample-row btn-row">
         <input id="sample-source" aria-label="录音来源" placeholder="录音来源" maxlength="512">
         <input id="sample-license" aria-label="录音授权" placeholder="录音授权" maxlength="512">
       </div>
-      ${command('map', '选择映射 JSON 与录音文件')}
-      <small>同时选择一个 JSON 和映射中的本地录音。映射字段见命令行文档。</small>`)}
+      ${command('map', '批量导入录音…')}
+      <small>同时选清单 JSON 和其中的录音，格式见帮助文档</small>`)}
    </div>
   </div>
   <input type="file" id="sample-input" hidden>
@@ -155,19 +156,20 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
         durationMs: layer?.durationMs && midpoint(layer.durationMs),
       };
       const { sample, root, shift, kind, diagnostic } = selectRecording(zones, index, request);
+      $('#sample-root-name').textContent = pitchName(target);
       $('#sample-match').textContent = sample
-        ? '试听 MIDI ' +
-          target +
+        ? '试听 ' +
+          pitchName(target) +
           ' · ' +
           (kind === 'recording'
-            ? layerLabel(sample.layer) + ' · 源录音 ' + Math.round(sample.recordedDurationMs) + ' ms'
+            ? layerLabel(sample.layer) + ' · 录音长 ' + seconds(sample.recordedDurationMs)
             : sample.unpitched
-            ? '非定音原录音'
+            ? '原样播放，不变调'
             : shift
-              ? '根音 ' + root + ' 变调 ' + (shift > 0 ? '+' : '') + shift + ' 半音'
-              : '原录音')
+              ? '由 ' + pitchName(root) + ' 的录音' + (shift > 0 ? '升 ' : '降 ') + Math.abs(shift) + ' 个半音'
+              : '录音原样')
         : diagnostic ?? (D.bank?.[id]
-          ? '原版音色'
+          ? '游戏原声'
           : '合成试听');
       return request;
     } catch (e) {
@@ -238,7 +240,7 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
   async function addMapped(files: File[]) {
     const manifests = files.filter((f) => /\.json$/i.test(f.name));
     if (manifests.length !== 1 || manifests[0].size > 1048576)
-      throw Error('请选择一个不超过 1 MiB 的映射 JSON');
+      throw Error('选一个 1 MB 以内的清单 JSON');
     const rows = recordingMap(JSON.parse(await manifests[0].text()));
     const names = new Map<string, File>();
     for (const f of files) {
@@ -247,7 +249,7 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
     }
     const entries = rows.map((row) => {
       const f = names.get(row.file.split(/[\\/]/).at(-1).toLowerCase());
-      if (!f || f.size > sourceLimit) throw Error('缺少录音或超过 4 MiB：' + row.file);
+      if (!f || f.size > sourceLimit) throw Error('缺少录音或超过 4 MB：' + row.file);
       return { row, f };
     });
     const out: Sample[] = [];
@@ -281,10 +283,23 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
         articulation, source, velocity: range('#sample-velocity'),
         durationMs: duration ? range('#sample-duration') : undefined,
       } : undefined;
-      if (layer && (!validRecordingLayer(layer) || !license))
-        throw Error('请填写有效的奏法、力度范围、录音来源和授权。时值可留空或填两个毫秒值');
-      if (!layer && (source || license || duration || $('#sample-velocity').value.trim()))
-        throw Error('导入实录层需填写奏法');
+      if (layer || source || license || duration || $('#sample-velocity').value.trim()) {
+        // Point at the one field to fix instead of listing every rule.
+        const wrong = (id: string, message: string) => {
+          const input = $(id) as HTMLInputElement;
+          input.setAttribute('aria-invalid', 'true');
+          input.addEventListener('input', () => input.removeAttribute('aria-invalid'), { once: true });
+          input.focus();
+          return Error(message);
+        };
+        const pair = (v: number[], max: number) => v.length === 2 && v.every((x) => x >= 0 && x <= max) && v[0] <= v[1];
+        if (!layer) throw wrong('#sample-articulation', '先填奏法');
+        if (!pair(layer.velocity, 1)) throw wrong('#sample-velocity', '力度填两个 0 到 1 的数，如 0,0.5');
+        if (layer.durationMs && !pair(layer.durationMs, 600000)) throw wrong('#sample-duration', '音长填两个毫秒数，如 100,300，或留空');
+        if (!source) throw wrong('#sample-source', '填一下录音来源');
+        if (!license) throw wrong('#sample-license', '填一下录音授权');
+        if (!validRecordingLayer(layer)) throw wrong('#sample-articulation', '奏法或来源里有不能用的字符');
+      }
       return add([
         await window.desktop.sample('add', {
           id,

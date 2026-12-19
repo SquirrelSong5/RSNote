@@ -43,7 +43,7 @@ function adjust(dt, v = state.trial.v, dk = 0) {
   const d = state.trial.d + dt,
     k = state.trial.k + dk;
   const q = trialTransform(state.trial.s, state.trial.ids, { d, k, v });
-  if (!q) return tip('时间或 MIDI 音高越界、音符冲突或会截短延音，已保留上次修改');
+  if (!q) return tip('挪不过去：会出界、撞上别的音或截短长音');
   state.p.tracks = q.tracks;
   Object.assign(state.trial, { d, k, v });
   state.before = false;

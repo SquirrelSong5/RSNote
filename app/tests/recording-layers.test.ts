@@ -36,9 +36,9 @@ test('strict recording selection separates natural release from short takes', ()
   );
   assert.equal(selectRecording(samples, 0, { ...req, articulation: 'legacy' }).sample, samples[0]);
   assert.match(selectRecording(samples, 0, { ...req, pitch: 61 }).diagnostic, /音高/);
-  assert.match(selectRecording(samples, 0, { ...req, articulation: 'sustain' }).diagnostic, /奏法/);
+  assert.match(selectRecording(samples, 0, { ...req, articulation: 'sustain' }).diagnostic, /没有「持续音」的录音/);
   assert.match(selectRecording(samples.slice(2, 3), 0, req).diagnostic, /力度/);
-  assert.match(selectRecording(samples, 0, { ...req, durationMs: 400 }).diagnostic, /时值/);
+  assert.match(selectRecording(samples, 0, { ...req, durationMs: 400 }).diagnostic, /没有长约 0\.4 秒的录音/);
   const n = { ...note(0, 0, 6), tail: { kind: 'repeat', ticks: 8, step: 2 } };
   assert.equal(splitGesture(clip(0, 10, [n]), 3, samples).ns.length, 0);
   assert.equal(splitGesture(clip(0, 10, [n]), 3).ns.length, 2);
@@ -131,7 +131,7 @@ test('CLI maps layers, persists notation, plays overlapping original tails and r
     ['samples', 'preview', 'layers.rsn', '--voice', 'harp', '--midi', '61', '--out', 'missing.wav'],
     true,
   );
-  assert.match(JSON.stringify(missing), /缺实录层（音高）/);
+  assert.match(JSON.stringify(missing), /没有这个音高的录音/);
   const ops = [
     { op: 'clip.add', track: 1, start: 0, end: 12 },
     {
@@ -169,7 +169,7 @@ test('CLI maps layers, persists notation, plays overlapping original tails and r
   );
   const exported = cli(['export', 'score.rsn', '--end', '2', '--out', 'overlap.wav']);
   assert.equal(exported.hits, 2);
-  assert.match(exported.warnings[0], /实录 2600 ms，谱面 400 ms/);
+  assert.match(exported.warnings[0], /录音长 2.6 秒，谱面写了 0.4 秒/);
   const { data } = await decode(readFileSync(path('overlap.wav')));
   const expected = (at: number, amplitude: number) =>
     assert.ok(Math.abs(data[at] - amplitude * 0.68) < 0.0002);

@@ -7,6 +7,8 @@ const uid = () => crypto.randomUUID(),
   pad = (n) => String(n).padStart(2, '0'),
   fmt = (t) =>
     pad(Math.floor(t / 600)) + ':' + pad(Math.floor(t / 10) % 60) + '.' + Math.floor(t % 10),
+  // List times read like a music player, 0:12. The exact tick goes in a tooltip.
+  clock = (t) => Math.floor(t / 600) + ':' + pad(Math.floor(t / 10) % 60),
   bytes = (s) => {
     if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);
     let b = atob(s),
@@ -269,6 +271,7 @@ export {
   durationNames,
   voice,
   fmt,
+  clock,
   commitTail,
   validTail,
   maxSpan,

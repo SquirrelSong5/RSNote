@@ -724,7 +724,7 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     assert.equal(run(['inspect', f('b.rsn')]).missingRecordings, undefined);
     assert.equal(run(['samples', 'list', f('ml2.rsn')]).length, 2);
     run(['samples', 'preview', f('ml2.rsn'), '--voice', 'harp', '--midi', '60', '--velocity', '0.9', '--articulation', 'sustain', '--duration-ms', '300']);
-    run(['samples', 'preview', f('ml2.rsn'), '--voice', 'harp', '--midi', '66', '--velocity', '0.9'], /缺实录层/);
+    run(['samples', 'preview', f('ml2.rsn'), '--voice', 'harp', '--midi', '66', '--velocity', '0.9'], /没有这个音高的录音/);
 
     // 人声与音效、舞台、演出
     run(['cues', 'add', f('b.rsn'), '--file', f('tone.wav'), '--kind', 'vocal', '--tick', '4', '--out', f('cu.rsn')]);
@@ -863,7 +863,7 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     json('conflicting-roots.json', conflicting);
     run(['samples', 'map', 'b.rsn', '--file', 'conflicting-roots.json', '--out', 'conflicting.rsn']);
     run(['build', 'configure', 'conflicting.rsn', '--sound-mode', 'recordings', '--range', 'heads', '--out', 'conflicting-heads.rsn']);
-    run(['timing', 'inspect', 'conflicting-heads.rsn'], /同一原始录音被标为不同 MIDI 音高/);
+    run(['timing', 'inspect', 'conflicting-heads.rsn'], /同一段录音被标成了不同音高/);
     run(['build', 'configure', f('nat.rsn'), '--sound-mode', 'recordings', '--range', 'heads', '--out', f('heads.rsn')]);
     const timing = run(['timing', 'inspect', 'heads.rsn', '--release', 'exact', '--notes']);
     assert.equal(timing.summary.notes, 4);
@@ -927,15 +927,16 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     const healthWrite = run(['edit', f('a.rsn'), '--ops', f('health.json'), '--out', f('health.rsn')]);
     const health = run(['adapt', 'health', f('health.rsn')]);
     const melody = run(['inspect', f('health.rsn'), '--track', '1']).notes;
-    assert.equal(health.counts['短时大跳'], 1);
+    assert.equal(health.counts.leap, 1);
     const leap = health.issues[0];
     assert.equal(healthWrite.diagnostics.listen, 1);
     assert.equal(healthWrite.diagnostics.examples[0].noteId, leap.noteId);
-    assert.equal(healthWrite.diagnostics.examples[0].reason, leap.reason);
+    assert.equal(healthWrite.diagnostics.examples[0].message, leap.message);
+    assert.equal(leap.reason, undefined);
+    assert.equal(leap.category, undefined);
     assert.equal(leap.level, 'listen');
-    assert.deepEqual([leap.type, leap.t, leap.track, leap.noteId, leap.category], [
-      '短时大跳', 9, 1, melody[1].id, '建议',
-    ]);
+    assert.deepEqual([leap.type, leap.t, leap.track, leap.noteId], ['leap', 9, 1, melody[1].id]);
+    assert.match(leap.message, /C4.*D5.*升 14 个半音/);
     assert.deepEqual(leap.detail, {
       kind: 'leap',
       from: { id: melody[0].id, t: 7, k: melody[0].k, i: melody[0].i },

@@ -107,7 +107,7 @@ try {
       Math.min(starts[2].duration, starts[3].duration),
   );
   await page.fill('#sample-root', '73');
-  assert.match(await page.innerText('#sample-match'), /缺实录层（音高）/);
+  assert.match(await page.innerText('#sample-match'), /没有这个音高的录音/);
   await page.click('[data-op=preview]');
   assert.equal(await page.evaluate(() => (window as any).starts.length), 4);
   const overlap = await page.evaluate(async () => {

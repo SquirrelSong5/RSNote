@@ -1,5 +1,5 @@
 import { ic, icons } from './icons.ts';
-import { clamp } from '../domain/score.js';
+import { clamp, clock } from '../domain/score.js';
 const $ = (s) => document.querySelector(s),
   $$ = (s) => Array.from(document.querySelectorAll(s)),
   esc = (v) =>
@@ -32,6 +32,11 @@ function btn(
     pressed === undefined ? '' : ` aria-pressed="${!!pressed}"`
   }${off ? ' disabled' : ''}>${html}</button>`;
 }
+// Times in lists read 0:12. Hovering shows the exact redstone tick.
+export function listTime(t) {
+  return `<time title="${t} 刻">${clock(t)}</time>`;
+}
+
 export function tool(action, text, options = {}) {
   const { icon, size = 15, hint = '', disabled, pressed, expanded, name, cls = '' } = options;
   const attrs = typeof action === 'string' ? { 'data-a': action } : action;

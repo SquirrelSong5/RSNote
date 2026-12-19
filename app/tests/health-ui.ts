@@ -89,8 +89,8 @@ try {
   await open();
   const row = page.locator('#ad-issue0');
   assert.equal(await page.locator('#ad-issues li').count(), 1);
-  assert.match(await page.innerText('.health-summary'), /1 条试听建议.*全曲 · 1 轨 · 4 音/s);
-  assert.match(await row.innerText(), /旋律.*00:00\.9.*0\.2 秒内从 C4 向上跳到 D5，相差 14 个半音/s);
+  assert.match(await page.innerText('.health-summary'), /1 处建议听一下.*检查了全曲 1 条音轨/s);
+  assert.match(await row.innerText(), /旋律.*0:00.*0\.2 秒内从 C4 跳到 D5，升 14 个半音/s);
   assert.equal(await row.locator('.health-hint').count(),0);
   const background = () => row.evaluate(el => getComputedStyle(el).backgroundColor);
   await page.mouse.move(1, 1);
@@ -143,21 +143,21 @@ try {
   // Silent notes in game come first, with one plain sentence.
   await enter(unrecorded.id);
   await open();
-  assert.equal(await page.innerText('.health-summary strong'), '1 个音缺录音');
+  assert.equal(await page.innerText('.health-summary strong'), '1 个音不会响');
   const first = page.locator('#ad-issues button').first();
-  assert.match(await first.innerText(), /缺录音[\s\S]*1 个音没有匹配的录音，游戏里不会响/);
+  assert.match(await first.innerText(), /不会响[\s\S]*1 个音没有匹配的录音，游戏里不会响/);
   await shot('missing-recording');
   await first.click();
   assert.equal((await view()).cursor, 50);
   await close().catch(() => {});
 
-  for (const [score, result] of [[empty, '还没有可检查的音符'], [clean, '没有需要核对的音符']] as const) {
+  for (const [score, result] of [[empty, '还没有音符'], [clean, '没发现问题']] as const) {
     await enter(score.id);
     await open();
     assert.equal(await page.innerText('.health-summary strong'), result);
     assert.equal(await page.locator('#ad-issues button').count(), 0);
     if (score === clean) {
-      assert.match(await page.innerText('.health-summary'), /建造音域和材料可在结构编辑器检查/);
+      assert.match(await page.innerText('.health-summary'), /音域和材料在结构编辑器里检查/);
       await shot('clean-score');
     }
     await close();
@@ -168,10 +168,10 @@ try {
   assert.ok((await view()).folded.includes('折叠组'));
   const beforeMany = await view();
   await open();
-  assert.equal(await page.innerText('.health-summary strong'), '3 条谱面记录，3 条试听建议');
+  assert.equal(await page.innerText('.health-summary strong'), '3 处需要核对，3 处建议听一下');
   const rows = await page.locator('#ad-issues button').allTextContents();
   assert.equal(rows.length, 6);
-  for (const message of [/同时起音/, /保留了 0\.4 秒，原设 0\.8 秒，到达片段末尾/, /早 46 毫秒/, /触发 11 次.*延音/s, /静音高音.*力度为 0/s])
+  for (const message of [/同时写了两遍/, /截短到 0\.4 秒（原本 0\.8 秒），片段在这里结束/, /早 46 毫秒/, /敲了 11 下.*补敲/s, /静音高音.*力度为 0/s])
     assert.ok(rows.some(row => message.test(row)), String(message));
   await shot('multiple-rules');
   await page.getByRole('button', { name: /静音高音.*力度为 0/ }).click();
@@ -184,7 +184,7 @@ try {
 
   await click('arrange');
   await open();
-  const busy = page.getByRole('button', { name: /合奏 9.*触发 11 次/ });
+  const busy = page.getByRole('button', { name: /合奏 9.*敲了 11 下/ });
   await busy.locator('.health-locate').click();
   const arranged = await view();
   const anchor = crowded[8].clips[0];
@@ -195,7 +195,7 @@ try {
 
   await enter(capped.id);
   await open();
-  assert.match(await page.innerText('.health-summary'), /105 条谱面记录.*仅列出 100 条，还有 5 条未显示/s);
+  assert.match(await page.innerText('.health-summary'), /105 处需要核对.*只列出前 100 处，另有 5 处/s);
   assert.equal(await page.locator('#ad-issues button').count(), 100);
   await shot('limit');
   assert.deepEqual(errors, []);

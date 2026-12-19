@@ -390,7 +390,7 @@ test('independent Skill installs, source timing, staged arrangement and build ma
   assert.equal(inspect('lead.rsn').revision, rev);
   assert.match(
     call(['build', 'materials', 'trial.rsn', '--range', 'vanilla', '--mode', 'natural'], true),
-    /第 1 轨 .*第 0 刻 .*MIDI 45 .*原版调音超出范围/,
+    /超出原版音域.*"code":"pitch","t":0,"r":0.*"midi":45/,
   );
   const trial = diag(extended('trial.rsn'), '--build', '--start', '0', '--end', '24');
   assert.ok(trial.audibleHits > trial.lead.visibleNotes);

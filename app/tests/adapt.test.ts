@@ -123,7 +123,7 @@ test('health uses real triggers, reports duplicate keys and clipped tails', () =
   n.tail = { kind: 'repeat', step: 1, ticks: 6 };
   p.tracks[0].clips = [clip(0, 5, [n, note(3, 0, 1), note(3, 0, 1)])];
   const h = health(p);
-  assert.deepEqual([h.hits, h.peak, h.counts['同轨同键重合'], h.counts['长音截断']], [4, 2, 1, 1]);
+  assert.deepEqual([h.hits, h.peak, h.counts.overlap, h.counts.tail], [4, 2, 1, 1]);
 });
 test('health compares single onsets, independent of chord order, instrument changes and held voices', () => {
   const p = make();
@@ -150,7 +150,7 @@ test('health identifies a single leap by sounding pitch and preserves its locati
   assert.deepEqual(issues.map(i => [i.level, i.trackName, i.time]), [
     ['fact', '旋律', '00:00.2'], ['listen', '旋律', '00:00.4'],
   ]);
-  assert.match(issues[1].reason, /0\.3 秒.*C5.*C♯6.*13 个半音/);
+  assert.match(issues[1].message, /0\.3 秒.*C5.*C♯6.*升 13 个半音/);
   p.tracks[0].clips[0].ns.push(note(5, 2, 6));
   assert.equal(health(p).listenCount, 2); // An isolated out-and-back is not a repeated pattern.
 });
@@ -167,13 +167,13 @@ test('health excludes zero velocity from density and counts a pulse at its actua
   const p = make();
   const ns = Array.from({ length: 8 }, (_, i) => note(5, 0, i));
   p.tracks[0].clips = [clip(0, 10, [note(5, 0, 0, 0), ...ns])];
-  assert.deepEqual(health(p).counts, { 零力度: 1 });
+  assert.deepEqual(health(p).counts, { silent: 1 });
   p.tracks[0].clips[0].ns.push({ ...note(3, 0, 12), tail: { kind: 'repeat', ticks: 3, step: 2 } });
   const result = health(p);
   assert.deepEqual([result.peak, result.peakAt], [9, 5]);
   const density = result.issues.find(i => i.detail.kind === 'density');
   assert.equal(density.noteId, p.tracks[0].clips[0].ns.at(-1).id);
-  assert.match(density.reason, /9 次.*延音.*F♯4/);
+  assert.match(density.message, /9 下.*补敲.*F♯4/);
 });
 test('health handles the 35 ms boundary and keeps facts visible after 100 listening suggestions', () => {
   const p = make();
@@ -230,7 +230,7 @@ test('whole project health includes muted tracks and cross-track density', () =>
   assert.equal(result.peak, 9);
   assert.deepEqual(result.issues[0].tracks, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.equal(result.issues[0].noteId, p.tracks[8].clips[0].ns[0].id);
-  assert.equal(result.issues[0].category, '建议');
+  assert.equal(result.issues[0].level, 'listen');
 });
 test('health reports the detected notes and direction across adjacent clips', () => {
   const p = make();

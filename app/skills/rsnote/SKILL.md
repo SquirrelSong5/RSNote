@@ -46,9 +46,9 @@ desktop view 可定位。确需导出未保存内容时用 desktop snapshot --re
 
 先读本次命令的 `diagnostics`。它检查整份工作稿，预演只检查拟写入结果。无需拆分提交或每次再跑体检。
 
-- `silent` 是能否发声的结论，有它就有音符在游戏或试听里不响。按轨给数量、`causes` 和最早一处的 `t`、`noteId`、`reason`：`muted`/`solo` 是静音或独奏，`recording-missing` 缺匹配实录（核对音高、奏法、力度和时长），`pitch` 超出音域，`slots`/`unassigned` 未分配到底座或音色。交付前要么修好，要么告诉用户哪几轨不响。整轨换声用 `track.voice`，先用 `samples usage` 核对共用音色的轨。别擅自改成合成音。没有 `silent` 即全部能发声。
+- `silent` 是能否发声的结论，有它就有音符在游戏或试听里不响。按轨给数量、`causes` 和最早一处的 `t`、`noteId`、`message`：`message` 与桌面显示的是同一句话，转述给用户时直接用它，按 `code` 和位置字段判断原因：`muted`/`solo` 是静音或独奏，`recording-missing` 缺匹配实录（核对音高、奏法、力度和时长），`pitch` 超出音域，`slots`/`unassigned` 未分配到底座或音色。交付前要么修好，要么告诉用户哪几轨不响。整轨换声用 `track.voice`，先用 `samples usage` 核对共用音色的轨。别擅自改成合成音。没有 `silent` 即全部能发声。
 - `output` 是仍会发声但受限的问题，按需查 `rsnote build sound "工作稿.rsn" --json`。`notices` 只作提醒，`recording-tail` 表示录音和谱面时长不同，不能据此判定漏音。
-- `facts` 是谱面记录，`listen` 是试听建议。按 `examples` 的轨号、刻和音符 ID 对照原曲，只修授权范围内能确认的问题，用下一次回执复核。不要为消除提示删音、移调或改节奏。需要详情或遇到 `unavailable` 时再查 `rsnote adapt health "工作稿.rsn" --json`。
+- `facts` 是桌面上的「需要核对」，`listen` 是「建议听一下」。按 `examples` 的 `type`、轨号、刻和音符 ID 对照原曲，只修授权范围内能确认的问题，用下一次回执复核。不要为消除提示删音、移调或改节奏。需要详情或遇到 `unavailable` 时再查 `rsnote adapt health "工作稿.rsn" --json`。
 
 ## 创作和校验
 

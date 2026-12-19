@@ -114,7 +114,7 @@ export function probePlaybackCli(run: (args: string[], fail?: RegExp) => any, ho
     layer: { articulation: 'natural', velocity: [0, 1], durationMs: [200, 200], source: '合成测试夹具' },
   }]));
   const missing = run(['build', 'listen', 'playback-timing.rsn', '--sound-scheme', 'heads',
-    '--out', 'playback-missing.wav'], /缺.*录音|缺.*实录/);
+    '--out', 'playback-missing.wav'], /没有.*录音|缺.*录音/);
   assert.equal(missing.issues.find((issue) => issue.level === 'error').code, 'recording-missing');
   run(['samples', 'map', 'playback-timing.rsn', '--file', 'playback-recording.json', '--out', 'playback-recorded.rsn']);
   const timed = build('plan', 'playback-recorded.rsn', '--sound-scheme', 'heads');
@@ -134,7 +134,7 @@ export function probePlaybackCli(run: (args: string[], fail?: RegExp) => any, ho
   for (const args of [[], ['--sound-scheme', 'heads']]) {
     const diagnosed = build('diagnose', 'playback-wrong-duration.rsn', ...args);
     assert.equal(diagnosed.valid, false);
-    assert.match(diagnosed.issues.find((issue) => issue.code === 'recording-missing').message, /时值.*300 ms/);
+    assert.match(diagnosed.issues.find((issue) => issue.code === 'recording-missing').message, /没有长约 0.3 秒的录音/);
   }
   assert.equal(run(['timing', 'inspect', 'playback-recorded.rsn', '--sound-scheme', 'heads']).summary.variant, 1);
   build('pack', 'playback-recorded.rsn', '--sound-scheme', 'heads', '--out', 'playback-timing.zip');

@@ -1,6 +1,6 @@
 import { disclosure, bindDisclosures } from './disclosure.ts';
 import { state } from './session.js';
-import { dlg, modal, tip, esc, ic } from './dom.js';
+import { dlg, modal, tip, esc, ic, listTime } from './dom.js';
 import { update } from './history.js';
 import { chooseTrack, revealTrack, viewWidth } from './workspace.js';
 import { groupName } from './groups.js';
@@ -86,10 +86,10 @@ function healthDialog(p: Score, report: ReturnType<typeof health>, scope: string
   const silent = missing.reduce((sum, item) => sum + item.missing, 0);
   const total = factCount + listenCount;
   const summary = total || silent
-    ? [silent && `${silent} 个音缺录音`, factCount && `${factCount} 条谱面记录`, listenCount && `${listenCount} 条试听建议`].filter(Boolean).join('，')
-    : notes ? '没有需要核对的音符' : '还没有可检查的音符';
+    ? [silent && `${silent} 个音不会响`, factCount && `${factCount} 处需要核对`, listenCount && `${listenCount} 处建议听一下`].filter(Boolean).join('，')
+    : notes ? '没发现问题' : '还没有音符';
   const missingRows = missing.map(({ track, missing: count, firstTick }, i) => `<li>${action('missing' + i, `
-      <span class="health-where"><strong>${esc(healthTrackName(p, track))}</strong><span class="health-time"><span aria-hidden="true">·</span> <time>${fmt(firstTick)}</time></span><small class="health-alert">缺录音</small></span>
+      <span class="health-where"><strong>${esc(healthTrackName(p, track))}</strong><span class="health-time"><span aria-hidden="true">·</span> ${listTime(firstTick)}</span><small class="health-alert">不会响</small></span>
       <span class="health-copy">${count} 个音没有匹配的录音，游戏里不会响</span>
       <span class="health-locate">${ic('arrow', 14)}定位</span>`, 'health-row')}</li>`).join('');
   const rows = missingRows + issues.map((issue, i) => {
@@ -97,15 +97,15 @@ function healthDialog(p: Score, report: ReturnType<typeof health>, scope: string
     const tr = p.tracks[track - 1];
     const name = healthTrackName(p, track);
     return `<li>${action('issue' + i, `
-      <span class="health-where"><strong>${esc(name)}</strong><span class="health-time"><span aria-hidden="true">·</span> <time>${fmt(t)}</time></span>${tr.mute ? '<small>静音</small>' : ''}${issue.level === 'listen' ? '<small>建议试听</small>' : ''}</span>
-      <span class="health-copy">${esc(issue.reason)}</span>
+      <span class="health-where"><strong>${esc(name)}</strong><span class="health-time"><span aria-hidden="true">·</span> ${listTime(t)}</span>${tr.mute ? '<small>静音</small>' : ''}${issue.level === 'listen' ? '<small>建议听一下</small>' : ''}</span>
+      <span class="health-copy">${esc(issue.message)}</span>
       <span class="health-locate">${ic('arrow', 14)}定位</span>`, 'health-row')}</li>`;
   }).join('');
   modal('音乐体检', `<div id="adapt" class="health-dialog">
     <div class="health-summary"><strong>${summary}</strong>
-      <div id="ad-scope">${scope}，含静音轨和折叠组</div>
-      ${notes && !total && !silent ? '<div>建造音域和材料可在结构编辑器检查。</div>' : ''}
-      ${total > issues.length ? `<div>仅列出 ${issues.length} 条，还有 ${total - issues.length} 条未显示。</div>` : ''}
+      <div id="ad-scope">${scope}</div>
+      ${notes && !total && !silent ? '<div>音域和材料在结构编辑器里检查</div>' : ''}
+      ${total > issues.length ? `<div>只列出前 ${issues.length} 处，另有 ${total - issues.length} 处</div>` : ''}
     </div>
     ${rows ? `<ul id="ad-issues" aria-label="检查结果">${rows}</ul>` : ''}
   </div>`);
@@ -170,8 +170,9 @@ export function adaptDialog(tool: 'fit' | 'health') {
   const p = state.p,
     revision = p.revision,
     report = health(p);
-  const scope = `全曲 · ${p.tracks.length} 轨 · ${report.notes} 音`;
-  if (tool === 'health') return healthDialog(p, report, scope);
+  if (tool === 'health')
+    return healthDialog(p, report, `检查了全曲 ${p.tracks.length} 条音轨（包括静音和折叠的）`);
+  const scope = `全曲 ${p.tracks.length} 条音轨，${report.notes} 个音`;
   if (tool !== 'fit') return;
   modal('整曲变速与移调', layout(p, report));
   const root = dlg.querySelector('#adapt'),
@@ -318,12 +319,10 @@ export function adaptDialog(tool: 'fit' | 'health') {
           : '推荐速度 ' + +best.speed.toFixed(4) + ' 倍'
         : '添加音符后可推荐速度';
 
+      const fit = best.meanMs < 10 ? '节奏几乎对齐' : best.meanMs < 25 ? '节奏基本对齐' : '节奏仍有偏差';
       get('suggest').title =
-        '按原节奏变速后对齐红石刻，平均偏差 ' +
-        compare(current.meanMs.toFixed(1), best.meanMs.toFixed(1)) +
-        ' ms · 合并起音 ' +
-        best.merged +
-        ' 处';
+        `${fit}（平均差 ${(best.meanMs / 1000).toFixed(2)} 秒，原来 ${(current.meanMs / 1000).toFixed(2)} 秒）` +
+        (best.merged ? `，有 ${best.merged} 处两个音会并成一下` : '');
       let total = 0;
       for (const tr of p.tracks)
         for (const n of trackNotes(tr)) total += Math.abs(precise(n) - n.t) * 100;
@@ -381,17 +380,17 @@ export function adaptDialog(tool: 'fit' | 'health') {
                 ? '跟随乐谱'
                 : '保持原样',
         ],
-        ['起点改变的音符', s.retimed + ' / ' + s.count],
-        ['音高改变的音符', s.moved],
+        ['挪了位置的音', s.retimed + ' / ' + s.count],
+        ['改了音高的音', s.moved],
         [
-          '平均起音偏差',
-          compare((opt.exact ? baseline : 0).toFixed(1), s.meanMs.toFixed(1)) + ' ms',
+          '离节拍平均差',
+          compare((opt.exact ? baseline : 0).toFixed(1), s.meanMs.toFixed(1)) + ' 毫秒',
         ],
-        ['同轨同键重合', compare(report.counts['同轨同键重合'] ?? 0, s.collisions)],
-        ['最大偏差', s.maxMs.toFixed(1) + ' ms'],
-        ['乐句', s.phrases],
-        ['句内换八度', s.changes],
-        ['单独调整八度的音符', s.folded],
+        ['重复的音', compare(report.counts.overlap ?? 0, s.collisions)],
+        ['离节拍最多差', s.maxMs.toFixed(1) + ' 毫秒'],
+        ['乐句', s.phrases + ' 句'],
+        ['一句里跳八度', s.changes + ' 处'],
+        ['单独挪了八度的音', s.folded],
       ];
       box.innerHTML = rows.map(([key, n]) => `<div>${key}<b>${n}</b></div>`).join('');
       if (incompatible) get('error').textContent = '原曲移调限 ±12 半音，请减小移调或取消同步。';

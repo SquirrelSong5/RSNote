@@ -73,11 +73,11 @@ export function mountDownloads(
   let index: Record<string, DownloadStatus> = {};
   let checked = false;
   function applied(item: (typeof publicSounds)[number]) {
-    if (item.revision) return appliedToSlot(item) ? '当前槽位含此来源录音' : '当前槽位未应用';
-    if (complete(item, id)) return '当前槽位已应用';
+    if (item.revision) return appliedToSlot(item) ? '这种乐器已用上其中的录音' : '这种乐器还没用';
+    if (complete(item, id)) return '这种乐器已在用';
     return list.some((s) => matches(item, s) && complete(item, s.id))
-      ? '工程其他槽位已应用'
-      : '工程未应用';
+      ? '其他乐器在用'
+      : '还没用上';
   }
   function options(key = selected?.key) {
     select.innerHTML = optionTags(
@@ -86,7 +86,7 @@ export function mountDownloads(
         const state = local ? ' · ' + labels[local.state] : '';
         return [
           item.key,
-          item.title + state + (list.some((s) => matches(item, s)) ? ' · 工程已应用' : ''),
+          item.title + state + (list.some((s) => matches(item, s)) ? ' · 已在用' : ''),
         ];
       }),
       key,

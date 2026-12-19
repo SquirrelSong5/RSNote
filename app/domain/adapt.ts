@@ -352,14 +352,17 @@ export function adaptScore(
   return { project: q, stats };
 }
 
+// One code per kind of finding. The player-facing sentence is built once in
+// healthMessage and shared by the desktop dialog and the CLI.
 const levels = {
-  同轨同键重合: 'fact',
-  长音截断: 'fact',
-  零力度: 'fact',
-  '起音偏差超过 35 ms': 'listen',
-  短时大跳: 'listen',
-  '同刻超过 8 次触发': 'listen',
+  overlap: 'fact',
+  tail: 'fact',
+  silent: 'fact',
+  timing: 'listen',
+  leap: 'listen',
+  density: 'listen',
 } as const;
+export type HealthCode = keyof typeof levels;
 
 type HealthNote = Pick<ScoreNote, 'id' | 't' | 'k' | 'i'>;
 type HealthDetail =
@@ -372,35 +375,35 @@ type HealthDetail =
 
 const healthNote = ({ id, t, k, i }: HealthNote): HealthNote => ({ id, t, k, i });
 
-function healthReason(d: HealthDetail, noteId: string) {
-  const label = (n: HealthNote) => drum(n.i) && n.k >= 0 && n.k <= 24 ? `调音 ${n.k}` : pitch(n.k, n.i);
+function healthMessage(d: HealthDetail, noteId: string) {
+  const tuned = (n: HealthNote) => drum(n.i) && n.k >= 0 && n.k <= 24;
+  const label = (n: HealthNote) => tuned(n) ? `${voice[n.i]}（调音 ${n.k}）` : pitch(n.k, n.i);
   const seconds = (ticks: number) => (ticks / 10).toFixed(1);
   switch (d.kind) {
     case 'overlap':
-      return `${voice[d.note.i]}的两个 ${label(d.note)} 同时起音`;
+      return `${tuned(d.note) ? '' : voice[d.note.i] + ' '}${label(d.note)} 同时写了两遍`;
     case 'silent':
-      return `${label(d.note)} 的力度为 0，播放时听不到`;
+      return `${label(d.note)} 力度为 0，不会响`;
     case 'tail':
-      return `${label(d.note)} 的长音保留了 ${seconds(d.actualTicks)} 秒，原设 ${seconds(d.requestedTicks)} 秒，${d.cause === 'clip' ? '到达片段末尾' : '同键有另一个音起音'}`;
+      return `${label(d.note)} 的长音会被截短到 ${seconds(d.actualTicks)} 秒（原本 ${seconds(d.requestedTicks)} 秒），${d.cause === 'clip' ? '片段在这里结束' : '后面又弹了同一个音'}`;
     case 'timing':
-      return `${label(d.note)} 的原起音比格线${d.offsetMs < 0 ? '早' : '晚'} ${Math.abs(d.offsetMs)} 毫秒`;
+      return `${label(d.note)} 比节拍${d.offsetMs < 0 ? '早' : '晚'} ${Math.abs(d.offsetMs)} 毫秒，听听是否在意`;
     case 'leap':
-      return `${seconds(d.to.t - d.from.t)} 秒内从 ${label(d.from)} ${d.semitones > 0 ? '向上' : '向下'}跳到 ${label(d.to)}，相差 ${Math.abs(d.semitones)} 个半音`;
+      return `${seconds(d.to.t - d.from.t)} 秒内从 ${label(d.from)} 跳到 ${label(d.to)}，${d.semitones > 0 ? '升' : '降'} ${Math.abs(d.semitones)} 个半音，听听是否突兀`;
     case 'density': {
       const anchor = d.triggers.find(hit => hit.id === noteId);
       const pitches = [...new Set([label(anchor), ...d.triggers.filter(hit => hit.track === anchor.track).map(label)])];
-      return `同一刻触发 ${d.count} 次（含延音），本轨有 ${pitches.slice(0, 3).join('、')}${pitches.length > 3 ? ' 等音' : ''}`;
+      return `同一瞬间敲了 ${d.count} 下（含补敲），游戏里可能发闷。本轨有 ${pitches.slice(0, 3).join('、')}${pitches.length > 3 ? ' 等' : ''}`;
     }
   }
 }
 
 export function health(p: Score) {
   type Finding = {
-    type: string;
+    type: HealthCode;
     t: number;
     track: number;
     noteId: string;
-    category: string;
     level: 'fact' | 'listen';
     trackName: string;
     muted: boolean;
@@ -420,7 +423,7 @@ export function health(p: Score) {
     if (level === 'fact') factCount++;
     else listenCount++;
     if (list.length >= 100 && counts[type] > 1) return;
-    list.push({ type, t, track, noteId, level, category: level === 'fact' ? '事实' : '建议',
+    list.push({ type, t, track, noteId, level,
       trackName: p.tracks[track - 1].name, muted: p.tracks[track - 1].mute, time: fmt(t), detail: detail() });
   }
   let factCount = 0, listenCount = 0;
@@ -438,27 +441,27 @@ export function health(p: Score) {
         notes++;
         if (n.source) imported++;
         if (!n.a) {
-          issue('零力度', n.t, r + 1, n.id, () => ({ kind: 'silent', note: healthNote(n) }));
+          issue('silent', n.t, r + 1, n.id, () => ({ kind: 'silent', note: healthNote(n) }));
           continue;
         }
         const slot = `${n.t}:${n.i}:${midi(n.k, n.i)}`;
         const other = seen.get(slot);
         if (other) {
-          issue('同轨同键重合', n.t, r + 1, n.id, () => ({
+          issue('overlap', n.t, r + 1, n.id, () => ({
             kind: 'overlap', note: healthNote(n), other: healthNote(other),
           }));
         } else seen.set(slot, n);
         const actualTicks = spans.get(n.id) ?? 1;
         if (!drum(n.i)) pitched.push({ n, end: n.t + actualTicks });
         if (n.tail && actualTicks < n.tail.ticks)
-          issue('长音截断', n.t, r + 1, n.id, () => ({
+          issue('tail', n.t, r + 1, n.id, () => ({
             kind: 'tail', note: healthNote(n), requestedTicks: n.tail.ticks, actualTicks,
             cause: n.t + actualTicks === c.b ? 'clip' : 'sameKey',
           }));
         // Avoid floating point noise at the 35 ms boundary.
         const offsetMs = +((precise(n) - n.t) * 100).toFixed(4);
         if (Math.abs(offsetMs) > 35)
-          issue('起音偏差超过 35 ms', n.t, r + 1, n.id, () => ({
+          issue('timing', n.t, r + 1, n.id, () => ({
             kind: 'timing', note: healthNote(n), offsetMs,
           }));
       }
@@ -468,7 +471,7 @@ export function health(p: Score) {
     const leaps = new Map<string, { from: ScoreNote; to: ScoreNote; semitones: number } | null>();
     function finishPhrase() {
       for (const leap of leaps.values())
-        if (leap) issue('短时大跳', leap.to.t, r + 1, leap.to.id, () => ({
+        if (leap) issue('leap', leap.to.t, r + 1, leap.to.id, () => ({
           kind: 'leap', from: healthNote(leap.from), to: healthNote(leap.to), semitones: leap.semitones,
         }));
       leaps.clear();
@@ -502,7 +505,7 @@ export function health(p: Score) {
       peakAt = t;
     }
     if (count === 9)
-      issue('同刻超过 8 次触发', t, r + 1, id, () => ({ kind: 'density', count: 0, triggers: [] }));
+      issue('density', t, r + 1, id, () => ({ kind: 'density', count: 0, triggers: [] }));
   }
   // Preserve the first example of every cause even on very repetitive scores.
   const all = facts.concat(suggestions);
@@ -532,5 +535,5 @@ export function health(p: Score) {
       if (item.detail.kind === 'density') item.tracks = [...crowded.get(item.t).tracks];
   }
   return { notes, imported, hits, peak, peakAt, counts, factCount, listenCount,
-    issues: issues.map(item => ({ ...item, reason: healthReason(item.detail, item.noteId) })) };
+    issues: issues.map(item => ({ ...item, message: healthMessage(item.detail, item.noteId) })) };
 }

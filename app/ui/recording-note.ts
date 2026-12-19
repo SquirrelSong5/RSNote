@@ -1,9 +1,10 @@
 import { voices } from '../domain/catalog.js';
-import { recordingRequest, selectRecording } from '../domain/recording-layers.ts';
+import { articulationLabel, recordingRequest, selectRecording } from '../domain/recording-layers.ts';
+export { articulationLabel };
 import { hits, vis } from '../domain/score.js';
 import type { Sample } from '../domain/samples.ts';
 import { hush, listenNote, pause, playing } from './audio.js';
-import { $, esc, ic, modal, tip } from './dom.js';
+import { $, esc, ic, listTime, modal, tip } from './dom.js';
 import { bindDisclosures, disclosure } from './disclosure.ts';
 import { update } from './history.js';
 import { voiceName } from './instruments.js';
@@ -13,22 +14,6 @@ import { state } from './session.js';
 type Note = Parameters<typeof recordingRequest>[0] & { id: string; t: number };
 type Target = { n: Note; j: number };
 const percent = (value: number) => Math.round(value * 100) + '%';
-const articulations = new Map([
-  ['natural', '自然奏法'], ['legacy', '旧模式'],
-  ['pizz', '拨弦'], ['pizzicato', '拨弦'], ['staccato', '断奏'],
-  ['sustain', '持续音'], ['legato', '连奏'], ['tremolo', '震音'],
-]);
-
-export function articulationLabel(value: string) {
-  return articulations.get(value.toLowerCase()) ?? value;
-}
-
-export function recordingDiagnostic(message: string) {
-  return message.replace(/( · MIDI \d+ · )([^·]+?)( · 力度)/u,
-    (_, before, technique, after) => before + articulationLabel(technique) + after)
-    .replace(/(\d) ms\b/g, '$1 毫秒');
-}
-
 export function recordingTiming(request?: number, actual?: number) {
   return [
     request === undefined ? '谱面自然尾音' : `谱面 ${request} 毫秒`,
@@ -162,7 +147,7 @@ export function recordingDialog() {
       notes.length > 100 ? '显示前 100 音' : '',
     ].filter(Boolean).join(' · ');
     results.innerHTML = notes.slice(0, 100).map((n, i) => `
-      <div><span>${n.t} 刻 · ${esc(voiceName(n.i))} · 力度 ${percent(n.a)}</span>
+      <div><span>${listTime(n.t)} · ${esc(voiceName(n.i))} · 力度 ${percent(n.a)}</span>
         <span>${esc(matchLabel(n, matches[i], next[i]))}</span>
         <button type="button" data-preview="${i}" aria-label="试听第 ${i + 1} 音"
           ${n.a === 0 || matches[i].kind === 'missing' ? 'disabled' : ''}>
@@ -171,7 +156,7 @@ export function recordingDialog() {
         ${matches[i].sample || matches[i].diagnostic
           ? disclosure('recording-detail-' + i, '录音详情',
             `<small>${esc(matches[i].sample ? sampleLabel(matches[i].sample) :
-              recordingDiagnostic(matches[i].diagnostic))}</small>`)
+              matches[i].diagnostic)}</small>`)
           : ''}
       </div>`).join('');
     bindDisclosures(results);

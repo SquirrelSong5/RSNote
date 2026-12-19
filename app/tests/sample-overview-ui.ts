@@ -42,7 +42,7 @@ try {
   await page.click('[data-a=brush]');
   await page.click('dialog [data-a=samples]');
   await page.waitForSelector('#samples');
-  assert.equal(await page.innerText('.sample-tools strong'), '24 条采样 · 用在 8 个音色槽');
+  assert.equal(await page.innerText('.sample-tools strong'), '8 种乐器换了声音');
   assert.match(await page.innerText('#sample-usage'), /2 条轨道 · 5 个音符 · 「弦乐」、「弦乐和声」/);
   assert.match(await page.innerText('#sample-origin'), /TimGM6mb/);
   assert.ok(await page.isHidden('#sample-root'), 'root and file details stay folded');

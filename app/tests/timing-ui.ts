@@ -224,7 +224,7 @@ try {
   await open();
   await choose('recording-heads');
   assert.ok(await p.locator('#eng-issues .eng-error').count() >= 1);
-  assert.match(await p.innerText('#eng-issues'), /缺实录层/);
+  assert.match(await p.innerText('#eng-issues'), /没有.*的录音/);
   assert.equal(await p.locator('#eng-export').isDisabled(), true);
   assert.equal(await release.count(), 0);
   writeFileSync(join(profile, 'result.json'), JSON.stringify({ measurements, errors }, null, 2));
