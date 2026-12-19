@@ -1,0 +1,48 @@
+name: Promote release
+# 把一个已发布的预发布版转为正式版（Latest）。只改 Release 标记，不重新构建，
+# 用户拿到的就是试用时那一份安装包。已安装的客户端从这时起收到自动更新。
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 要转正的版本标签，例如 v1.9.12
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promote-release
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Promote ${{ inputs.tag }} to Latest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the release and mark it Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::标签格式应为 v1.2.3"; exit 1; }
+          gh release view "$TAG" --json isDraft,isPrerelease,assets > release.json
+          jq -e '.isDraft == false' release.json > /dev/null || { echo "::error::$TAG 还是草稿，等发布工作流跑完再转正"; exit 1; }
+          base="RSNote-Setup-${TAG#v}"
+          for file in "$base-x64.exe" "$base-arm64.pkg" "$base-x64.pkg" SHA256SUMS.txt SHA256SUMS.txt.sig; do
+            jq -e --arg file "$file" '.assets[] | select(.name == $file and .state == "uploaded")' release.json > /dev/null \
+              || { echo "::error::$TAG 缺少 $file，不能转正"; exit 1; }
+          done
+          # 不允许把更旧的版本设为 Latest，否则新版用户会看到版本倒退。
+          latest=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
+          if [[ -n "$latest" && "$latest" != "$TAG" ]]; then
+            newest=$(printf '%s\n%s\n' "${latest#v}" "${TAG#v}" | sort -V | tail -n 1)
+            [[ "$newest" == "${TAG#v}" ]] || { echo "::error::$TAG 比当前正式版 $latest 旧"; exit 1; }
+          fi
+          gh release edit "$TAG" --prerelease=false --latest
+          now=$(gh release view --json tagName -q .tagName)
+          [[ "$now" == "$TAG" ]] || { echo "::error::转正后 Latest 是 $now，不是 $TAG"; exit 1; }
+          echo "$TAG 已转为正式版（Latest），原先的正式版是 ${latest:-无}" >> "$GITHUB_STEP_SUMMARY"

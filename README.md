@@ -41,7 +41,9 @@ RSNote 是一款面向 Minecraft 音符盒创作者的离线桌面编曲工具�
 | Mac · Apple 芯片 | `-arm64.pkg` | 安装到「应用程序」，可在「安装类型」中自定义桌面链接 |
 | Mac · Intel | `-x64.pkg` | 同上 |
 
-Mac 可在苹果菜单的「关于本机」查看芯片。安装前请退出旧版。两个平台均默认添加桌面入口，同名文件会保留。Windows 安装包未签名，macOS 应用仅有临时签名，安装包未经 Developer ID 签名或 Apple 公证。系统可能提示来源未知或阻止安装。
+Mac 可在苹果菜单的「关于本机」查看芯片。安装前请退出旧版。两个平台均默认添加桌面入口，同名文件会保留。Windows 安装包未签名，macOS 应用仅有临时签名，安装包未经 Developer ID 签名或 Apple 公证。系统可能提示来源未知或阻止安装。Mac 第一次打开被拦下时，按[Mac 第一次打开](docs/Mac首次打开.md)在「隐私与安全性」里点「仍要打开」放行一次。
+
+标着「Pre-release」的是试用版，自动更新只推送正式版（Latest）。遇到问题可在软件里点「帮助 → 反馈问题」，会打开预填好版本和系统的 [GitHub Issue](https://github.com/SquirrelSong5/RSNote/issues/new/choose)，也可以复制内容发给作者。
 
 打开「新建工程」后输入名称，**选择 Minecraft Java 版**。首次下载时从 Mojang 读取[版本清单](https://piston-meta.mojang.com/mc/game/version_manifest_v2.json)、资源索引、音符盒采样和客户端 JAR，校验后只缓存音色与方块贴图。可勾选暂不下载，离线使用合成试听。没装 Minecraft 也能创作。请使用你有权使用的游戏资源。旧版本缺失的音色用合成音色补齐，移植回游戏时请自行确认可用音色。
 

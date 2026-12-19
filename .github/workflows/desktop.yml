@@ -1,11 +1,19 @@
 name: Desktop installers
+# 推送 main 或 release/ 分支：三平台预演（打包、安装、客户端测试），不发布。
+# 推送版本标签：同样构建后发布为预发布版（Pre-release）。转正见 promote.yml。
 on:
   workflow_dispatch:
   push:
+    branches: [main, 'release/**']
     tags: ['v*.*.*']
 
 permissions:
   contents: read
+
+# 同一分支连续推送只保留最新一次预演；标签构建各自独立，互不取消。
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
 
 jobs:
   package:
@@ -84,6 +92,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: installer-*
@@ -103,11 +115,13 @@ jobs:
           sha256sum "${files[@]}" > SHA256SUMS.txt
           node ../app/scripts/sign-release.js
           unset RSNOTE_UPDATE_SIGNING_KEY
-          gh release create "$tag" --verify-tag --draft --title "RSNote ${tag#v}" --notes-file ../docs/release.md
+          node ../app/scripts/release-notes.ts "${tag#v}" > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --verify-tag --draft --prerelease --title "RSNote ${tag#v}" --notes-file "$RUNNER_TEMP/notes.md"
           gh release upload "$tag" "${files[@]}" SHA256SUMS.txt SHA256SUMS.txt.sig
           gh release view "$tag" --json assets > "$RUNNER_TEMP/assets.json"
           for file in "${files[@]}" SHA256SUMS.txt SHA256SUMS.txt.sig; do
             hash=$(sha256sum "$file" | cut -d ' ' -f1)
             jq -e --arg file "$file" --arg hash "sha256:$hash" '.assets[] | select(.name==$file and .state=="uploaded" and .digest==$hash)' "$RUNNER_TEMP/assets.json"
           done
-          gh release edit "$tag" --draft=false --latest
+          # 预发布版不会成为 latest，已安装的客户端不会收到推送。每周用 promote.yml 转正。
+          gh release edit "$tag" --draft=false --prerelease --latest=false

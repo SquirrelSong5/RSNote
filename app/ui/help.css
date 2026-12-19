@@ -4,6 +4,28 @@ dialog:has(.operation-help) {
 dialog:has(.about-note) {
   --dialog-width: 500px;
 }
+dialog:has(.feedback-note) {
+  --dialog-width: 560px;
+}
+.about-project span {
+  flex: 1 1 100%;
+}
+.feedback-note {
+  display: grid;
+  gap: 12px;
+}
+.feedback-note .segmented {
+  flex-wrap: wrap;
+}
+.feedback-note p {
+  margin: 0;
+  color: var(--subtle);
+}
+.feedback-preview .code-block :is(pre, textarea) {
+  max-height: 220px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 dialog:has(.operation-help, .about-note) .dbody {
   max-height: calc(88vh - 128px);
 }
@@ -90,7 +112,7 @@ dialog:has(.operation-help, .about-note) .dbody {
   padding: 18px 0 4px;
   gap: 12px;
 }
-.about-project svg {
+.about-project [data-repository] svg {
   fill: #ffce54;
   stroke: #865800;
 }

@@ -4,6 +4,7 @@ import { toggleRange } from './roll-pitch.ts';
 import { fitCommand, selectionMenu } from './adapt-context.ts';
 import { trackMenu, trackMenuKey } from './track-menu.ts';
 import { aboutDialog, shortcutsDialog } from './help.ts';
+import { feedbackDialog } from './feedback.ts';
 import { editKey } from './edit-keys.ts';
 import { alignRange } from '../domain/range-selection.js';
 import { groupDialog, muteGroup, toggleGroup } from './groups.js';
@@ -104,6 +105,7 @@ function menus(j, el) {
     [
       ['onboarding', '我想… · 新手引导'],
       ['help', '操作与快捷键'],
+      ['feedback', '反馈问题'],
       ['about', '关于 RSNote'],
       ['patch', '命令行与 Skill'],
     ],
@@ -451,6 +453,8 @@ function act(action, el) {
       return $('#file').click();
     case 'patch':
       return assistantDialog();
+    case 'feedback':
+      return feedbackDialog();
     case 'about':
       return aboutDialog(state.p.gameVersion);
     case 'help':

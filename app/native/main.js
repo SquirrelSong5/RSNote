@@ -26,6 +26,8 @@ import {
 } from './samples.ts';
 import { assets, mediaAt, textures, packVersion } from './minecraft.js';
 import { readSkill, manageSkill } from './skills.js';
+import { feedbackReport, isFeedbackKind } from '../domain/feedback.ts';
+import { readErrors, recordError } from './feedback-log.ts';
 app.setName('RSNote');
 if (process.platform === 'win32') app.setAppUserModelId('RSNote.Desktop');
 const root = join(import.meta.dirname, '..'),
@@ -82,6 +84,23 @@ function handle(channel, fn) {
   });
 }
 handle('repository', () => shell.openExternal('https://github.com/SquirrelSong5/RSNote'));
+handle('feedback', (action, value) => {
+  if (action === 'record')
+    return recordError(profile, '桌面', String(value?.where ?? ''), String(value?.message ?? ''));
+  const kind = isFeedbackKind(value?.kind) ? value.kind : undefined;
+  const report = feedbackReport({
+    version: app.getVersion(),
+    platform: process.platform,
+    arch: process.arch,
+    system: process.getSystemVersion(),
+    source: '桌面',
+    kind,
+    errors: value?.log ? readErrors(profile) : [],
+  });
+  if (action === 'report') return { ...report, errors: readErrors(profile).length };
+  if (action === 'open') return shell.openExternal(report.url);
+  throw Error('未知的反馈操作');
+});
 handle('skill', (target, action, name) =>
   manageSkill(readSkill(app.getAppPath(), name), target, action, name),
 );

@@ -1,0 +1,35 @@
+name: 某一步用不了
+description: 导入、编曲、试听、导出或放进游戏时卡住。
+title: "[某一步用不了] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        GitHub 上的反馈所有人可见。请不要贴工程文件、音频或带个人信息的路径。
+        在 RSNote 里点「帮助 → 反馈问题」可以自动填好下面的版本和系统。
+  - type: textarea
+    id: what
+    attributes:
+      label: 遇到了什么
+      description: 做到哪一步，点了什么，结果怎样？
+      placeholder: 例：导出数据包后放进存档，进游戏没有声音。
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 版本和系统
+      description: 「帮助 → 关于 RSNote」里能看到软件版本。
+      placeholder: |
+        软件版本：
+        系统：
+        芯片：
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: 最近的出错记录（可不填）
+      description: 软件只记录出错的那一句话，不含工程内容和文件路径。
+      render: text

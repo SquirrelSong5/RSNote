@@ -9,6 +9,15 @@ declare global {
       onDesktopRequest(fn: () => void): void;
       recent(removed?: boolean): Promise<Array<{ id: string; draft?: boolean }>>;
       platform: NodeJS.Platform;
+      feedback(action: 'record', value: { where: string; message: string }): Promise<void>;
+      feedback(
+        action: 'report',
+        value: { kind?: import('../domain/feedback.ts').FeedbackKind; log?: boolean },
+      ): Promise<import('../domain/feedback.ts').FeedbackReport & { errors: number }>;
+      feedback(
+        action: 'open',
+        value: { kind?: import('../domain/feedback.ts').FeedbackKind; log?: boolean },
+      ): Promise<void>;
       desktopSession(reply?: unknown): Promise<{id:string;deadline:number;request:{action:string;revision?:string;options:any}}|undefined>;
       preferences(action:'get'|'configure',patch?:unknown):Promise<{directory:string;auto:boolean;update:{phase:string;current:string}}>;
       layoutLibrary(request: import('../native/layout-library.ts').Request): Promise<ReturnType<typeof import('../native/layout-library.ts').layoutLibrary>>;

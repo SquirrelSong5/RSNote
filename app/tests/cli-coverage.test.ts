@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { basename, isAbsolute, join, resolve } from 'node:path';
 import { gzipSync, gunzipSync, inflateSync } from 'node:zlib';
 import {
   channels,
@@ -962,6 +962,20 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     run(['community', 'open', shared.id]);
     run(['community', 'remove', shared.id], /confirm/);
     run(['community', 'remove', shared.id, '--confirm']);
+
+    // 反馈问题：内容与桌面相同，出错记录去掉临时目录等路径，不读工程。
+    run(['feedback', '--kind', 'nope'], /反馈类型可选/);
+    const plain = run(['feedback']);
+    assert.equal(plain.kind, 'broken');
+    assert.equal(plain.log, '');
+    const feedback = run(['feedback', '--kind', 'install', '--log']);
+    const query = new URL(feedback.url).searchParams;
+    assert.equal(query.get('template'), 'install.yml');
+    assert.equal(query.get('environment'), feedback.environment);
+    assert.match(feedback.log, /命令行 community：.*confirm/);
+    assert.match(feedback.log, /命令行 feedback：反馈类型可选/);
+    assert.ok(!feedback.text.includes(home) && !feedback.url.includes(encodeURIComponent(home)));
+    assert.ok(!feedback.log.includes(basename(home)), feedback.log);
     void s;
 
     // 覆盖核对：命令表中每个入口都已实际成功运行，或在 unprobed 写明理由。

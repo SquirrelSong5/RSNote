@@ -53,7 +53,7 @@ try {
   for (const theme of ['dark', 'light']) {
     if (theme === 'light') await page.click('header .theme-switch');
     assert.equal(await page.getAttribute('html', 'data-theme'), theme);
-    for (const action of ['help', 'about']) {
+    for (const action of ['help', 'about', 'feedback']) {
       await open(action);
       if (action === 'help') {
         assert.equal(await page.locator('.operation-help path[d="undefined"]').count(), 0);
@@ -86,6 +86,16 @@ try {
             .allTextContents(),
           [process.platform === 'darwin' ? '⌘' : 'Ctrl', 'Shift', 'Z'],
         );
+      } else if (action === 'feedback') {
+        await page.waitForSelector('.feedback-preview pre');
+        const text = await page.textContent('.feedback-preview pre');
+        assert.ok(text.startsWith('反馈类型：某一步用不了'), text);
+        assert.ok(text.includes('软件版本：' + version), text);
+        assert.match(text, /来自：桌面/);
+        assert.ok(!text.includes(dir), text);
+        assert.equal(await page.textContent('.feedback-log span'), '最近没有出错记录');
+        assert.equal(await page.isDisabled('#feedback-log'), true);
+        assert.equal(await page.textContent('dialog button[type=submit]'), '在 GitHub 提交');
       } else {
         assert.equal(await page.textContent('.about-brand span'), '软件版本 ' + version);
         assert.equal(await page.textContent('.about-game b'), 'Java 26.1.2');
@@ -108,7 +118,7 @@ try {
         assert.ok(
           await page.evaluate(() =>
             Array.from(
-              document.querySelectorAll('dialog,.dbody,.operation-help dd,.about-project button'),
+              document.querySelectorAll('dialog,.dbody,.operation-help dd,.about-project button,.feedback-note .segmented,.feedback-preview'),
             ).every((el) => {
               const r = el.getBoundingClientRect();
               return (
@@ -146,7 +156,7 @@ try {
   await open('about');
   await press('Tab');
   assert.equal(
-    await page.locator('.about-project button').evaluate((el) => el === document.activeElement),
+    await page.locator('[data-repository]').evaluate((el) => el === document.activeElement),
     true,
   );
   assert.deepEqual(await requests(), []);
@@ -154,9 +164,35 @@ try {
   await close();
   assert.deepEqual(await requests(), [url]);
   await open('about');
-  await page.click('.about-project button');
+  await page.click('[data-repository]');
   await close();
   assert.deepEqual(await requests(), [url, url]);
+
+  // 反馈问题：从「关于」进入，记一条带路径的出错后，勾选附上，提交只打开预填 Issue。
+  await page.evaluate(() =>
+    window.desktop.feedback('record', { where: '窗口', message: '测试出错 C:\\Users\\someone\\曲子.rsn 打不开' }),
+  );
+  await open('about');
+  await page.click('.about-project [data-a=feedback]');
+  await page.waitForSelector('.feedback-note');
+  await page.waitForFunction(() => document.querySelector('.feedback-log span')?.textContent === '附上最近 1 条出错记录');
+  await page.check('#feedback-kind input[value=install]');
+  await page.check('#feedback-log');
+  await page.waitForFunction(() => document.querySelector('.feedback-preview pre')?.textContent?.includes('最近的出错记录'));
+  const preview = await page.textContent('.feedback-preview pre');
+  assert.match(preview, /反馈类型：装不上或打不开/);
+  assert.match(preview, /桌面 窗口：测试出错 <路径> 打不开/);
+  assert.ok(!preview.includes('someone'), preview);
+  await page.screenshot({ path: join(dir, 'feedback-log.png'), animations: 'disabled' });
+  await page.click('dialog button[type=submit]');
+  await page.waitForSelector('dialog', { state: 'hidden' });
+  const sent = (await requests()).at(-1);
+  const query = new URL(sent).searchParams;
+  assert.ok(sent.startsWith('https://github.com/SquirrelSong5/RSNote/issues/new?'), sent);
+  assert.equal(query.get('template'), 'install.yml');
+  assert.ok(query.get('environment').includes('软件版本：' + version));
+  assert.match(query.get('log'), /测试出错 <路径> 打不开$/);
+  assert.equal((await requests()).length, 3);
   assert.deepEqual(errors, []);
   console.log(version, url, 'OK');
 } finally {

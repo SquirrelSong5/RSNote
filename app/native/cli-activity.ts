@@ -6,7 +6,7 @@ import type { ActivityNote, CliActivity } from '../domain/cli-activity.ts';
 
 export const activityCommands = new Set(
   (
-    'inspect propose apply edit undo redo history restore import new recover export triggers play schema drafts projects assets doctor voices skill help version ' +
+    'inspect propose apply edit undo redo history restore import new recover export triggers play schema drafts projects assets doctor feedback voices skill help version ' +
     'cues stems optimize samples build adapt layout structure stage show community timing unknown'
   ).split(' '),
 );

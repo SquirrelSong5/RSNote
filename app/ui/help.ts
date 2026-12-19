@@ -17,6 +17,7 @@ export async function aboutDialog(game?: string) {
       <div class="about-project">
         <span>github.com/SquirrelSong5/RSNote</span>
         <button type="button" class="white" data-repository data-tip="用默认浏览器打开项目页，在 GitHub 上点击 Star">${star}去 GitHub 加 Star</button>
+        <button type="button" class="white" data-a="feedback" data-tip="说说遇到的问题，内容会先给你看">${ic('flag')}反馈问题</button>
       </div>
     </section>`,
   );

@@ -17,6 +17,9 @@ import { skillTargets } from '../domain/skill-targets.ts';
 import manifest from '../package.json' with { type: 'json' };
 import { bundledSkills, skillName } from '../native/skill-files.ts';
 import { fileURLToPath } from 'node:url';
+import { release } from 'node:os';
+import { feedbackKinds, feedbackReport, isFeedbackKind } from '../domain/feedback.ts';
+import { readErrors, recordError } from '../native/feedback-log.ts';
 
 // The bundled Vorbis encoder is valid JS that V8 rejects as asm.js. Keep stderr parseable for --json.
 const emitWarning = process.emitWarning;
@@ -77,6 +80,7 @@ const help = `RSNote ${manifest.version} · 红石音乐命令行
   rsnote timing --help                  音尾、按刻收音与独立时序数据
   rsnote desktop --help                 当前选区、未保存快照、窗口编辑、偏好和引导
   rsnote doctor                         检查版本、位置与 Skill 状态
+  rsnote feedback [--kind install|broken|sound|idea] [--log]  生成反馈问题的内容和 GitHub 链接
   rsnote voices                         列出音色 ID 和底座
   rsnote [inspect] 工程.rsn [范围]       读取概览和生效的布线设置，指定音轨时返回音符
   rsnote propose 工程.rsn --track N [范围] [修改] --out 新文件.rsnp
@@ -134,6 +138,7 @@ const optionNames = [
   'accept-start',
   'accept-end',
   'side',
+  'kind',
 ];
 function parse(args) {
   const options = Object.fromEntries(optionNames.map((k) => [k, { type: 'string' }]));
@@ -155,6 +160,7 @@ function parse(args) {
       confirm: { type: 'boolean' },
       full: { type: 'boolean' },
       audible: { type: 'boolean' },
+      log: { type: 'boolean' },
       json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
@@ -282,13 +288,27 @@ function run(args) {
     return p[0] === 'cache' ? assets(profile, 'cache', p[1]) : versionStatus(p[1]);
   }
   if (Object.hasOwn(commands, cmd) && cmd !== 'doctor') return workflow(cmd, p, v);
-  const allowed = { doctor: [], voices: [], skill: ['target', 'name'] };
+  const allowed = { doctor: [], voices: [], feedback: ['kind', 'log'], skill: ['target', 'name'] };
   if (!Object.hasOwn(allowed, cmd) || p.length !== (cmd === 'skill' ? 1 : 0))
     throw Error('命令或参数数量错误，请运行 rsnote --help');
   for (const k of Object.keys(v))
     if (k !== 'json' && !allowed[cmd].includes(k)) throw Error('此命令不接受 --' + k);
   const name = skillName(v.name);
   const skills = (target, action) => manageSkill(skillFiles()[name], target, action, name);
+  if (cmd === 'feedback') {
+    if (v.kind !== undefined && !isFeedbackKind(v.kind))
+      throw Error('反馈类型可选 ' + Object.keys(feedbackKinds).join('、'));
+    const report = feedbackReport({
+      version: manifest.version,
+      platform: process.platform,
+      arch: process.arch,
+      system: process.platform === 'darwin' ? '（Darwin ' + release() + '）' : release(),
+      source: '命令行',
+      kind: v.kind,
+      errors: v.log ? readErrors(profile) : [],
+    });
+    return v.json ? report : report.text + '\n\n在 GitHub 提交：' + report.url;
+  }
   if (cmd === 'doctor') {
     const notice = skillNotice(skillFiles());
     return {
@@ -348,6 +368,7 @@ Promise.resolve()
   })
   .catch((error) => {
     finishActivity('failed');
+    recordError(profile, '命令行', first, error.message);
     console.error(
       args.includes('--json')
         ? JSON.stringify({
