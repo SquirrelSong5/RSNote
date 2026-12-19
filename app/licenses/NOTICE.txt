@@ -41,6 +41,63 @@ https://github.com/eshaz/codec-parser/tree/7834ca161922cd58f5e627d75b7dcc45dcce7
 https://github.com/eshaz/wasm-audio-decoders/tree/8f2428c1cd96b54dab74836c8471ff75fe35cbee
 https://github.com/madebr/mpg123/tree/08247b317163175e62035893af3ff9e71a5dfefd
 
-Optional Minecraft assets from Mojang and tonejs-instruments samples
-(nbrosowsky, CC BY 3.0, see downloaded CREDITS.txt) are not bundled.
-https://github.com/nbrosowsky/tonejs-instruments/tree/622c2f1c32c8cfce4158ddc3eb26e518ddef37e5
+Optional sound sources and game assets (not bundled)
+----------------------------------------------------
+No recording or Minecraft asset ships with RSNote. The program only lists
+the sources below and downloads one when the user asks for it. Projects
+(.rsn), sound ZIPs, resource packs and delivery packs then carry those
+recordings, and the recordings stay under their own terms.
+
+RSNote's licenses, including any commercial license, cover RSNote's own code
+and documents only. They grant no rights in third-party recordings or in
+Mojang content. Whoever shares or sells work that contains them must follow
+the terms of each source. Details, links and open questions: docs/公共音色.md
+("授权与变更") and docs/商业授权与第三方内容.md in the source.
+
+Attribution required (CC BY). Keep author, source link, license link and a
+note of changes (RSNote mixes to mono, converts to Ogg Vorbis and may
+normalize the peak):
+- tonejs-instruments, nbrosowsky, CC BY 3.0. Upstream does not say where the
+  recordings come from (open question).
+  https://github.com/nbrosowsky/tonejs-instruments/tree/622c2f1c32c8cfce4158ddc3eb26e518ddef37e5
+- Salamander Grand Piano V3, Alexander Holm, CC BY 3.0 Unported.
+  https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404
+- Greg Sullivan E-Pianos (SFZ mapping by kinwie), CC BY 3.0 Unported.
+  https://github.com/sfzinstruments/GregSullivan.E-Pianos/tree/8c3e581acda3594b553948ff0222d4f84a698376
+- CBFdataset v1.2, Changhong Wang, Emmanouil Benetos, Elaine Chew, CC BY 4.0.
+  https://zenodo.org/records/5744336
+- PipaSet preview v1, Yuancheng Wang, Yuyang Jing, Wei Wei, Dorian Cazau,
+  Olivier Adam, Qiao Wang, CC BY 4.0. https://zenodo.org/records/6760047
+- Berklee BISA Chinese Erhu, Yu Chun Chan (performer), Josefina Ugarte
+  (recording), Asher Deverna (editing). The page says "CC BY" without a
+  version (open question; credit as CC BY 4.0 until confirmed).
+  https://remix.berklee.edu/bisa-chinese-erhu/
+
+No attribution required (CC0 1.0); credit is appreciated:
+- Versilian Studios: VSCO 2 CE (Sam Gossner, Simon Dalzell) and VCSL.
+  https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+  https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
+- Versilian Studios and Karoryfer Samples: Osiris Piano and Virtuosity
+  Drums (Austin McMahon). Karoryfer Samples: Black And Blue Basses.
+  https://github.com/sfzinstruments/Osiris_Piano/tree/18c6afccb60cff458edbf7c394571783e074e1e9
+  https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc
+  https://github.com/sfzinstruments/karoryfer.black-and-blue-basses/tree/6e7d674cdb41be7a54dbccb15472401ad01099b9
+- Jeff Learman, Martin HD28 (Discord SFZ GM Bank; CC0 stated in the .sfz
+  file header).
+- FreePats synth recordings; Joseph Sardin (BigSoundBank); Freesound users
+  spitefuloctopus, FenrirFangs, Modular Samples and nanliu_music.
+- Meta Piano v1.0.0, Meta Platforms, Inc. (only through the CLI command
+  prepare-meta-piano). The Oculus Audio Pack in the same repository is
+  CC BY 4.0 and is not used.
+  https://github.com/facebookincubator/Meta-open-sound/releases/tag/meta-piano-v1.0.0
+
+Statement, not a license:
+- University of Iowa Musical Instrument Samples (Steinway B piano: Evan
+  Mazunik, Michael Cash; horn: Jessica Wiskus). The site says they "may be
+  downloaded and used for any projects, without restrictions". There is no
+  license text, and some files come from pinned GitHub and Hugging Face
+  mirrors (open question). https://theremin.music.uiowa.edu/mis.html
+
+Minecraft sounds and textures belong to Mojang and are read from the user's
+own game files. They are not covered by any RSNote license. Resource packs
+made by RSNote leave out vanilla sounds.
