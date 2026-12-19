@@ -323,7 +323,12 @@ try {
   const draftId = (await song()).id;
   await page.click('#menus [data-a="menu:0"]');
   await page.click('#popup [data-a=home]');
-  await page.locator(`[data-a="recent:${draftId}"]`).click();
+  // 一份工程一行：未保存的修改挂在文件行上，行号是文件的，不是自动备份的。
+  const rowId = await page.evaluate(async (id) =>
+    (await (window as any).desktop.recent()).find((r: any) => r.draftId === id || r.id === id)?.id, draftId);
+  assert.ok(rowId);
+  await page.locator(`[data-a="recent:${rowId}"]`).click();
+  await page.locator('#recovery-notice').filter({ hasText: '已找回上次没保存的修改' }).waitFor();
   await open();
   assert.equal(await page.inputValue('#playback-scheme'), 'custom');
   assert.equal((await song()).tracks[0].clips[0].ns.filter(n => n.soundRoute === 'head').length, 2);
