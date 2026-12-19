@@ -64,14 +64,11 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('dialog[open]', { state: 'hidden' });
   };
-  const saved = async (kind: string) => {
-    await session.filter({ hasText: kind + '已保存' }).waitFor();
-    assert.match(
-      await session.innerText(),
-      new RegExp('^' + kind + '已保存 \\d{2}:\\d{2}:\\d{2}$'),
-    );
+  // 状态栏只有「已保存 12:03」和「未保存」两种字，自动备份在幕后。
+  const saved = async () => {
+    await session.filter({ hasText: '已保存' }).waitFor();
+    assert.match(await session.innerText(), /^已保存 \d{2}:\d{2}$/);
   };
-  await saved('草稿');
   await toggleDraft(false);
   const before = await drafts.read(normal);
   await page.click('[data-a="mute:1"]');
@@ -80,7 +77,7 @@ try {
   assert.match(await session.innerText(), /未保存/);
   assert.equal((await drafts.read(normal)).project.revision, before.project.revision);
 
-  // 暂停在文件选择阶段，防止按下快捷键就提前显示“文件已保存”。
+  // 暂停在文件选择阶段，防止按下快捷键就提前显示“已保存”。
   const saveDialog = await app.evaluateHandle(({ dialog }, filePath) => {
     let confirm: () => void;
     const ready = new Promise<void>((done) => (confirm = done));
@@ -101,11 +98,11 @@ try {
   assert.match(await session.innerText(), /未保存/);
   const start = Date.now();
   await saveDialog.evaluate((d) => d.confirm());
-  await saved('文件');
+  await saved();
   const end = Date.now();
   const times = [];
-  for (let t = Math.floor(start / 1000) * 1000; t <= end; t += 1000)
-    times.push('文件已保存 ' + new Date(t).toLocaleTimeString('zh-CN', { hour12: false }));
+  for (let t = Math.floor(start / 60000) * 60000; t <= end; t += 60000)
+    times.push('已保存 ' + new Date(t).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
   assert.ok(times.includes(await session.innerText()), '文件保存时间不在本次写入期间');
   await shot('saved');
   const manual = JSON.parse(readFileSync(file, 'utf8')).project;
@@ -114,7 +111,8 @@ try {
   assert.notEqual(manual.revision, before.project.revision);
   await page.click('[data-a="mute:1"]');
   await toggleDraft(true);
-  await saved('草稿');
+  await page.waitForTimeout(900);
+  assert.match(await session.innerText(), /^未保存$/);
   const after = (await drafts.read(normal)).project;
   assert.equal(after.tracks[1].mute, false);
   assert.notEqual(after.revision, before.project.revision);

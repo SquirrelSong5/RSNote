@@ -1,14 +1,15 @@
 import { shell, nativeTheme, app, BrowserWindow, ipcMain, dialog, Menu, session } from 'electron';
 import { join, extname, dirname } from 'node:path';
 import { existsSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Updates } from './updates.js';
 import { layoutLibrary } from './layout-library.ts';
 import { desktopInbox } from './desktop-session.ts';
 import { readCliActivity } from './cli-activity.ts';
-import { Library } from './library.js';
+import { Library, registerProject } from './library.js';
+import { listVersions, readVersion, recordVersion } from './project-history.ts';
 import { Preferences } from './preferences.js';
 
 import { pathToFileURL } from 'node:url';
@@ -162,6 +163,20 @@ handle('cli-activity', (id) => readCliActivity(profile, library.links.get(id)?.p
 handle('changes', (id) => library.changes(id));
 handle('accept', (id, digest) => library.accept(id, digest));
 handle('reveal', async (id) => shell.showItemInFolder(await library.reveal(id)));
+handle('discard', (id) => library.discard(id));
+handle('history', async (action, id, entry) => {
+  const scope = library.versionScope(id);
+  if (action === 'list') return listVersions(scope);
+  const { raw, doc } = await readVersion(scope, entry);
+  if (action === 'read') return doc;
+  if (action !== 'copy') throw Error('历史版本操作无效');
+  // 另存为新文件：不改当前工程的保存位置。
+  const path = await choose(doc.project.name + '.rsn', 'rsn');
+  if (!path) return false;
+  await atomic(path, raw);
+  await registerProject(profile, path, doc.project.name);
+  return true;
+});
 handle('forget', (id, restore) => restore === true ? library.restoreDraft(id) : library.forget(id));
 handle('locate', async (id) => {
   const path = await prefs.locate(id);
@@ -246,11 +261,18 @@ handle('save', async (data, as) => {
     (process.platform === 'win32'
       ? link.path.toLowerCase() === path.toLowerCase()
       : link.path === path);
+  const prior = await stat(path)
+    .then(async (info) => info.isFile() && { at: info.mtimeMs, raw: await readFile(path) })
+    .catch(() => undefined);
   await atomic(path, text, {
     backup: true,
     expected: same && (!as || existsSync(path)) ? link.digest : undefined,
   });
   await library.bind(id, path, data.project, hash(text));
+  // 每次保存都进「历史版本」。快照存在应用目录，失败不影响保存本身。
+  const scope = { profile, path };
+  if (prior) await recordVersion(scope, 'file', prior.raw, Math.round(prior.at)).catch(() => {});
+  await recordVersion(scope, 'save', text).catch(() => {});
   return true;
 });
 handle('output', async (name, data) => {

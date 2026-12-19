@@ -193,7 +193,7 @@ async function session(reopen: boolean) {
       assert.deepEqual(await banks(), custom);
       await p.keyboard.press('Control+Shift+s');
       await p.waitForFunction(() =>
-        document.querySelector('#session').textContent.includes('文件已保存'),
+        document.querySelector('#session').textContent.includes('已保存'),
       );
       const doc = JSON.parse(readFileSync(saved, 'utf8'));
       assert.deepEqual(doc.project.tracks, project.tracks);

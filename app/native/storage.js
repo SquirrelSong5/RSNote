@@ -109,7 +109,7 @@ export class Drafts {
           id,
           revision: project.revision,
           backup,
-          name: project.name + (backup ? ' · 备份' : ''),
+          name: project.name,
           date: (await stat(this.path(id) + (backup ? '.bak' : ''))).mtimeMs,
         });
       } catch {}

@@ -57,7 +57,7 @@ export function versionDialog(project, confirm, creating = true) {
     const download = valid && !cached && !offline.checked;
     ok.textContent = download ? (creating ? '下载并创建' : '下载并应用') : action;
     status.textContent = !valid
-      ? '请选择目标游戏版本。版本会随工程和草稿一起保存。'
+      ? '请选择目标游戏版本。版本会随工程一起保存。'
       : 'Java ' +
         version +
         ' · ' +

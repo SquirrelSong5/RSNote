@@ -338,6 +338,16 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     assert.equal(silentCount(run(['redo', f('inplace.rsn'), '--dry-run']).diagnostics), 1);
     run(['restore',f('inplace.rsn'),'--to',history.revision,'--out',f('restore.rsn')]);
     assert.equal(run(['inspect',f('restore.rsn')]).project,'原位');
+    // 历史版本：与桌面「文件 → 历史版本」同一份列表，取出写成新文件。
+    const versions = run(['projects', 'history', f('inplace.rsn')]);
+    assert.ok(versions.some((e: { kind: string }) => e.kind === 'cli'));
+    // .bak 与命令行历史里的同一份内容只列一次。
+    assert.equal(new Set(versions.map((e: { id: string }) => e.id)).size, versions.length);
+    run(['projects', 'history', f('inplace.rsn'), '--out', f('version.rsn')], /--entry/);
+    run(['projects', 'history', f('inplace.rsn'), '--entry', 'ffffffffffffffff', '--out', f('version.rsn')], /找不到/);
+    const taken = run(['projects', 'history', f('inplace.rsn'), '--entry', versions[0].id, '--out', f('version.rsn')]);
+    assert.equal(taken.name, versions[0].name);
+    assert.equal(run(['inspect', f('version.rsn')]).project, versions[0].name);
     run(['projects', 'add', f('b.rsn')]);
     const listed = run(['projects', 'list', '--search', '覆盖']);
     assert.ok(listed.length >= 1);

@@ -12,6 +12,7 @@ import { $, tip } from './dom.js';
 import { state } from './session.js';
 import { D } from './media.js';
 import { guideProject } from './onboarding.ts';
+import { hideRecovery, showRecovery } from './project-history.ts';
 import { uid, clamp, all } from '../domain/score.js';
 export function createProject(q) {
   versionDialog(q, (gameVersion, name, buildSoundScheme) => enter({ ...q, name, gameVersion, buildSoundScheme }));
@@ -27,6 +28,7 @@ async function enter(q, view = {}, dirty = false, versionFile = '') {
   await loadBank(q.gameVersion, q.samples);
   resetTools();
   clearSync();
+  hideRecovery();
   state.p = q;
   state.versionFile = versionFile;
   state.p.revision ??= uid();
@@ -94,18 +96,19 @@ export const draftEnabled = () => localStorage.getItem('autoDraft') !== 'off';
 export function showSaveStatus() {
   const label = $('#session');
   if (!state.p || !label) return;
-  const time = (ms) => new Date(ms).toLocaleTimeString('zh-CN', { hour12: false });
-  if (state.savedAt && !state.dirty) label.textContent = '文件已保存 ' + time(state.savedAt);
-  else if (state.dirty && state.draftAt && state.draftRevision === state.p.revision)
-    label.textContent = '更改已暂存 ' + time(state.draftAt);
-  else label.textContent = state.dirty ? '有未保存的更改' : '';
+  // 只有两种字：已保存、未保存。自动备份在幕后，失败时才提示。
+  const time = (ms) =>
+    new Date(ms).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  if (state.dirty) label.textContent = '未保存';
+  else label.textContent = state.savedAt ? '已保存 ' + time(state.savedAt) : '';
 }
 export function setAutoDraft(enabled) {
   localStorage.setItem('autoDraft', enabled ? 'on' : 'off');
   autosave();
 }
-// 退出或切换前，等上一次自动草稿写完，避免旧版本覆盖恢复副本。
+// 退出或切换前，等上一次自动备份写完，避免旧内容覆盖较新的备份。
 let draftWrite = Promise.resolve();
+export const flushDraft = () => persist();
 function persist(automatic = false) {
   draftWrite = draftWrite.then(() => writeDraft(automatic));
   return draftWrite;
@@ -126,7 +129,8 @@ async function writeDraft(automatic) {
     }
     return true;
   } catch (err) {
-    alert('草稿写入失败，请另存工程。' + err.message);
+    console.error(err);
+    alert('自动备份失败，请按 Ctrl+S 保存工程');
     return false;
   }
 }
@@ -140,6 +144,7 @@ async function home() {
   clearTimeout(timerSave);
   if (!(await persist())) return;
   clearSync();
+  hideRecovery();
   $('#recent').replaceChildren();
   state.p = null;
   $('#toast').hidden = true;
@@ -153,10 +158,11 @@ async function home() {
 }
 async function recover(id) {
   try {
-    const { project, view, backup, dirty, offline } = await window.desktop.read(id);
+    const { project, view, backup, dirty, offline, recovered, digest } = await window.desktop.read(id);
     await enter(project, view, dirty);
-    if (backup) tip('草稿损坏，已从上次备份恢复');
-    if (offline) tip('原文件不可用，已恢复本机草稿');
+    if (recovered) showRecovery(recovered, digest);
+    if (backup) tip('自动备份损坏，已用更早的一份打开');
+    if (offline) tip('原文件打不开，已打开自动备份');
   } catch (e) {
     alert(e.message);
   }
@@ -185,6 +191,7 @@ async function save(as = false) {
   state.savedAt = Date.now();
   render();
   clearSync();
+  hideRecovery();
   savedProject();
   autosave();
   return true;

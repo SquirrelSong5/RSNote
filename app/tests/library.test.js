@@ -26,7 +26,7 @@ test('two writers with one initial digest cannot both commit', async (t) => {
   assert.equal(await readFile(file + '.bak', 'utf8'), source);
 });
 
-test('a clean draft follows its path, unsaved work stays distinct and missing files recover', async (t) => {
+test('a draft always folds into its file row, unsaved work is a mark and missing files recover', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'rsnote-index-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const drafts = new Drafts(join(dir, 'drafts')),
@@ -47,10 +47,14 @@ test('a clean draft follows its path, unsaved work stays distinct and missing fi
   assert.equal((await library.open(row.id)).offline, true);
   local.project.revision = uid();
   await drafts.write(local);
-  assert.equal((await library.list()).length, 2);
+  const rows = await library.list();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].unsaved, true);
+  assert.equal(rows[0].draftId, local.project.id);
   const reopened = await library.open(local.project.id);
   assert.equal(reopened.dirty, true);
   await library.forget(row.id);
   assert.equal(await readFile(file, 'utf8'), '{');
-  assert.equal((await library.list()).length, 1);
+  // The file left the list. Its backup stays in history, not as a second row.
+  assert.equal((await library.list()).length, 0);
 });

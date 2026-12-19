@@ -1,5 +1,6 @@
 import { writeDiagnostics } from '../domain/write-diagnostics.ts';
-import { workflow, commands, profile, readDoc } from './workflow.js';
+import { workflow, commands, profile, readDoc, writeNew } from './workflow.js';
+import { listVersions, readVersion } from '../native/project-history.ts';
 import { beginActivity, finishActivity } from './activity.ts';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -49,12 +50,13 @@ const help = `RSNote ${manifest.version} · 红石音乐命令行
   rsnote undo|redo 工程.rsn [--steps 1..32] --out 新.rsn
   rsnote restore 工程.rsn --to 历史版本 --out 新.rsn   可用 --in-place --revision 版本 原位恢复
   rsnote drafts | rsnote recover 草稿ID --out 新.rsn
-  rsnote projects list [--search 关键词]  查询最近工程和草稿的名称、路径与 ID
+  rsnote projects list [--search 关键词]  查询最近工程的名称、路径与 ID，unsaved 表示有未保存的修改
   rsnote projects add 工程.rsn           登记到最近工程
-  rsnote projects draft 工程.rsn         另存为独立本机草稿
-  rsnote projects forget 记录ID --confirm 从列表移除文件或草稿，保留原件
-  rsnote projects removed [--search 关键词] 查看已移除草稿
-  rsnote projects restore 草稿ID          恢复草稿到列表
+  rsnote projects draft 工程.rsn         复制成一份未保存的新工程（本机自动备份）
+  rsnote projects forget 记录ID --confirm 文件只从列表移除；未保存的工程进最近删除，保留 30 天
+  rsnote projects removed [--search 关键词] 查看最近删除
+  rsnote projects restore 草稿ID          从最近删除放回列表
+  rsnote projects history 工程.rsn [--entry 编号 --out 新.rsn]  列出或取出历史版本（每次保存、命令行历史、.bak、自动备份）
   rsnote assets status [26.1.2]         本机资源概览，指定版本检查试听来源、支撑材质和资源包格式
   rsnote assets list                    联网查询 Java 正式版
   rsnote assets cache 26.1.2            仅缓存音色与材质，不切换默认来源
@@ -139,6 +141,7 @@ const optionNames = [
   'accept-end',
   'side',
   'kind',
+  'entry',
 ];
 function parse(args) {
   const options = Object.fromEntries(optionNames.map((k) => [k, { type: 'string' }]));
@@ -176,15 +179,35 @@ function parse(args) {
 }
 
 async function projects([action, value, ...extra], v) {
-  const allowed = { list: ['search'], add: [], draft: [], removed: ['search'], restore: [], forget: ['confirm'] };
+  const allowed = {
+    list: ['search'],
+    add: [],
+    draft: [],
+    removed: ['search'],
+    restore: [],
+    forget: ['confirm'],
+    history: ['entry', 'out', 'dry-run'],
+  };
   if (
     !Object.hasOwn(allowed, action) ||
     extra.length ||
     (['list', 'removed'].includes(action) ? value !== undefined : !value)
   )
-    throw Error('请使用 projects list、add 工程.rsn、draft 工程.rsn 、removed、restore 草稿ID 或 forget 记录ID --confirm');
+    throw Error('请使用 projects list、add 工程.rsn、draft 工程.rsn 、removed、restore 草稿ID、forget 记录ID --confirm 或 history 工程.rsn');
   for (const key of Object.keys(v))
     if (key !== 'json' && !allowed[action].includes(key)) throw Error('此命令不接受 --' + key);
+  if (action === 'history') {
+    // 与桌面「文件 → 历史版本」同一份列表。编号在列表里，取出时写成新文件，原工程不变。
+    const scope = { profile, path: resolve(value) };
+    readDoc(scope.path);
+    if (v.entry === undefined) {
+      if (v.out !== undefined || v['dry-run']) throw Error('取出历史版本需要 --entry 编号');
+      return listVersions(scope);
+    }
+    if (!/\.rsn$/i.test(v.out ?? '') && !v['dry-run']) throw Error('请用 --out 指定新的 .rsn 文件');
+    const { raw, doc } = await readVersion(scope, v.entry);
+    return { entry: v.entry, name: doc.project.name, revision: doc.project.revision, ...writeNew(v.out, raw, !!v['dry-run']) };
+  }
   const drafts = new Drafts(join(profile, 'drafts'));
   if (action === 'add' || action === 'draft') {
     const path = resolve(value);

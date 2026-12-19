@@ -250,7 +250,7 @@ try {
   const saved = await snapshot();
   await key('Control+Shift+s');
   await p.waitForFunction(() =>
-    document.querySelector('#session').textContent.includes('文件已保存'),
+    document.querySelector('#session').textContent.includes('已保存'),
   );
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).project.stage, saved.events);
   const prior = await p.evaluate(() => (window as any).s.p.id);

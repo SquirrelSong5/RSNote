@@ -1,6 +1,7 @@
 import { fileKey as keyOf, priorVersion, versionFor, latestVersion } from './cli-versions.ts';
 import { basename, dirname, join, isAbsolute } from 'node:path';
 import { stat, readFile, readdir, mkdir, unlink } from 'node:fs/promises';
+import { dropVersions, recordVersion } from './project-history.ts';
 import { validate, validId } from '../domain/validate.js';
 import { hash, atomic } from './storage.js';
 import { noteCliProject, observeProjectIndex } from './project-observer.ts';
@@ -8,6 +9,8 @@ import { noteCliProject, observeProjectIndex } from './project-observer.ts';
 const entryPath = (profile, key) => join(profile, 'projects', key + '.json');
 const validPath = (path) => typeof path === 'string' && isAbsolute(path) && /\.rsn$/i.test(path);
 const signature = (info) => [info.ino, info.size, info.mtimeMs, info.ctimeMs].join('-');
+// 「最近删除」只收从未保存过的工程，30 天后连同自动备份一起清除。
+export const keepRemoved = 30 * 24 * 3600 * 1000;
 
 // One small, atomically replaced record per file. Concurrent CLI processes never
 // have to rewrite a shared list, and copies may legitimately share a score ID.
@@ -75,21 +78,33 @@ export class Library {
         /* A damaged index entry must not hide other projects. */
       }
     }
+    const now = Date.now();
+    // 一份工程只占一行。自动备份并到它的文件行上，只在有未保存的修改时加标记。
     for (const draft of await this.drafts.recent()) {
-      const hidden = await this.isRemoved(draft.id, draft.revision);
-      if (removed !== hidden) continue;
       const link = this.prefs.binding(draft.id);
       const row = link && this.files.get(keyOf(link.path));
-      if (!removed && row && link.revision === draft.revision && !draft.backup) {
-        row.draftId ??= draft.id;
+      if (row) {
+        if (removed || row.draftId) continue;
+        row.draftId = draft.id;
         row.date = Math.max(row.date, draft.date);
+        if (!link.digest || draft.revision !== link.revision) row.unsaved = true;
         continue;
       }
+      // 文件已从列表移除。它的自动备份留在历史版本里，不再单列一行。
+      if (link?.digest) continue;
+      const marker = await this.removedMarker(draft.id, draft.revision);
+      if (marker && now - marker.at > keepRemoved) {
+        await this.purge(draft.id);
+        continue;
+      }
+      if (removed !== !!marker) continue;
       entries.push({
         ...draft,
         draft: true,
+        unsaved: true,
         folder: link ? dirname(link.path) : '',
         path: link?.path,
+        ...(marker ? { removedAt: marker.at } : {}),
       });
     }
     return [...entries, ...(removed ? [] : this.files.values())].sort((a, b) => b.date - a.date);
@@ -119,7 +134,7 @@ export class Library {
       if (link?.digest && validPath(link.path) && !draft.backup) this.links.set(id, link);
       return { ...draft, dirty: !!link?.digest && draft.project.revision !== link.revision };
     }
-    const { path, draftId } = row;
+    const { path, draftId, unsaved } = row;
     let data;
     try {
       data = await readScore(path, await stat(path));
@@ -129,11 +144,47 @@ export class Library {
       this.links.delete(draftId);
       return { ...draft, offline: true };
     }
+    if (draftId && unsaved) {
+      const draft = await this.drafts.read(draftId);
+      const link = this.prefs.binding(draftId);
+      if (link?.digest && draft.project.revision !== link.revision) {
+        // 直接带回上次没保存的修改。文件在此期间被改过时，先不提示同步，由打开提示让用户选。
+        const base = { ...link };
+        if (data.digest !== link.digest) {
+          base.pending = { digest: data.digest, revision: data.project.revision, fileId: data.project.id };
+          base.stamp = signature(await stat(path));
+        }
+        this.links.set(draftId, base);
+        return {
+          ...draft,
+          dirty: true,
+          recovered: data.digest === link.digest ? 'kept' : 'changed',
+          digest: data.digest,
+        };
+      }
+    }
     const localId = draftId || crypto.randomUUID();
     if (draftId) data.view = (await this.drafts.read(draftId)).view;
     await this.bind(localId, path, data.project, data.digest);
     data.project.id = localId;
     return data;
+  }
+  // 丢弃未保存的修改，回到文件里的样子。丢掉的内容先存进历史版本。
+  async discard(id) {
+    const link = this.links.get(id) ?? this.prefs.binding(id);
+    if (!validId(id) || !link?.digest || !validPath(link.path)) throw Error('这个工程还没有保存成文件');
+    const draft = await readFile(this.drafts.path(id)).catch(() => undefined);
+    if (draft) await recordVersion({ profile: this.profile, path: link.path }, 'autosave', draft).catch(() => {});
+    const data = await readScore(link.path, await stat(link.path));
+    await this.bind(id, link.path, data.project, data.digest);
+    data.project.id = id;
+    return data;
+  }
+  // 历史版本的范围：已保存的工程按文件，从未保存的按本机编号。
+  versionScope(id) {
+    if (!validId(id)) throw Error('工程编号无效');
+    const link = this.links.get(id) ?? this.prefs.binding(id);
+    return { profile: this.profile, id, path: link?.digest && validPath(link.path) ? link.path : undefined };
   }
   async reveal(id) {
     const path = this.files.get(id)?.path || (await this.prefs.locate(id));
@@ -144,30 +195,39 @@ export class Library {
     if (!validId(id)) throw Error('草稿 ID 无效');
     return join(this.profile, 'removed-drafts', id + '.json');
   }
-  async isRemoved(id, revision) {
+  async removedMarker(id, revision) {
     try {
-      const marker = JSON.parse(await readFile(this.removedPath(id), 'utf8'));
-      return marker.revision === revision;
+      const path = this.removedPath(id);
+      const marker = JSON.parse(await readFile(path, 'utf8'));
+      if (marker.revision !== revision) return;
+      return { at: Number.isFinite(marker.at) ? marker.at : (await stat(path)).mtimeMs };
     } catch {
-      return false;
+      return undefined;
     }
+  }
+  async isRemoved(id, revision) {
+    return !!(await this.removedMarker(id, revision));
+  }
+  async purge(id) {
+    const path = this.drafts.path(id);
+    for (const file of [path, path + '.bak', this.removedPath(id), join(this.profile, 'locations', id + '.json')])
+      await unlink(file).catch(() => {});
+    await dropVersions(this.profile, id).catch(() => {});
   }
   async restoreDraft(id) {
     await this.drafts.read(id);
     await unlink(this.removedPath(id));
   }
+  // 文件行：只从列表拿掉，文件和自动备份都不动。从未保存的工程：进「最近删除」。
   async forget(id) {
     const file = this.files.get(id);
-    // Mark only the displayed revision. A later edit must be visible again.
-    const draftId = file ? file.draftId : id;
-    if (draftId) {
-      const { project } = await this.drafts.read(draftId);
-      if (!file || this.prefs.binding(draftId)?.revision === project.revision)
-        await atomic(this.removedPath(draftId), JSON.stringify({ revision: project.revision }));
+    if (file) {
+      await unlink(entryPath(this.profile, id));
+      this.files.delete(id);
+      return;
     }
-    if (!file) return;
-    await unlink(entryPath(this.profile, id));
-    this.files.delete(id);
+    const { project } = await this.drafts.read(id);
+    await atomic(this.removedPath(id), JSON.stringify({ revision: project.revision, at: Date.now() }));
   }
   async followVersion(id, since, session) {
     const link = this.links.get(id);

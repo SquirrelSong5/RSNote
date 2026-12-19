@@ -87,7 +87,7 @@ test(
       const fits = async () =>
         assert.ok(await page.locator('.dbody').evaluate((e) => e.scrollWidth <= e.clientWidth));
       const draft = page.locator('#pref-draft');
-      assert.match(await page.ariaSnapshot(), /switch "自动保存本机草稿" \[checked\]/);
+      assert.match(await page.ariaSnapshot(), /switch "自动备份未保存的修改（推荐开启）" \[checked\]/);
       await draft.press('Space');
       assert.ok(!(await draft.isChecked()));
       assert.equal(

@@ -12,15 +12,21 @@ const visible = (list) => list.filter((r) => !pending.has(r.id));
 const stamp = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
+const day = 24 * 3600 * 1000;
 function when(row) {
+  if (removed && Number.isFinite(row.removedAt)) {
+    const left = Math.max(1, Math.ceil((row.removedAt + 30 * day - Date.now()) / day));
+    return `<time datetime="${new Date(row.removedAt).toISOString()}">还剩 ${left} 天</time>`;
+  }
   const ms = row.draft ? row.date : row.modifiedAt;
   if (!Number.isFinite(ms)) return '<time>文件不可用</time>';
-  const label = row.draft ? '暂存' : '修改';
-  return `<time datetime="${new Date(ms).toISOString()}">${label} ${stamp.format(ms)}</time>`;
+  return `<time datetime="${new Date(ms).toISOString()}">修改 ${stamp.format(ms)}</time>`;
 }
+// 一份工程一行，只区分已保存和未保存。
 function status(row) {
-  return !row.draft ? '' : row.path ? '恢复版' : '未存为文件';
+  return !row.unsaved ? '' : row.draft ? '未保存' : '未保存的更改';
 }
+const hint = (row) => row.path || '还没有保存成文件';
 function renderHome() {
   const list = visible(rows);
   guideRecent(list.length > 0);
@@ -30,9 +36,9 @@ function renderHome() {
         .map((r) =>
           btn(
             'recent:' + r.id,
-            ic(r.draft ? 'pen' : 'file') + '<span>' + esc(r.name) + '</span>' +
-              (r.draft ? '<em>' + status(r) + '</em>' : '') + '<small>' + when(r) + '</small>',
-            r.draft ? (r.path ? '恢复未保存的更改 · ' + r.path : '仅保存在本机') : r.path,
+            ic('file') + '<span>' + esc(r.name) + '</span>' +
+              (r.unsaved ? '<em>' + status(r) + '</em>' : '') + '<small>' + when(r) + '</small>',
+            hint(r),
           ),
         )
         .join('')
@@ -55,7 +61,7 @@ export async function refreshList() {
   }
 }
 function filter() {
-  $('#project-removed').textContent = removed ? '返回全部工程' : '已移除草稿';
+  $('#project-removed').textContent = removed ? '返回全部工程' : '最近删除';
   const q = $('#project-search').value.trim().toLowerCase();
   const found = visible(removed ? archived : rows).filter((r) => (r.name + ' ' + (r.path || '')).toLowerCase().includes(q));
   $('#project-total').textContent = found.length + ' 个工程';
@@ -63,13 +69,13 @@ function filter() {
     found
       .map(
         (r) => `<div class="project-line">
- <button type="button" data-open="${r.id}" data-tip="${esc(r.path || '本机草稿')}">
- ${ic(r.draft ? 'pen' : 'file', 18)}<span><b>${esc(r.name)}</b><small>${esc([status(r), r.path].filter(Boolean).join(' · '))}</small></span>
+ <button type="button" data-open="${r.id}" data-tip="${esc(hint(r))}">
+ ${ic('file', 18)}<span><b>${esc(r.name)}</b><small>${esc([status(r), r.path].filter(Boolean).join(' · '))}</small></span>
  ${when(r)}</button>
  ${r.path ? `<button type="button" data-show="${r.id}" data-tip="在文件夹中显示" aria-label="在文件夹中显示">${ic('open')}</button>` : ''}
- ${removed ? `<button type="button" data-restore="${r.id}" aria-label="恢复草稿" data-tip="恢复到工程列表">${ic('undo', 16)}</button>` : `<button type="button" data-remove="${r.id}" data-tip="从列表移除，保留文件和草稿" aria-label="从列表移除">${ic('close', 14)}</button>`}</div>`,
+ ${removed ? `<button type="button" data-restore="${r.id}" aria-label="恢复" data-tip="放回工程列表">${ic('undo', 16)}</button>` : r.draft ? `<button type="button" data-remove="${r.id}" data-tip="删除，30 天内可在「最近删除」找回" aria-label="删除">${ic('close', 14)}</button>` : `<button type="button" data-remove="${r.id}" data-tip="从列表移除，文件不动" aria-label="从列表移除">${ic('close', 14)}</button>`}</div>`,
       )
-      .join('') || '<p>没有匹配的工程</p>';
+      .join('') || (removed ? '<p>最近 30 天没有删除过工程</p>' : '<p>没有匹配的工程</p>');
 }
 // Optimistic: the row leaves at once, the index is updated in the background.
 async function drop(button, id, restore) {
@@ -93,7 +99,7 @@ async function drop(button, id, restore) {
     if (dlg.open && $('#project-search')) filter();
     // Users see one plain sentence. The IPC error stays in the log.
     console.error(err);
-    tip(restore ? '恢复失败，已放回列表' : '移除失败，已放回列表');
+    tip(restore ? '恢复失败，工程仍在最近删除' : '移除失败，已放回列表');
   }
 }
 $('#all-projects').onclick = () => {

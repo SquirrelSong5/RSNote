@@ -163,7 +163,7 @@ try{
   await click('undo');
  }
  await p.keyboard.press('Control+s');
- await p.waitForFunction(()=>document.querySelector('#session').textContent.includes('文件已保存'));
+ await p.waitForFunction(()=>document.querySelector('#session').textContent.includes('已保存'));
  assert.deepEqual(JSON.parse(readFileSync(file,'utf8')).project.tracks,project.tracks);
  await click('home');
  await p.waitForSelector('#home');

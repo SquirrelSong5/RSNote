@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('desktop', {
   read: (id) => ipcRenderer.invoke('read', id),
   onProjects: (fn) => ipcRenderer.on('projects-changed', (_, open) => fn(open)),
   reveal: (id) => ipcRenderer.invoke('reveal', id),
+  discard: (id) => ipcRenderer.invoke('discard', id),
+  history: (action, id, entry) => ipcRenderer.invoke('history', action, id, entry),
   forget: (id, restore = false) => ipcRenderer.invoke('forget', id, restore),
   cliVersion: (id, since, session) => ipcRenderer.invoke('cli-version', id, since, session),
   cliActivity: (id) => ipcRenderer.invoke('cli-activity', id),

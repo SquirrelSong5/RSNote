@@ -55,8 +55,8 @@ export function settings() {
  <div class="pref-line"><strong>默认保存目录</strong><button type="button" id="pref-reset">恢复默认</button></div>
  <div class="pref-line path"><code id="pref-path"></code><button type="button" id="pref-folder" data-tip="打开默认保存目录" aria-label="打开默认保存目录">${ic('open', 19)}</button><button type="button" id="pref-choose">更改目录</button></div>
  <small>用于首次保存、另存为和导出。</small>
- <label class="pref-line"><strong>自动保存本机草稿</strong><input type="checkbox" role="switch" id="pref-draft"></label>
- <small>关闭后仅在退出或切换工程时保留恢复副本。按 Ctrl+S 保存工程文件。</small></section>
+ <label class="pref-line"><strong>自动备份未保存的修改（推荐开启）</strong><input type="checkbox" role="switch" id="pref-draft"></label>
+ <small>关闭后只在退出或切换工程时备份。备份在「文件 → 历史版本」里。</small></section>
  <section><div class="pref-line"><strong>外观</strong><div class="themes segmented" role="group" aria-label="外观"><button type="button" data-look="dark">深色</button><button type="button" data-look="light">浅色</button></div></div></section>
  <section><h4>软件更新</h4>
  <label class="pref-line"><strong>自动检查并下载</strong><input type="checkbox" role="switch" id="pref-auto" aria-label="自动检查并下载更新"></label>
@@ -92,7 +92,7 @@ export function settings() {
     if (state.trial) return alert('请先结束试改');
     if (
       !confirm(
-        '将保存自动草稿并退出 RSNote。' +
+        '将备份未保存的修改并退出 RSNote。' +
           (api.platform === 'darwin'
             ? '请在系统安装器中确认安装。'
             : '安装版更新完成后将自动重启。') +

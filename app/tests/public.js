@@ -178,7 +178,7 @@ try {
   await click('saveas');
   await page
     .locator('#session')
-    .filter({ hasText: /^文件已保存 \d{2}:\d{2}:\d{2}$/ })
+    .filter({ hasText: /^已保存 \d{2}:\d{2}$/ })
     .waitFor();
   assert.ok(existsSync(copy));
   await click('menu:0');

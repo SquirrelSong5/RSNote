@@ -92,7 +92,7 @@ try {
     const confirm = window.confirm;
     window.confirm = (message) => {
       window.confirm = confirm;
-      if (!message.includes('载入磁盘版本')) throw Error(message);
+      if (!message.includes('用文件里的内容')) throw Error(message);
       document.body.dataset.syncConfirmed = 'yes';
       return true;
     };

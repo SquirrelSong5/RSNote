@@ -68,7 +68,8 @@ dialog:has(#project-list) {
 .project-line button:not([data-open]) {
   width: 32px;
 }
-#sync-notice {
+#sync-notice,
+#recovery-notice {
   position: fixed;
   z-index: 9;
   left: 50%;
@@ -84,7 +85,8 @@ dialog:has(#project-list) {
   background: light-dark(var(--light-surface), #2a2a2a);
   padding: 10px 12px 10px 18px;
 }
-#sync-notice button {
+#sync-notice button,
+#recovery-notice button {
   border: 1px solid light-dark(#0002, #fff2);
   padding: 0 12px;
 }
@@ -110,4 +112,28 @@ dialog:has(#project-list) {
   #recent svg, .project-line [data-open] svg {grid-row: 1 / 3}
   #home #recent small, .project-line time {grid-column: 2 / -1; margin-left: 0}
   .project-line [data-open] span {grid-column: 2 / -1}
+}
+
+#version-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: calc(68vh - 80px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.version-line > span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+  padding: 10px 12px;
+}
+.project-line.version-line > button {
+  width: auto;
+  padding: 0 10px;
+  height: 32px;
+  gap: 6px;
+  white-space: nowrap;
 }

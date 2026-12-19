@@ -63,6 +63,12 @@ declare global {
       media(game?: string): Promise<{ bank?: Record<string,string> }>;
       community: typeof community;
       save(envelope: unknown, as: boolean): Promise<boolean>;
+      read(id: string): Promise<any>;
+      accept(id: string, digest: string): Promise<void>;
+      discard(id: string): Promise<{ project: any }>;
+      history(action: 'list', id: string): Promise<import('../native/project-history.ts').VersionEntry[]>;
+      history(action: 'read', id: string, entry: string): Promise<{ project: any }>;
+      history(action: 'copy', id: string, entry: string): Promise<boolean>;
     };
   }
 }

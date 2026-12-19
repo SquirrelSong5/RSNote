@@ -324,7 +324,7 @@ try {
   }, path);
   await page.click('[data-a="menu:0"]');
   await page.click('#popup [data-a=saveas]');
-  await page.getByText('文件已保存').first().waitFor({ state: 'attached' });
+  await page.getByText('已保存').first().waitFor({ state: 'attached' });
   await drop('#studio', file('混合重开.rsn', readFileSync(path)));
   assert.notEqual((await snapshot()).id, result.id);
   assert.equal((await snapshot()).bpm, baseline.bpm);

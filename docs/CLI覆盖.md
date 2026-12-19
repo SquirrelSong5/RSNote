@@ -14,7 +14,9 @@
 
 ## 工程记录与版本
 
-`projects forget 记录ID --confirm` 移除一条记录。文件保留在原处，草稿保留在本机。`projects removed` 可查已移除草稿，`projects restore 草稿ID` 可恢复。对应全部工程列表中的移除与恢复按钮。
+`projects forget 记录ID --confirm` 移除一条记录。文件保留在原处，自动备份保留在本机；从没保存的工程进入最近删除，保留 30 天。`projects removed` 可查最近删除，`projects restore 草稿ID` 可恢复。对应全部工程列表中的移除、删除与恢复按钮。
+
+`projects history 文件.rsn [--entry 编号 --out 新.rsn]` 对应「文件 → 历史版本」的列表与「另存为…」。界面的「恢复」等于取出后用 `edit` 或 `desktop edit` 写回，「丢弃，回到文件里的样子」丢掉的内容同样进这份列表。tests/project-history.test.ts 覆盖列表合并、打开带回修改、文件被改过的提示、丢弃、去重、50 份上限和 30 天清除，tests/save.ts 离屏验证提示条、历史版本另存与恢复。
 
 ## 在谱面查看 CLI 操作
 
@@ -37,10 +39,11 @@
 | --- | --- |
 | 新建、打开、另存、恢复 | `new --game 26.1.2`，小样加 `--template sample`。用 `inspect` 读取，写工程用 `--out 新.rsn`。原位修改用 `--in-place --revision`，可用 `history` 查看 32 步历史，`undo`、`redo` 多步切换，`restore` 按版本恢复 |
 | 最近工程 | `projects list [--search 关键词]` 按名称或路径筛选，`projects add 文件.rsn` 登记已有文件，`projects forget 文件ID --confirm` 仅移除记录 |
+| 历史版本 | `projects history 文件.rsn` 列出，`--entry 编号 --out 新.rsn` 另存为新文件 |
 | 新手引导 | `desktop guide` 查看任务与进度，指定课程打开引导。引导复用 `edit`、`import`、`adapt health`、`inspect`、`propose`、`play` 及 `build diagnose/tune/listen/bundle` 所覆盖的现有能力 |
 | 完整音高和线路音域 | `import --fit preserve` 默认保留音高，`note.add` 支持 `midi`。用 `build diagnose` 或 `build configure` 搭配 `--range` 检查或保存 `vanilla`、`extended`、`heads` 方案，`build tune` 查底座和调音，`build listen --out 试听.wav` 试听，`build pack` 或 `build bundle` 导出配套资源 |
 | 本机布局库 | `layout library list/show/save/save-as/replace/rename/delete/import/export/map`，跨歌先核对轨序和余轨，`layout preview/apply/clear` 预览、写入独立快照、恢复内置 |
-| 本机草稿 | `projects draft 文件.rsn` 用新 ID 写入独立草稿，`drafts` 查看草稿，`recover 草稿ID --out 恢复.rsn` 导出副本 |
+| 未保存的工程（本机自动备份） | `projects draft 文件.rsn` 复制成一份未保存的新工程，`drafts` 查看自动备份，`recover 草稿ID --out 恢复.rsn` 导出副本 |
 | 工程参数、标记和循环 | `edit --ops` 的 `project`、`mark.*`、`view`，也可用 `adapt loop` 设置循环 |
 | 轨道、分组、片段、音符和长音 | `edit` 的 `track.*`、`clip.*`、`note.*`。用 `track.set` 的 `group` 分组，传 null 解除。轨道默认音色用 `track.set`，已有音符换声用 `note.set`。用 `triggers` 查补触发 |
 | 试改与试听 | `propose` 生成单轨或多轨时间段建议，`--tracks`、`--transpose`、`--ops` 见[试改](试改.md)。`play`、`triggers`、`export` 可加 `--proposal`，`--side before\|after` 对比原稿和建议。确认后用 `apply`，`--only`、`--tracks`、`--accept-start/--accept-end` 部分采纳 |

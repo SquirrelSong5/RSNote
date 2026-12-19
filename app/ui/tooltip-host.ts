@@ -10,7 +10,7 @@ const hints: Record<string, readonly [string, string?]> = {
   sample: ['打开可编辑的《山谷来信》副本'],
   patch: ['查看命令行用法，安装助手 Skill'],
   settings: ['设置保存目录、外观和软件更新', 'Ctrl ,'],
-  home: ['保存草稿并回到首页'],
+  home: ['备份未保存的修改并回到首页'],
   rename: ['修改工程名称'],
   save: ['保存当前工程到文件', 'Ctrl S'],
   export: ['导出 WAV 音频、MIDI 或 NBS 乐谱'],

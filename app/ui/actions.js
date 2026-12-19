@@ -16,6 +16,7 @@ import { startTrial, adjust, finishTrial, pickProposalOps } from './trial.js';
 import { durationDialog } from './articulation.js';
 import { soundPicker } from './picker.js';
 import { brushMenu } from './brush-menu.ts';
+import { versionsDialog } from './project-history.ts';
 import { viewWidth, render, changeView, ink } from './workspace.js';
 import { prepareZoom } from './time-zoom.ts';
 import { selectRange, pickClips, shiftClips, del, split, moveNotes } from './selection.js';
@@ -67,6 +68,7 @@ function menus(j, el) {
       ['game', '游戏版本', state.p.gameVersion ?? '未设置'],
       ['save', '保存工程文件', window.desktop.platform === 'darwin' ? '⌘ S' : 'Ctrl S'],
       ['saveas', '另存为…', window.desktop.platform === 'darwin' ? '⌘ Shift S' : 'Ctrl Shift S'],
+      ['versions', '历史版本…'],
       ['locate', '打开工程所在文件夹'],
       ['export', '导出音频或乐谱…'],
       ['engineering', '在结构编辑器中打开…'],
@@ -221,6 +223,8 @@ function act(action, el) {
       return locateProject();
     case 'saveas':
       return save(true);
+    case 'versions':
+      return versionsDialog();
     case 'save':
       return save();
     case 'rename':

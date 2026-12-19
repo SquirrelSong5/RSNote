@@ -82,7 +82,7 @@ for (const restart of [false, true]) {
     if (!restart) {
       await page.keyboard.press('Control+Shift+s');
       await page.waitForFunction(() =>
-        document.querySelector('#session').textContent.includes('文件已保存'),
+        document.querySelector('#session').textContent.includes('已保存'),
       );
       assert.deepEqual(
         JSON.parse(readFileSync(saved, 'utf8')).project.samples.map((s) => s.root),

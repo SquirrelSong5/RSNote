@@ -120,7 +120,7 @@ $('#sync-copy').onclick = async () => {
 };
 $('#sync-read').onclick = async () => {
   if (!pending || busy || blocked()) return;
-  if (!confirm('载入磁盘版本？本次修改可以撤销，如需永久保留请先另存。')) return;
+  if (!confirm('改用文件里的内容？你的修改可以撤销。')) return;
   busy = true;
   try {
     await apply(pending);

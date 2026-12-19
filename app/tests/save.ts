@@ -103,7 +103,7 @@ try {
   await edit('取消后继续');
   await save(2, 'Meta+Shift+s');
   assert.equal(score(b).name, '另存副本');
-  assert.doesNotMatch(await page.innerText('#session'), /文件已保存/);
+  assert.doesNotMatch(await page.innerText('#session'), /已保存/);
   await save(2);
   assert.equal(score(b).name, '取消后继续');
   await edit('失败后继续');
@@ -112,7 +112,7 @@ try {
   await target(bad);
   await save(3, 'saveas');
   assert.match(alerts.shift() || '', /工程文件保存失败/);
-  assert.doesNotMatch(await page.innerText('#session'), /文件已保存/);
+  assert.doesNotMatch(await page.innerText('#session'), /已保存/);
   assert.equal(score(b).name, '取消后继续');
   await save(3);
   assert.equal(score(b).name, '失败后继续');
@@ -147,26 +147,54 @@ try {
   await save(3);
   assert.equal(score(b).name, '最近副本');
   await edit('未提交的草稿');
-  await page.locator('#session').filter({ hasText: '更改已暂存' }).waitFor();
+  await page.locator('#session').filter({ hasText: '未保存' }).waitFor();
+  await page.waitForTimeout(800);
   assert.equal(score(b).name, '最近副本');
   await home();
-  const recovery = page.locator('#recent button').filter({ hasText: '恢复版' }).filter({ hasText: '未提交的草稿' });
-  assert.equal(await recovery.locator('span').textContent(), '未提交的草稿');
+  // 一份工程一行：没保存的修改只是文件行上的标记。
+  const row = page.locator('#recent button').filter({ hasText: '最近副本' });
+  assert.equal(await row.count(), 1);
+  assert.equal(await row.locator('em').textContent(), '未保存的更改');
+  assert.equal(await page.locator('#recent button').filter({ hasText: '未提交的草稿' }).count(), 0);
   const shots = mkdtempSync(resolve('test-output/recent-files-'));
   await page.locator('#recent').screenshot({ path: join(shots, 'recent.png') });
   await page.locator('#all-projects').click();
   await page.locator('#project-list').screenshot({ path: join(shots, 'all.png') });
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#recent button').filter({hasText: '最近副本'}).locator('time').getAttribute('datetime'), statSync(b).mtime.toISOString());
-  await recent(b, true);
-  await save(3);
+  assert.equal(await row.locator('time').getAttribute('datetime'), statSync(b).mtime.toISOString());
+  await recent(b);
+  // 打开直接带回修改，提示一次。
+  await page.locator('#recovery-notice').filter({ hasText: '已找回上次没保存的修改' }).waitFor();
+  assert.match(await page.innerText('#session'), /^未保存$/);
+  await page.click('#recovery-keep');
+  await page.locator('#recovery-notice').waitFor({ state: 'hidden' });
+  await flush();
   assert.equal(score(b).name, '未提交的草稿');
   assert.equal(bytes(a), savedA);
+  // 历史版本：每次保存都留一份，可另存为新文件。
+  await menu('versions');
+  const versions = page.locator('#version-list li');
+  await versions.first().waitFor();
+  assert.ok((await page.locator('#version-list').innerText()).includes('最近副本'));
+  await page.locator('dialog[open]').screenshot({ path: join(shots, 'versions.png') });
+  const e = join(dir, 'E.rsn');
+  await target(e);
+  await versions.filter({ hasText: '最近副本' }).first().locator('[data-copy]').click();
+  await page.locator('#toast').filter({ hasText: '已另存为新文件' }).waitFor();
+  assert.equal(score(e).name, '最近副本');
+  assert.equal(score(b).name, '未提交的草稿');
+  await versions.filter({ hasText: '最近副本' }).first().locator('[data-restore]').click();
+  await page.locator('#toast').filter({ hasText: '可撤销' }).waitFor();
+  assert.match(await page.innerText('#session'), /^未保存$/);
+  await press('Control+z');
+  await save(4);
+  assert.equal(score(b).name, '未提交的草稿');
+  console.log('screenshots', shots);
   const savedB = bytes(b);
   await home();
   await recent(a);
   await edit('返回原件');
-  await save(3);
+  await save(4);
   assert.equal(score(a).name, '返回原件');
   assert.equal(bytes(b), savedB);
   await edit('冲突保留');
@@ -174,13 +202,13 @@ try {
   external.project.name = '磁盘新内容';
   external.project.revision = uid();
   writeFileSync(a, serialize(external));
-  await save(3);
+  await save(4);
   assert.match(alerts.shift() || '', /外部修改/);
   assert.equal(score(a).name, '磁盘新内容');
-  assert.doesNotMatch(await page.innerText('#session'), /文件已保存/);
+  assert.doesNotMatch(await page.innerText('#session'), /已保存/);
   const c = join(dir, 'C.rsn');
   await target(c);
-  await save(4, 'Control+Shift+s');
+  await save(5, 'Control+Shift+s');
   assert.equal(score(c).name, '冲突保留');
   await home();
   await click('new');
@@ -189,13 +217,13 @@ try {
   await page.click('dialog [type=submit]');
   await page.waitForSelector('#grid');
   await edit('新工程');
-  await save(5);
+  await save(6);
   const d = join(dir, 'D.rsn');
   await target(d);
-  await save(6);
+  await save(7);
   assert.equal(score(d).name, '新工程');
   await edit('再次保存');
-  await save(6);
+  await save(7);
   assert.equal(score(d).name, '再次保存');
 
   const lastD = bytes(d);
@@ -221,13 +249,13 @@ try {
   };
   await drop(b);
   await edit('真实文件拖入');
-  await save(6);
+  await save(7);
   assert.equal(score(b).name, '真实文件拖入');
   assert.equal(bytes(d), lastD);
   const beforeDrop = bytes(b);
   await drop(d + '.bak');
   await edit('备份只读');
-  await save(7);
+  await save(8);
   assert.equal(score(d + '.bak').name, '新工程');
   const fake = JSON.parse(bytes(b));
   fake.project.path = d;
@@ -236,7 +264,7 @@ try {
   writeFileSync(file, JSON.stringify(fake));
   await drop(file, true);
   await edit('内存文件');
-  await save(8);
+  await save(9);
   assert.equal(bytes(b), beforeDrop);
   assert.equal(bytes(d), lastD);
   assert.equal(bytes(file), JSON.stringify(fake));
@@ -254,7 +282,7 @@ try {
   await press('s');
   await page.keyboard.up('Control');
   await flush();
-  assert.equal(await count(), 9);
+  assert.equal(await count(), 10);
   console.log(
     'Save, Save As, undo, drafts, conflicts, switching, drops, cancel, failure, repeat OK',
   );

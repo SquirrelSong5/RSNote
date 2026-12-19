@@ -119,8 +119,12 @@
     <div id="popup" hidden></div>
     <dialog></dialog>
     <aside id="sync-notice" role="status" hidden>
-      磁盘文件已更新，当前修改尚未保存<button id="sync-copy">另存我的版本</button
-      ><button id="sync-read">载入磁盘版本</button>
+      文件在别处被改过，你的修改还没保存<button id="sync-copy">另存为…</button
+      ><button id="sync-read">用文件里的内容</button>
+    </aside>
+    <aside id="recovery-notice" role="status" hidden>
+      <span id="recovery-text"></span><button id="recovery-keep"></button
+      ><button id="recovery-drop"></button>
     </aside>
     <div role="status" id="toast" hidden></div>
     <script type="module" src="boot.js"></script>
