@@ -1,5 +1,4 @@
 import {selectRail} from './roll-tracks.ts';
-import { healthCommand } from './adapt-context.ts';
 import { pop } from './dom.js';
 import { state } from './session.js';
 import { chooseTrack, render } from './workspace.js';
@@ -19,9 +18,9 @@ export function trackMenu(r: number, anchor: HTMLElement) {
     rect.bottom,
     [
       ['trackname', '重命名音轨'],
-      ['playback-track', '查看音轨发声方式…'],
+      ['playback-track', '这条轨在游戏里的声音…'],
       ['instrument:' + r, '更换整轨音色'],
-      healthCommand,
+      null,
       ['group', '新建分组…'],
       ['droptrack', '删除音轨', '', state.p.tracks.length === 1],
     ],

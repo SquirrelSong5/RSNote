@@ -67,17 +67,9 @@ export function eyeButton(r: number) {
     show,
   );
 }
-export function focusButton() {
-  if (!state.writing || count < 2) return '';
-  return btn(
-    'isolate',
-    ic('keys', 15) + (previous ? '恢复显示' : '专注当前轨'),
-    '只显示当前轨，保留其他轨的声音',
-    'roll-focus',
-    !!state.trial || state.gallery,
-    !!previous,
-    previous ? '恢复显示' : '专注当前轨',
-  );
+// The View menu owns this command; the label says what the next click does.
+export function focusLabel() {
+  return previous ? '恢复显示所有轨' : '专注当前轨';
 }
 function restore() {
   hidden = previous!;

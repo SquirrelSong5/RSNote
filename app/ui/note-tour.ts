@@ -253,7 +253,7 @@ function card([label, block, name, result, adjust, , , head]: Card, special: boo
 const headVisibility = `<div class="head-visibility">
   <label><input type="checkbox" role="switch" aria-describedby="tour-visibility">隐藏头颅</label>
   <p id="tour-visibility">此开关只影响图解。隐藏后声音不变，头颅仍占上方一格。</p>
-  <p>Java 1.21.9 起，在结构编辑器打开「隐藏头颅」，导出的资源包就会隐藏头颅。若按默认外观导出，在游戏里把交付包中的 transparent-heads.zip 放到 resources.zip 上方并启用，也能隐藏。</p>
+  <p>Java 1.21.9 起，在「放进游戏」里打开「隐藏头颅」，导出的资源包就会隐藏头颅。若按默认外观导出，在游戏里把交付包中的 transparent-heads.zip 放到 resources.zip 上方并启用，也能隐藏。</p>
 </div>`;
 export function openTour(container: HTMLElement, selector: string, close: () => void) {
   const scheme = document.querySelector<HTMLSelectElement>('#' + selector)?.value ?? '';

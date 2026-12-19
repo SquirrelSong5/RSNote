@@ -1,7 +1,8 @@
 import {toggleOverview,addMenu,newGroup,addTo,newMark} from './track-controls.ts';
-import { toggleVisibility, toggleFocus } from './roll-tracks.ts';
+import { toggleVisibility, toggleFocus, focusLabel } from './roll-tracks.ts';
+import { effectsLaneShown, toggleEffectsLane } from './show-lanes.ts';
 import { toggleRange } from './roll-pitch.ts';
-import { fitCommand, selectionMenu } from './adapt-context.ts';
+import { fitCommand, healthCommand, selectionMenu } from './adapt-context.ts';
 import { trackMenu, trackMenuKey } from './track-menu.ts';
 import { aboutDialog, shortcutsDialog } from './help.ts';
 import { feedbackDialog } from './feedback.ts';
@@ -34,8 +35,7 @@ import { drawLandscape } from './landscape.js';
 import { stopShowcase } from './showcase.js';
 import { guideDirectory, setupOnboarding } from './onboarding.ts';
 $('#entries').innerHTML = [
-  ['new', 'plus', '新建工程', 'Ctrl N'],
-  ['import', 'import', '导入素材', '音频 / MIDI / NBS'],
+  ['import', 'import', '还原一首曲子', 'MIDI、NBS 或歌曲录音'],
   ['open', 'open', '打开工程', 'Ctrl O'],
 ]
   .map(([a, i, l, k]) =>
@@ -57,23 +57,25 @@ export function referenceMenu(trigger, x, y) {
   );
 }
 function menus(j, el) {
+  const save = window.desktop.platform === 'darwin' ? '⌘ S' : 'Ctrl S';
+  // data-a="menu:N" keeps its meaning; 声音 is menu:4 but sits before 帮助.
   const items = [
     [
-      ['new', '新建工程', 'Ctrl N'],
+      ['import', '还原一首曲子…'],
+      ['new', '新建空白工程', 'Ctrl N'],
       ['open', '打开工程', 'Ctrl O'],
-      ['import', '导入素材…'],
-      ['proposal', '导入外部修改…'],
       null,
-      ['rename', '重命名'],
-      ['game', '游戏版本', state.p.gameVersion ?? '未设置'],
-      ['save', '保存工程文件', window.desktop.platform === 'darwin' ? '⌘ S' : 'Ctrl S'],
+      ['save', '保存工程文件', save],
       ['saveas', '另存为…', window.desktop.platform === 'darwin' ? '⌘ Shift S' : 'Ctrl Shift S'],
       ['versions', '历史版本…'],
+      ['rename', '重命名'],
       ['locate', '打开工程所在文件夹'],
-      ['export', '导出音频或乐谱…'],
-      ['engineering', '在结构编辑器中打开…'],
+      null,
+      ['engineering', '放进游戏…', '', !!state.trial],
+      ['export', '导出试听音频或乐谱…'],
       ['community', '作品与分享…'],
       null,
+      ['game', '游戏版本', state.p.gameVersion ?? '未设置'],
       ['settings', '设置', 'Ctrl ,'],
       ['home', '返回开始页'],
     ],
@@ -81,35 +83,51 @@ function menus(j, el) {
       ['undo', '撤销', 'Ctrl Z', !state.historyList.length],
       ['redo', '重做', 'Ctrl Shift Z', !state.future.length],
       ['history', '历史记录'],
-      ['samples', '修改方块声音与资源包…'],
       null,
       ['dup', '复制片段', 'Ctrl D', !state.sel.length],
       ['split', '在播放头处拆分', 'S', !state.sel.length],
       ['del', '删除所选', 'Del', !state.sel.length && !state.selected.length],
-      null,
       ['selectrange', '选择范围内的轨道与音符', '', !state.range],
+      null,
       ['trial', '试改所选', '', !state.sel.length && !state.selected.length],
+      fitCommand,
+      ['tempo', '速度和拍号…'],
+      null,
       ['mark', '添加标记', 'M'],
       ['origin', '将播放位置设为第一拍'],
-      null,
-      fitCommand,
     ],
     [
       ['write', '写音'],
       ['arrange', '编排'],
       ['fit', '在编排中显示全曲'],
-      ['triggers', '这一刻敲了哪些音符盒'],
-      ['pro', state.pro ? '隐藏调音次数' : '显示调音次数'],
-      ['beat', '切换节拍 / 红石刻'],
-      ['tempo', '速度和拍号'],
+      null,
+      ['isolate', focusLabel(), '', !state.writing || state.p.tracks.length < 2 || state.gallery],
+      ['fxlane', effectsLaneShown() ? '隐藏特效轨' : '显示特效轨'],
       ['collapse', state.collapsed ? '显示参考区与特效' : '折叠参考区与特效'],
+      null,
+      ['beat', state.beat ? '时间线改用红石刻' : '时间线改用节拍'],
+      ['pro', state.pro ? '隐藏调音次数' : '显示调音次数'],
+      ['triggers', '这一刻敲了哪些音符盒'],
     ],
     [
       ['onboarding', '我想… · 新手引导'],
       ['help', '操作与快捷键'],
       ['feedback', '反馈问题'],
+      null,
+      ['patch', '让 AI 帮忙编曲或扒谱…'],
+      ['proposal', '导入 AI 的修改建议…'],
+      null,
       ['about', '关于 RSNote'],
-      ['patch', '命令行与 Skill'],
+    ],
+    [
+      ['playback-plan', '创作模式…', '', !!state.trial],
+      healthCommand,
+      null,
+      ['instrument:' + state.focus, '更换当前轨音色…'],
+      ['samples', '修改方块声音与资源包…'],
+      null,
+      ['reference', '原曲与歌词…', '', !state.p.ref],
+      ['stems', '分离原曲声部…', '', !state.p.ref],
     ],
   ][j];
   const rect = el.getBoundingClientRect();
@@ -157,6 +175,8 @@ function act(action, el) {
       return toggleRange();
     case 'isolate':
       return toggleFocus();
+    case 'fxlane':
+      return toggleEffectsLane();
     case 'engineering':
       return import('./engineering.ts').then((m) => m.engineering());
     case 'playback-plan':
@@ -196,10 +216,11 @@ function act(action, el) {
         false,
       );
     case 'new':
-      return createProject({ ...blank(), buildRange: 'vanilla' });
+      return createProject({ ...blank(), buildSoundScheme: 'auto' });
     case 'sample': {
       const z = clamp(Math.floor((innerWidth - 310) / 120), 7, 24);
-      return enter({ ...sampleProject(), gameVersion: '26.1.2' }, { z });
+      // Same creation mode as a new project, so the sample never opens on 「保持原设置」.
+      return enter({ ...sampleProject(), gameVersion: '26.1.2', buildSoundScheme: 'auto' }, { z });
     }
     case 'recent':
       return recover(b);

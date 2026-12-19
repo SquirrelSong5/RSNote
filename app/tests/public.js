@@ -32,7 +32,7 @@ try {
   };
   await page.waitForSelector('[data-a=new]');
   assert.equal(await page.locator('.feature h2').innerText(), '山谷来信');
-  assert.equal(await page.locator('#entries .entry').count(), 3);
+  assert.equal(await page.locator('#entries .entry').count(), 2);
   await app.evaluate(({ dialog, shell }, directory) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] });
     shell.openExternal = async (url) => {
@@ -253,6 +253,7 @@ try {
   await click('menu:2');
   await click('collapse');
   await click('write');
+  await click('menu:2');
   await click('beat');
   const originalSize =
     page.viewportSize() ||

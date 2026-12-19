@@ -64,8 +64,8 @@ async function enter(q, view = {}, dirty = false, versionFile = '') {
   $('#studio').hidden = false;
   $('#toast').hidden = true;
   if (q.gameVersion && !D.bank)
-    tip('Java ' + q.gameVersion + ' · 原版槽位使用合成试听，工程自定义音色优先');
-  else if (D.missing.length) tip('该版本缺少 ' + D.missing.length + ' 个原版音色，优先使用工程音色，其余使用合成试听');
+    tip('还没下载 Java ' + q.gameVersion + ' 的游戏声音，先用近似音试听');
+  else if (D.missing.length) tip('Java ' + q.gameVersion + ' 缺 ' + D.missing.length + ' 种乐器的游戏声音，先用近似音试听');
   const rows = $('.trackRows');
   if (rows) rows.scrollTop = 0;
   render(true);

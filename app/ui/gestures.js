@@ -3,7 +3,7 @@ import {wireKeys,beginPlace} from './piano-input.ts';
 import {wireControls} from './track-controls.ts';
 import { selectRail } from './roll-tracks.ts';
 import { closeParts, hoverParts, ambiguousTarget } from './roll-overview.ts';
-import { fitCommand, healthCommand } from './adapt-context.ts';
+import { fitCommand } from './adapt-context.ts';
 import { referenceMenu } from './actions.js';
 import { trackMenu } from './track-menu.ts';
 import { del, targets } from './selection.js';
@@ -312,7 +312,6 @@ document.addEventListener('contextmenu', (e) => {
       [
         ['selectrange', '选择范围内的轨道与音符', '', !state.range],
         ['trial', '试改所选', '', !targets().length],
-        healthCommand,
         null,
         c && ['split:' + t, '在这里拆分'],
         ['dup', '复制片段', 'Ctrl D', !state.sel.length],

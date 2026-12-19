@@ -32,7 +32,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('#entries [data-a=open]').waitFor();
   await page.context().setOffline(true);
-  await page.click('#entries [data-a=new]');
+  await page.click('#home [data-a=new]');
   await page.click('#game [data-choice="26.1.2"]');
   await page.selectOption('#new-mode','custom');
   const guide = page.locator('#hint.mode-tip:popover-open');

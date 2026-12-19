@@ -397,7 +397,7 @@ try {
     assert.equal((await inspect()).focus, 1);
     assert.deepEqual(
       await popup.locator('button').evaluateAll((buttons) => buttons.map((b) => b.dataset.a)),
-      ['trackname', 'adapt:health', 'group', 'droptrack'],
+      ['trackname', 'playback-track', 'instrument:1', 'group', 'droptrack'],
     );
     await shot(view + '-more');
     await p.keyboard.press('Escape');

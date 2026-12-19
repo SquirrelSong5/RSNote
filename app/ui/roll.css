@@ -22,11 +22,7 @@
 #roll-parts button::before {content:'';display:block;width:10px;height:10px;background:var(--part);border-radius:2px}
 #roll-parts b,#roll-parts span {color:light-dark(color-mix(in srgb,var(--part) 42%,#15151c),var(--part));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #roll-parts button small {grid-column:2 / -1;text-align:left;color:light-dark(#585865,#aaaeb8)}
-@media(max-width:1250px){
- #transport:has(.monitor) .roll-focus {font-size:0;gap:0}
-}
 @media(max-width:1100px){
- #transport .roll-focus {font-size:0;gap:0}
  .writing :is(#trackList .lane,.reference) .name b {font-size:12px}
 }
 .writing #roll,.writing #roll .keyboard,.writing #roll #grid {height:calc(128 * var(--keyH))}

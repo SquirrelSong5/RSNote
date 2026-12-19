@@ -20,8 +20,6 @@ export function selectionMenu(el: HTMLElement) {
           ]
         : []),
       ['del', '删除' + name, 'Del'],
-      null,
-      healthCommand,
     ],
     el,
   );

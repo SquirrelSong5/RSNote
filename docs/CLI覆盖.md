@@ -25,7 +25,7 @@
 - 「显示操作标记」控制轨头、操作范围、音符与试改落点。只有命令能定位到单个音符时才画指针。指针不控制实际鼠标。命令读取了整份文件时，无法由此推断助手正在思考哪一小节。
 - 开启跟随后，CLI 从当前底稿或其后续版本另存的工程可以自动打开，标题显示文件名。同名文件和手工复制不会建立关联。以同一 RSNOTE_SESSION 串联一个任务的多次命令。见 tests/cli-versions.ts。
 - 「跟随视图」让画面移动到命令操作的位置。手动浏览会关掉跟随，可再次打开。播放、试改或拖动时暂不跟随。有未保存修改时只显示当前窗口的直接操作标记，避免把磁盘版本的落点画到草稿上。跟随不会切换写入轨或改变选区，也不会采纳提案。
-- 「命令行与 Skill」提供「基础编曲」和「扒谱与改编」的独立安装入口及可复制的 AI 提示词。客户端自带 CLI。窗口中的安装操作对应 `skill install`，安装前可以查看目标位置，对应 `skill status`。未改动的旧版标「可更新」，对应 `skill install` 或一次全部更新的 `skill update`。本地改过的保留，`doctor` 追加一句 `skillNotice`。tests/skill-version.test.ts 与 cli-coverage 在临时主目录验证，tests/assistant-ui.ts 离屏截图验证窗口。
+- 「帮助 → 让 AI 帮忙编曲或扒谱」提供「基础编曲」和「扒谱与改编」的独立安装入口及可复制的 AI 提示词。客户端自带 CLI。窗口中的安装操作对应 `skill install`，安装前可以查看目标位置，对应 `skill status`。未改动的旧版标「可更新」，对应 `skill install` 或一次全部更新的 `skill update`。本地改过的保留，`doctor` 追加一句 `skillNotice`。tests/skill-version.test.ts 与 cli-coverage 在临时主目录验证，tests/assistant-ui.ts 离屏截图验证窗口。
 - 「帮助 → 反馈问题」和「关于 RSNote」里的同名按钮对应 `feedback`。两边用 `domain/feedback.ts` 生成同一份文字和预填 Issue 链接，只含软件版本、系统、芯片和勾选后附上的最近出错记录（最多 20 条，已去掉路径）。界面的「在 GitHub 提交」打开同一链接，「复制反馈内容」复制同一段文字。命令行失败和窗口报错都记进同一份本机记录，`feedback --log` 附上。tests/feedback.test.ts 验证去路径和链接参数，cli-coverage 实跑命令，tests/help.ts 离屏截图验证窗口。
 - 多个任务可并行。为需要跨命令跟随的每项工作分别设置临时环境变量 `RSNOTE_SESSION`，同一任务沿用同一随机值。多个任务同时活动时优先跟随当前任务。未设置时只能区分各进程，无法识别前后命令是否来自同一任务。
 - 文件命令结束后标记保留约 6 秒，桌面直接操作约 4 秒。界面一次最多绘制 4 个活动任务，每个任务的改前和改后各保留最多 64 个音符位置。完整结果以命令输出与工程为准。
@@ -40,6 +40,7 @@
 | 新建、打开、另存、恢复 | `new --game 26.1.2`，小样加 `--template sample`。用 `inspect` 读取，写工程用 `--out 新.rsn`。原位修改用 `--in-place --revision`，可用 `history` 查看 32 步历史，`undo`、`redo` 多步切换，`restore` 按版本恢复 |
 | 最近工程 | `projects list [--search 关键词]` 按名称或路径筛选，`projects add 文件.rsn` 登记已有文件，`projects forget 文件ID --confirm` 仅移除记录 |
 | 历史版本 | `projects history 文件.rsn` 列出，`--entry 编号 --out 新.rsn` 另存为新文件 |
+| 放进游戏 | 右下角「放进游戏」打开结构编辑器，默认导出交付包，对应 `build bundle --out 交付.zip`。顶部「只用原声」对应本次生效的 `build bundle --sound-scheme vanilla`，「保存到工程」对应 `build configure --sound-scheme vanilla --out 新.rsn`。桌面新建和小样默认「自动混合」，即 `buildSoundScheme: auto` |
 | 新手引导 | `desktop guide` 查看任务与进度，指定课程打开引导。引导复用 `edit`、`import`、`adapt health`、`inspect`、`propose`、`play` 及 `build diagnose/tune/listen/bundle` 所覆盖的现有能力 |
 | 完整音高和线路音域 | `import --fit preserve` 默认保留音高，`note.add` 支持 `midi`。用 `build diagnose` 或 `build configure` 搭配 `--range` 检查或保存 `vanilla`、`extended`、`heads` 方案，`build tune` 查底座和调音，`build listen --out 试听.wav` 试听，`build pack` 或 `build bundle` 导出配套资源 |
 | 本机布局库 | `layout library list/show/save/save-as/replace/rename/delete/import/export/map`，跨歌先核对轨序和余轨，`layout preview/apply/clear` 预览、写入独立快照、恢复内置 |

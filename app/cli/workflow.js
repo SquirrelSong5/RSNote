@@ -315,7 +315,8 @@ export async function workflow(cmd, args, v) {
   if (cmd === 'new') {
     if(v.template!=='sample') p.buildRange='vanilla';
     if (v.template === 'sample') {
-      doc.project = sampleProject();
+      // Matches the desktop sample and new projects.
+      doc.project = { ...sampleProject(), buildSoundScheme: 'auto' };
     } else if (v.template !== undefined && v.template !== 'blank')
       throw Error('模板为 blank 或 sample');
     if (v.name !== undefined) doc.project.name = v.name;

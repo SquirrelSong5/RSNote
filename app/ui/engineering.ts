@@ -105,17 +105,17 @@ function versionLabel(q: Project) {
   );
 }
 function template(q: Project, range: [number, number]) {
-  return `<section id="engineering" aria-label="结构编辑器">
+  return `<section id="engineering" aria-label="放进游戏">
     <div class="eng-head">
-      <b>结构编辑器</b><span class="eng-title">${esc(q.name)}</span>
+      <b>放进游戏</b><span class="eng-title">${esc(q.name)}</span>
       <span class="fill"></span>
       <select id="eng-target" aria-label="切换工程游戏版本" data-tip="${esc(versionLabel(q))}">
         <option value="" disabled>选择版本</option>
         ${releases.map(v=>'<option value="'+esc(v)+'">Java '+esc(v)+'</option>').join('')}
       </select>
       <select id="eng-format" aria-label="导出格式">
+        <option value="bundle" selected>交付包 · 结构与演出</option>
         <option value="litematic">投影 · .litematic</option>
-        <option value="bundle">交付包 · 结构与演出</option>
         <option value="pack" hidden>音色资源包 · .zip</option>
         <option value="intro">片头音色展示区 · .zip</option>
         <option value="schem">WorldEdit · .schem</option>
@@ -125,6 +125,7 @@ function template(q: Project, range: [number, number]) {
         <option value="materials">材料表 · .csv</option>
         <option value="tuning">建造与调音 · .csv</option>
       </select>
+      <button id="eng-vanilla" type="button" data-tip="改用游戏自带的声音，听众不用装资源包。点「保存到工程」才会记住">只用原声</button>
       <button id="eng-export" class="white">${ic('out')}导出</button>
       <button data-a="dismiss" aria-label="关闭">${ic('close')}</button>
     </div>
@@ -243,10 +244,17 @@ export function engineering() {
   let draftScheme = q.buildSoundScheme;
   const scheme = el('scheme');
   const legacyChoices = el('legacy-range');
+  const onlyVanilla = el('vanilla');
   function showScheme() {
     scheme.value = draftScheme ?? '';
     legacyChoices.hidden = !!draftScheme;
+    onlyVanilla.hidden = draftScheme === 'vanilla';
   }
+  onlyVanilla.onclick = () => {
+    scheme.value = 'vanilla';
+    scheme.onchange(new Event('change'));
+    scheme.focus({ preventScroll: true });
+  };
   showScheme();
   let draftRelease = q.buildRelease ?? 'natural';
   const release = el('release');

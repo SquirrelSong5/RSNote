@@ -104,7 +104,7 @@ function healthDialog(p: Score, report: ReturnType<typeof health>, scope: string
   modal('音乐体检', `<div id="adapt" class="health-dialog">
     <div class="health-summary"><strong>${summary}</strong>
       <div id="ad-scope">${scope}</div>
-      ${notes && !total && !silent ? '<div>音域和材料在结构编辑器里检查</div>' : ''}
+      ${notes && !total && !silent ? '<div>音域和材料在「放进游戏」里检查</div>' : ''}
       ${total > issues.length ? `<div>只列出前 ${issues.length} 处，另有 ${total - issues.length} 处</div>` : ''}
     </div>
     ${rows ? `<ul id="ad-issues" aria-label="检查结果">${rows}</ul>` : ''}

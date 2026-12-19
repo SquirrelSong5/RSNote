@@ -46,7 +46,7 @@ let current: Location;
 let history: Location[] = [];
 let before: Facts;
 let targetFocus: HTMLElement;
-let waitingForNew = false;
+let waitingLesson = '';
 let mode: 'course' | 'directory' | 'receipt';
 let engine: Construction;
 let engineRoot: HTMLElement;
@@ -162,9 +162,10 @@ export function guideProject() {
     saved.seen = true;
     save();
   }
-  if (waitingForNew) {
-    waitingForNew = false;
-    begin('first');
+  if (waitingLesson) {
+    const lesson = waitingLesson;
+    waitingLesson = '';
+    begin(lesson);
   }
 }
 export function guideConstruction(root: HTMLElement, info: Construction) {
@@ -180,20 +181,13 @@ export function guideExport(receipt: Receipt) {
 }
 export function setupOnboarding(action: (value: string) => void) {
   runAction = action;
+  // The first-run offer walks the main line: open the sample, then put it into the game.
   $('#onboarding-offer').onclick = () => {
-    waitingForNew = true;
+    waitingLesson = 'build';
     saved.seen = true;
     save();
     $('#onboarding-offer').hidden = true;
-    runAction('new');
-    const dialog = activeDialog();
-    dialog?.addEventListener(
-      'close',
-      () => {
-        waitingForNew = false;
-      },
-      { once: true },
-    );
+    runAction('sample');
   };
 }
 export function guideDirectory() {
@@ -605,7 +599,7 @@ function produce(item: Step, haveAnchors: boolean) {
   const currentPlan =
     item === gameSteps.modernChoose ||
     (item === gameSteps.modernPlain && $<HTMLSelectElement>('#eng-scheme')?.value === 'vanilla')
-      ? keyButton('mixed', '试听当前方案', 'guide-link')
+      ? keyButton('mixed', '试听当前设置', 'guide-link')
       : '';
   const noControl =
     item.target && !haveAnchors

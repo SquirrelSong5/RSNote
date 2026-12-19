@@ -68,7 +68,7 @@ export function versionDialog(project, confirm, creating = true) {
             : '将保留目标版本，可稍后在文件菜单的「游戏版本」下载音色。') +
         (valid && version.startsWith('1.') ? ' 旧版本缺少的音色使用合成试听。' : '') +
         (supportError(project.buildSupport ?? 'stone', version)
-          ? ' 现有支撑方块与此版本不兼容，导出前需在结构编辑器重新选择。'
+          ? ' 现有支撑方块与此版本不兼容，导出前需在「放进游戏」里重新选择。'
           : '');
   }
   function display() {

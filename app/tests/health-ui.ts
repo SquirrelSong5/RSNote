@@ -157,7 +157,7 @@ try {
     assert.equal(await page.innerText('.health-summary strong'), result);
     assert.equal(await page.locator('#ad-issues button').count(), 0);
     if (score === clean) {
-      assert.match(await page.innerText('.health-summary'), /音域和材料在结构编辑器里检查/);
+      assert.match(await page.innerText('.health-summary'), /音域和材料在「放进游戏」里检查/);
       await shot('clean-score');
     }
     await close();

@@ -85,7 +85,7 @@ export function stageDialog() {
    q.gameVersion,
  )}</select></label>
  ${tool({ 'data-cmd': 'export' }, '导出 ZIP', { icon: 'out', cls: 'light' })}</div>
- <p>全服播放可听轨的音符盒与粒子灯效。脉冲输出到独立计分板，不放置方块。需命令权限，请先在备份世界测试。独立演出会播放音符盒和人声。自定义声音需另装工程资源包。配合实体线路请改用结构编辑器的交付包。</p>
+ <p>全服播放可听轨的音符盒与粒子灯效。脉冲输出到独立计分板，不放置方块。需命令权限，请先在备份世界测试。独立演出会播放音符盒和人声。自定义声音需另装工程资源包。配合实体线路请改用「放进游戏」导出的交付包。</p>
  <div class="stage-status" role="status"></div>
  </div>`,
   );

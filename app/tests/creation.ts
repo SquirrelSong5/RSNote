@@ -36,6 +36,7 @@ try {
     '文件',
     '编辑',
     '视图',
+    '声音',
     '帮助',
   ]);
   const addTrack = async (button: '#manageSounds' | '#add-cue') => {
@@ -191,6 +192,13 @@ try {
     ['stems', '#popup [data-a=stems]', '#stems'],
     ['community', '#popup [data-a=community]', '.community'],
   ]) {
+    if (item === 'stage') {
+      // Projects without effects start with the lane collapsed; 视图 brings it back.
+      if (!(await page.locator('.effects').count())) {
+        await page.click('[data-a="menu:2"]');
+        await page.click('#popup [data-a=fxlane]');
+      }
+    }
     if (item === 'community') await page.click('[data-a="menu:0"]');
     if (item === 'adapt') await page.click('[data-a="menu:1"]');
     if (item === 'stems') await page.click('.reference .options');

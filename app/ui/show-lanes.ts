@@ -14,9 +14,20 @@ import { render } from './workspace.js';
 import { clamp } from '../domain/score.js';
 
 const views = new WeakMap<object, { expanded: boolean; hidden: boolean; scroll: number }>();
+const hasEffects = () => !!(state.p.stage?.length || state.p.show?.layers.length);
+// Projects without effects start with the lane collapsed. 视图 → 显示特效轨 brings it back.
 function view() {
-  if (!views.has(state.p)) views.set(state.p, { expanded: false, hidden: false, scroll: 0 });
+  if (!views.has(state.p)) views.set(state.p, { expanded: false, hidden: !hasEffects(), scroll: 0 });
   return views.get(state.p);
+}
+export function effectsLaneShown() {
+  return !view().hidden;
+}
+export function toggleEffectsLane() {
+  const v = view();
+  v.hidden = !v.hidden;
+  render();
+  if (!v.hidden) focus('[data-layers]');
 }
 function focus(selector: string) {
   document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
@@ -24,6 +35,7 @@ function focus(selector: string) {
 export function effectsHidden(axis: HTMLElement) {
   const v = view();
   if (!v.hidden) return false;
+  if (!hasEffects()) return true;
   const restore = document.createElement('button');
   restore.className = 'fx-restore';
   restore.type = 'button';

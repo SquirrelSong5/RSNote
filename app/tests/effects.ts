@@ -75,6 +75,11 @@ try {
     });
   await p.setViewportSize({ width: 1360, height: 850 });
   await click('[data-a="recent:' + project.id + '"]');
+  // A project without effects starts with the lane collapsed and no restore button on the ruler.
+  await p.waitForSelector('#studio:not([hidden]) #ruler');
+  assert.equal(await p.locator('.effects, .fx-restore').count(), 0);
+  await click('[data-a="menu:2"]');
+  await click('#popup [data-a=fxlane]');
   await p.waitForSelector('.fx-strip');
   await p.evaluate(async () => {
     const url = './session.js';

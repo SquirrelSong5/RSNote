@@ -165,7 +165,7 @@ try {
 
   await click('engineering');
   assert.ok(await page.isChecked('#eng-range input[value=vanilla]'));
-  assert.equal(await page.inputValue('#eng-format'), 'litematic');
+  assert.equal(await page.inputValue('#eng-format'), 'bundle');
   await page.click('#eng-range label:has(input[value=recordings])');
   assert.equal(await page.locator('#eng-detail').count(),0);
   assert.ok(await page.isHidden('#eng-closeup'));

@@ -1,5 +1,4 @@
 import { playbackButton } from './playback-display.ts';
-import { focusButton } from './roll-tracks.ts';
 import { zoomMin } from './time-zoom.ts';
 import { ink } from './workspace.js';
 import { instrumentMark, cube, voiceName } from './instruments.js';
@@ -38,8 +37,7 @@ function monitor() {
   );
 }
 function tools() {
-  const adv = state.beat,
-    disabled = !!state.trial || (state.gallery && state.writing);
+  const disabled = !!state.trial || (state.gallery && state.writing);
   const editingTools = state.writing
     ? '<div class="paint">' +
       btn('pencil', ic('pen') + '画笔', '写音 · P', on(state.tool === 'pen'), disabled, state.tool === 'pen') +
@@ -72,10 +70,6 @@ function tools() {
     editingTools +
     '</div>' +
     '<div class="group right">' +
-    focusButton() +
-    (adv ? btn('tempo', state.p.bpm + ' BPM　' + state.p.meter + '/4', '速度和拍号') : '') +
-    btn('beat', state.beat ? '节拍' : '红石刻', '切换刻线与节拍线') +
-    '<i></i>' +
     btn('less', ic('minus'), '缩小时间刻度') +
     '<input aria-label="时间缩放" data-tip="拖动调整时间刻度 · Alt + 滚轮缩放" type="range" id="zoom" min="' +
     zoomMin() +

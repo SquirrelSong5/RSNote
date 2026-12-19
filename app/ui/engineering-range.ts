@@ -64,16 +64,16 @@ export function rangeBar(q: CircuitProject & { cues?: unknown[]; stage?: unknown
     `<label><input type="radio" name="eng-range" value="${id}" data-tip="${tip}">${title}</label>`;
   return `<div class="eng-sound">
     <div id="eng-range">
-      <label>播放方案<select id="eng-scheme" aria-label="结构播放方案">${schemeOptions('旧工程音域方案')}</select></label>
+      <label>创作模式<select id="eng-scheme" aria-label="创作模式">${schemeOptions()}</select></label>
       ${modeGuideButton('eng-scheme')}
-    <div class="segmented" role="radiogroup" aria-label="旧工程音域方案" id="eng-legacy-range">
+    <div class="segmented" role="radiogroup" aria-label="保持原设置时的发声方式" id="eng-legacy-range">
       ${choice('vanilla', '纯原版', '用游戏原版音符盒发声，无需资源包。每种音色只有 25 档调音，超出的音会阻止导出。输出不含工程录音、声音片段和舞台。')}
       ${legacyAssets(q) ? choice('legacy', '工程音色', '沿用工程已有的旧采样和声音片段，有自定义声音时需要资源包。音符盒仍受原版调音和底座数量限制。') : ''}
       ${choice('extended', '资源包扩展音域', '用空闲底座扩展音域，适合音高超出原版调音范围时。需要资源包和 Java 1.16.5 或更新版本。底座不够时会报错，声音可能经过移调或合成。')}
       ${choice('heads', '头颅独立发声', '每次触发用一个头颅发声，占音符盒上方一格。尽量选最近的旧采样，必要时移调，缺采样时用合成音。需要资源包和 Java ' + headSince + ' 或更新版本。')}
       ${choice('recordings', '实录 · 仅底座', '用空闲底座播放匹配的录音，适合不想加头颅时。使用录音时需资源包，录音保留自然尾音。能沿用的原版音照常发声，缺样或底座不足会报错。')}
       ${choice('hybrid', '实录 · 允许补充头颅', '匹配的录音优先用空闲底座，底座不够才用头颅。使用录音时需资源包。头颅占音符盒上方一格，要求 Java ' + headSince + ' 或更新版本。加头颅无法解决缺样。')}
-      ${choice('recording-heads', '实录 · 同底座全头颅', '用头颅播放匹配的录音，保留音色对应的底座标识。每次触发占音符盒上方一格，需要资源包和 Java ' + headSince + ' 或更新版本。沿用旧方案的音仍可能移调或合成，缺少必需实录时会报错。')}
+      ${choice('recording-heads', '实录 · 同底座全头颅', '用头颅播放匹配的录音，保留音色对应的底座标识。每次触发占音符盒上方一格，需要资源包和 Java ' + headSince + ' 或更新版本。普通音仍可能移调或合成，缺少必需实录时会报错。')}
     </div></div>
     <label class="eng-release" hidden><input type="checkbox" role="switch" id="eng-release" aria-describedby="eng-release-help" data-tip="${releaseTip}"><span>${releaseLabel}</span></label>
     <label class="eng-hide-heads" hidden><input type="checkbox" role="switch" id="eng-hide-heads" data-tip="在预览和导出的资源包里隐藏头颅。声音不变，头颅仍占音符盒上方一格。交付包内另附可恢复外观的资源包。"><span>隐藏头颅</span></label>

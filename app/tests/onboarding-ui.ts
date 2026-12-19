@@ -115,8 +115,20 @@ try {
     if (page.viewportSize()?.width >= 1000) await shot('目录宽窗');
     await click(guide + ' [data-guide="lesson:' + lesson + '"]');
   };
-  console.log('首次入口与实际写音');
+  console.log('首次入口打开示例并进入放进游戏');
+  assert.equal(await page.innerText('#onboarding-offer'), '新手引导 · 把示例放进游戏');
+  assert.deepEqual(await page.locator('#entries [data-a]').evaluateAll((list) =>
+    list.map((b) => (b as HTMLElement).dataset.a)), ['import', 'open']);
   await click('#onboarding-offer');
+  await stage('0');
+  assert.match(await page.locator(guide + ' h2').innerText(), /放进游戏/);
+  assert.match(await page.innerText('#transport [data-a=playback-plan]'), /自动混合/);
+  await shot('00-首次引导放进游戏');
+  await click(guide + ' [data-guide=close]');
+  await page.locator(guide).waitFor({ state: 'hidden' });
+  await click('#studio [data-a=home]');
+  console.log('新建工程与实际写音');
+  await click('#home [data-a=new]');
   await click('#game [data-choice="26.1.2"]');
   assert.equal(await page.inputValue('#new-mode'), 'auto');
   assert.equal(await page.locator('#new-mode option').count(), 5);
@@ -129,6 +141,8 @@ try {
   }
   await page.locator('#offline').check();
   await click('dialog [type=submit]');
+  await page.locator('#grid').waitFor();
+  await menu('first');
   await stage('0');
   assert.match(await page.innerText('#transport [data-a=playback-plan]'), /禁用头颅/);
   await shot('01-真实琴键');
@@ -159,7 +173,7 @@ try {
   protect(page);
   await page.context().setOffline(true);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.locator('#entries [data-a=new]').waitFor();
+  await page.locator('#home [data-a=new]').waitFor();
   assert.equal(await page.locator('#onboarding-offer').isVisible(), false);
   const q = {
     ...blank(),
@@ -484,7 +498,7 @@ try {
     await page.locator('#playback-scheme').selectOption('auto');
     await page.locator('#playback-source').waitFor();
     await page.locator('#playback-output').waitFor();
-    await shot('18-写音播放方案');
+    await shot('18-写音创作模式');
     for (const side of ['source','output']) {
       await click('#playback-' + side);
       await page.locator('#playback-' + side + '[aria-pressed=true]').waitFor();

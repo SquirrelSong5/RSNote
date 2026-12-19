@@ -49,7 +49,7 @@ async function session(run: (h: any) => Promise<void>) {
     page.on('pageerror', (e) => errors.push(e.message));
     const click = (id: string) => page.click('[data-a="' + id + '"]');
     const menu = async (id: string) => {
-      await click('menu:0');
+      await click('menu:3');
       await click(id);
     };
     const settle = () => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
@@ -113,7 +113,7 @@ try {
   // Reopen again: the scoped tracks changed, so importing is refused.
   await session(async ({ page, click, alerts }) => {
     const chooser = page.waitForEvent('filechooser');
-    await click('menu:0');
+    await click('menu:3');
     await click('proposal');
     await (await chooser).setFiles(take);
     await page.waitForFunction(() => true);

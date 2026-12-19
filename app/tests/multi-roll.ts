@@ -130,12 +130,12 @@ try{
  await click('undo');
  await click('visibility:2');
  const rail=p.locator('#trackList [data-r="1"] .voice');
- await rail.click();await click('isolate');
+ await rail.click();await click('menu:2');await click('isolate');
  await p.mouse.move(1,1);
  await shot('03-focus');
  assert.equal(await a.count(),0);
  assert.equal(await b.count(),1);
- await click('isolate');
+ await click('menu:2');await click('isolate');
  assert.equal(await a.count(),1);
  assert.equal(await p.locator('[data-track="2"]').count(),0);
  await click('visibility:2');

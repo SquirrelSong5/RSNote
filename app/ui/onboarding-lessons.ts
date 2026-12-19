@@ -24,34 +24,20 @@ export type Facts = {
   receipt?: Receipt;
 };
 export type Lesson = { id: string; label: string; group: string; detail: string };
+// Main-line lessons come first; ids stay the same so saved progress keeps working.
 export const lessons: Lesson[] = [
-  { id: 'first', label: '写下第一个音', group: '写曲和编排', detail: '琴键、落音、播放' },
-  { id: 'voice', label: '换个乐器听听', group: '写曲和编排', detail: '先试听，再决定是否更换整轨' },
-  { id: 'track', label: '加一条伴奏轨', group: '写曲和编排', detail: '选择乐器，在同一组里添加' },
-  { id: 'group', label: '把音轨按声部分组', group: '写曲和编排', detail: '在当前分组下新建' },
-  { id: 'mark', label: '给乐段留个标记', group: '写曲和编排', detail: '在时间尺上标出位置' },
-  { id: 'ref', label: '对照原曲调整起点', group: '对照和检查', detail: '载入参考波形，叠听对齐' },
-  { id: 'lyrics', label: '让歌词跟着时间走', group: '对照和检查', detail: '载入 LRC 并定位到一句' },
-  { id: 'health', label: '查查乐谱里的问题', group: '对照和检查', detail: '打开音乐体检并定位' },
-  { id: 'quick', label: '随手查常用操作', group: '对照和检查', detail: '撤销、保存、框选与快捷键' },
-  {
-    id: 'build',
-    label: '让旋律在 Minecraft 里响起来',
-    group: '交付和自动化',
-    detail: '试听、建造方案与交付',
-  },
-  {
-    id: 'plain',
-    label: '搭一段无需资源包的线路',
-    group: '交付和自动化',
-    detail: '试建纯原版，核对音域',
-  },
-  {
-    id: 'cli',
-    label: '让 AI 帮我编曲或扒谱',
-    group: '交付和自动化',
-    detail: '了解两种 Skill，看看提示词示例',
-  },
+  { id: 'ref', label: '对照原曲听听像不像', group: '还原一首曲子', detail: '载入原曲，一起听并对齐起点' },
+  { id: 'health', label: '找出不像的地方', group: '还原一首曲子', detail: '打开音乐体检，跳到问题处' },
+  { id: 'build', label: '放进游戏', group: '还原一首曲子', detail: '试听游戏效果，导出交付包' },
+  { id: 'cli', label: '让 AI 帮我编曲或扒谱', group: '让 AI 帮忙', detail: '看看提示词示例，再选你的 AI 助手' },
+  { id: 'voice', label: '换个乐器听听', group: '改得更像', detail: '先试听，再决定是否更换整轨' },
+  { id: 'first', label: '补几个音', group: '改得更像', detail: '琴键、落音、播放' },
+  { id: 'track', label: '加一条伴奏轨', group: '改得更像', detail: '选择乐器，在同一组里添加' },
+  { id: 'group', label: '把音轨按声部分组', group: '整理工程', detail: '在当前分组下新建' },
+  { id: 'mark', label: '给乐段留个标记', group: '整理工程', detail: '在时间尺上标出位置' },
+  { id: 'lyrics', label: '让歌词跟着时间走', group: '整理工程', detail: '载入 LRC 并定位到一句' },
+  { id: 'quick', label: '随手查常用操作', group: '整理工程', detail: '撤销、保存、框选与快捷键' },
+  { id: 'plain', label: '搭一段无需资源包的线路', group: '游戏里的声音', detail: '试建纯原版，核对音域' },
 ];
 
 export type Step = {
@@ -85,8 +71,8 @@ const details = (label: string, body: string) =>
   '<details><summary>' + ic('down', 14) + esc(label) + '</summary>' + body + '</details>';
 
 export const mixedExplanation = details(
-  '原版、底座和头颅可以一起用吗？',
-  '<p>在「沿用旧方案」里的「实录 · 允许补充头颅」，原版范围内的普通音保留原版发声。匹配的实录优先用可借的底座，放不下的实录才补头颅，需要配套资源包。该方案中，普通音超出原版音域或所需实录缺样仍会提示。</p><p>原版底座也能被声音包换声，方块一样不代表声音一样。卷帘允许写入的音高和建造时的声音分配由不同设置决定。点「保存到工程」才会记住结构预览设置，可回乐谱撤销。</p>',
+  '游戏原声、借用方块和头颅可以一起用吗？',
+  '<p>可以。创作模式选「自动混合」时，原版音域里的音用游戏原声，超出时借用其他方块，仍不够再放头颅。用到借用方块或头颅时，听众要装配套资源包。</p><p>资源包也能换掉原版方块的声音，方块一样不代表声音一样。这里的切换只是预览，点「保存到工程」才会记住，回到乐谱可以撤销。</p>',
 );
 
 function bands() {
@@ -121,7 +107,7 @@ function issueText(facts: Facts) {
 export const gameSteps: Record<string, Step> = {
   plainChoose: {
     title: '预览无需资源包的线路',
-    copy: '点「纯原版」用游戏自带的声音试建。预览方案不会改谱。',
+    copy: '点「纯原版」用游戏自带的声音试建。切换只是预览，不会改谱。',
     target: targetRange('vanilla'),
     choice: true,
   },
@@ -134,22 +120,22 @@ export const gameSteps: Record<string, Step> = {
     choice: true,
   },
   modernChoose: {
-    title: '用当前工程的播放方案试建',
+    title: '用当前的创作模式试建',
     target: '#eng-scheme',
-    copy: '当前工程已有播放方案。可以继续试听，或用这里的「方案」试选其他设置。选择「沿用旧方案」后，可看纯原版、资源包扩展音域和头颅独立发声的入门示例。切换结构预览不会改谱。',
+    copy: '工程已经选好创作模式，可以直接试听，也可以在「创作模式」里试选别的。想看纯原版、资源包扩展音域和头颅的入门示例，选「保持原设置」。切换只是预览，不会改谱。',
   },
   modernPlain: {
     title: '预览无需资源包的线路',
     target: '#eng-scheme',
-    copy: '在「方案」中点「纯原版」，只用游戏自带的声音试建。当前预览不会改谱。',
+    copy: '在「创作模式」里选「纯原版」，或点上方的「只用原声」，只用游戏自带的声音试建。切换只是预览，不会改谱。',
   },
   mixed: {
     title: '试听当前工程的输出',
     target: '#eng-play',
     until: () => present('#eng-play[aria-label=暂停]'),
     copy: (f) =>
-      '<p>点亮起的播放键，听当前的建造方案。自动混合优先保留可用原声，再借底座，必要时用头颅。自定义方案可按音轨或音符指定，实际落位见「调音」。</p>' +
-      (f.build?.pack ? '<p>当前方案需要配套资源包。</p>' : '') +
+      '<p>点亮起的播放键，听游戏里的效果。自动混合优先用游戏原声，再借用方块，必要时放头颅。自定义可以按音轨或音符指定，每个音落在哪里见「调音」。</p>' +
+      (f.build?.pack ? '<p>这样建需要配套资源包。不想让听众装资源包，点上方的「只用原声」。</p>' : '') +
       issueText(f) +
       mixedExplanation,
   },
@@ -168,13 +154,13 @@ export const gameSteps: Record<string, Step> = {
     until: () => present('#eng-play[aria-label=暂停]'),
     compare: 'heads',
     copy: (facts) =>
-      '<p><b>同轨竖琴示例</b>　底座就是音符盒下面的方块。示例的 C4 用泥土，C7 太高，借荧石。配套声音包把荧石原来的电子琴声换成高音竖琴。</p>' +
+      '<p><b>同轨竖琴示例</b>　音符盒下面垫的方块决定乐器。示例的 C4 垫泥土，C7 太高，借荧石。配套声音包把荧石原来的电子琴声换成高音竖琴。</p>' +
       bands() +
-      '<p><b>当前工程</b>　点亮起的播放键，试听当前方案。在「调音」里查看每个音符用的底座。</p>' +
+      '<p><b>当前工程</b>　点亮起的播放键，试听当前设置。在「调音」里查看每个音符垫的方块。</p>' +
       issueText(facts) +
       details(
         '借用荧石会影响什么？',
-        '<p>这会多占用一种底座声音。此示例在 Java 26.1.2 占用 2/20 槽。声音包可能同时覆盖荧石和参与分配的原底座。世界里使用相同声音事件的其他音符盒也可能换声，关闭这个包即可恢复原声。</p><p>实际借位随版本、音域和可用槽变化。切换只用于预览，点「保存到工程」后才会沿用。</p>',
+        '<p>这会多借用一种方块的声音。此示例在 Java 26.1.2 借用了 2 种方块，最多可借 20 种。资源包可能同时换掉荧石和其他被借用方块的声音，世界里同样垫着这些方块的音符盒也会跟着变，关掉这个包就能恢复原声。</p><p>实际借用哪些方块随版本和音域变化。切换只是预览，点「保存到工程」才会记住。</p>',
       ) +
       mixedExplanation,
   },
@@ -184,7 +170,7 @@ export const gameSteps: Record<string, Step> = {
     until: () => present('#eng-play[aria-label=暂停]'),
     compare: 'extended',
     copy: (facts) =>
-      '<p>从 Java 1.20 起，音符盒上方的玩家头颅可以配合声音包指定声音，每个头颅占上方一格。底座仍可辨认乐器。旧采样方案可能移调，缺样时会用合成音。</p><p><b>当前工程</b>　点亮起的播放键，试听当前方案。' +
+      '<p>从 Java 1.20 起，音符盒上方的玩家头颅可以配合声音包指定声音，每个头颅占上方一格。下面垫的方块仍能看出是哪种乐器。旧采样可能移调，缺样时会用合成音。</p><p><b>当前工程</b>　点亮起的播放键，试听当前设置。' +
       (facts.build?.heads ? '这次放置 ' + facts.build.heads + ' 个头颅。' : '') +
       '</p>' +
       issueText(facts) +
@@ -192,18 +178,18 @@ export const gameSteps: Record<string, Step> = {
   },
   output: control(
     '核对输出试听',
-    '「原谱」听当前乐谱和声音片段，「输出试听」模拟当前建造方案。选择「输出试听」后再播放，不代表游戏内混音。',
+    '「原谱」听当前乐谱和声音片段，「输出试听」模拟游戏里的效果。选「输出试听」后再播放，和游戏里的混音会略有不同。',
     '#eng-listen label:has(input[value=output])',
     () => present('#eng-listen input[value=output]:checked'),
   ),
   tune: control(
     '核对建造与调音',
-    '点「调音」看每个音符盒的实际底座与点击次数。本次方案可直接导出，想记到工程再选「保存到工程」。',
+    '点「调音」看每个音符盒垫的方块和要点几下。现在就可以导出，想记到工程再点「保存到工程」。',
     '#engineering [data-panel=notes]',
   ),
   format: {
     title: '选「交付包」',
-    copy: '交付包会把结构和使用说明放在一起，并按实际方案附上需要的资源。请在真实格式菜单选择「交付包」。',
+    copy: '交付包会把结构和使用说明放在一起，需要资源包时一并附上。在格式菜单里选「交付包」。',
     target: '#eng-format',
     format: true,
   },
@@ -259,7 +245,7 @@ export function deliveryHelp(receipt?: Receipt) {
           : '') +
         (has('transparent-heads.zip') ? '<p>要隐藏头颅，启用 <code>transparent-heads.zip</code> 并放在声音包上方。头颅仍占位。</p>' : '') +
         (has('visible-heads.zip') ? '<p>头颅已隐藏，仍占位。要恢复外观，启用 <code>visible-heads.zip</code> 并放在声音包上方。</p>' : '') +
-        '<p>没声先查起点、模拟距离和资源包。头颅方案还需保留结构内头颅的方块实体数据。编辑器下载的贴图和采样只用于本机预览。</p>',
+        '<p>没声先查起点、模拟距离和资源包。用了头颅时，还要保留结构里头颅的方块实体数据。编辑器下载的贴图和采样只用于本机预览。</p>',
     )
   );
 }
@@ -461,8 +447,8 @@ export const routes: Record<string, Step[]> = {
   ],
 };
 export const openStructure = control(
-  '打开结构编辑器',
-  '点「在结构编辑器中打开」。引导沿用你打开的工程、建造范围和版本。',
+  '打开「放进游戏」',
+  '点右下角的「放进游戏」。引导沿用你打开的工程、创作模式和游戏版本。',
   '#structure-launch [data-a=engineering]',
   () => present('#engineering'),
 );

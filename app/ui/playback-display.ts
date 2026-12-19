@@ -18,7 +18,7 @@ export const routeLabel: Record<SoundRoute, string> = {
 export const sourceLabel = { note: '单独设置', track: '跟随音轨', project: '跟随全曲' };
 export const option = (value: string, title: string) => `<option value="${value}">${title}</option>`;
 
-export function schemeOptions(legacy = '沿用旧方案') {
+export function schemeOptions(legacy = '保持原设置') {
   return option('', legacy) + soundSchemes.map(s => option(s, schemes[s][0])).join('');
 }
 
@@ -28,7 +28,7 @@ export function creationModeOptions() {
 
 export function playbackButton() {
   const scheme: SoundScheme | undefined = state.p.buildSoundScheme;
-  const name = scheme ? schemes[scheme][0] : '旧工程方案';
+  const name = scheme ? schemes[scheme][0] : '保持原设置';
   return btn({ 'data-a': 'playback-plan', 'aria-haspopup': 'dialog' },
     '<span class="mode-label">创作模式</span>' + name + ic('down', 14),
     '切换创作模式，对比原谱和游戏效果', '', !!state.trial, undefined, '创作模式 · ' + name);

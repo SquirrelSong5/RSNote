@@ -148,7 +148,7 @@ async function session(reopen: boolean) {
     };
     const first = await banks();
     if (reopen) {
-      await click('menu:1');
+      await click('menu:4');
       await p.click('#popup [data-a=samples]');
       assert.equal(await p.getAttribute('#samples nav .on', 'data-slot'), id);
       await close();

@@ -80,15 +80,16 @@ function render(reset = false) {
     state.p.name + version +
     (state.p.gameVersion ? ' · Java ' + state.p.gameVersion : '') +
     (state.dirty ? ' *' : '');
-  $('#menus').innerHTML = ['文件', '编辑', '视图', '帮助']
-    .map((l, i) => btn('menu:' + i, l))
+  // Keep each menu's data-a index stable; 声音 (menu:4) is shown before 帮助 (menu:3).
+  $('#menus').innerHTML = [[0, '文件'], [1, '编辑'], [2, '视图'], [4, '声音'], [3, '帮助']]
+    .map(([i, l]) => btn('menu:' + i, l))
     .join('');
   $('#edit-tools').innerHTML =
     btn('undo', ic('undo'), '撤销 · Ctrl Z', '', !state.historyList.length || !!state.trial) +
     btn('redo', ic('redo'), '重做 · Ctrl Shift Z', '', !state.future.length || !!state.trial);
   showSaveStatus();
   $('#structure-launch').innerHTML =
-    btn('engineering', '在结构编辑器中打开', '三维预览与结构导出', 'light', !!state.trial);
+    btn('engineering', '放进游戏', '预览结构，导出交付包', 'light', !!state.trial);
   prepareZoom();
   $('#transport').innerHTML = tools();
   $('#zoom').dataset.tip = '拖动调整时间刻度 · Alt + 滚轮缩放';
