@@ -74,6 +74,16 @@ try {
   );
   await page.waitForSelector('[data-a=new]');
   await shot('桌面首页');
+  const legacy = join(profile, 'legacy.rsn');
+  writeFileSync(
+    legacy,
+    JSON.stringify({ format: 'RSNote-prototype-1', project: { ...sketch(), revision: uid() } }),
+  );
+  await load(legacy);
+  await page.waitForSelector('#grid');
+  assert.equal(await page.locator('.rail .cube').count(), 4);
+  // AI help lives in 帮助 (menu:3), not on the home page.
+  await click('menu:3');
   await click('patch');
   await page.click('#skill-target [data-choice=codex]');
   await page.click('dialog button[type=submit]');
@@ -84,14 +94,6 @@ try {
   );
   await shot('命令行与Skill');
   await click('dismiss');
-  const legacy = join(profile, 'legacy.rsn');
-  writeFileSync(
-    legacy,
-    JSON.stringify({ format: 'RSNote-prototype-1', project: { ...sketch(), revision: uid() } }),
-  );
-  await load(legacy);
-  await page.waitForSelector('#grid');
-  assert.equal(await page.locator('.rail .cube').count(), 4);
   await click('menu:0');
   await click('saveas');
   await wait(() => existsSync(rsn));

@@ -88,9 +88,8 @@ try {
   await page.waitForSelector('#grid');
   assert.equal(await page.locator('.rail .cube').count(), 8);
   assert.equal(await page.locator('#listen').getAttribute('aria-pressed'), 'false');
-  await click('home');
-  await page.waitForSelector('#recent button');
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // The home page has no CLI entry; AI help lives in 帮助 (menu:3).
+  await click('menu:3');
   await click('patch');
   for (const target of ['claude', 'cursor', 'agents', 'codex']) {
     await page.click('#skill-target [data-choice=' + target + ']');
@@ -98,6 +97,9 @@ try {
   }
   await shot('通用Skill');
   await click('dismiss');
+  await click('home');
+  await page.waitForSelector('#recent button');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   assert.equal(await page.locator('#home [data-a=game]').count(), 0);
   await click('new');
   await page.waitForSelector('[data-choice="26.1.2"]');
