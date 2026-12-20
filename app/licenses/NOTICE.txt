@@ -25,6 +25,12 @@ and simple-yenc.txt for simple-yenc 1.0.4. The Apache-2.0 notice for
 @eshaz/web-worker 1.2.2 is included for the dependency tree.
 These decoder builds omit worker exports.
 
+@audio/decode-opus 1.3.3 (MIT, see @audio-decode-opus.txt): RSNote uses
+only its core export, libopus compiled to WebAssembly (Copyright Xiph.Org,
+Skype Limited, Octasic and others, BSD-3-Clause, see libopus.txt). RSNote
+reads the Ogg pages itself, so this module adds no codec-parser copy.
+https://github.com/audiojs/decode/tree/1c88e2371bc5ef978c5c25b15c27aacbcea6b04a/packages/decode-opus
+
 vorbis-encoder-js 1.0.2 declares ISC (see vorbis-encoder-js.txt).
 Its upstream Makefile specifies libogg 1.3.2 and libvorbis 1.3.5.
 For Xiph libraries see ogg.txt, vorbis-1.3.5.txt (encoder), vorbis.txt
@@ -58,7 +64,8 @@ Attribution required (CC BY). Keep author, source link, license link and a
 note of changes (RSNote mixes to mono, converts to Ogg Vorbis and may
 normalize the peak):
 - tonejs-instruments, nbrosowsky, CC BY 3.0. Upstream does not say where the
-  recordings come from (open question).
+  recordings come from (open question). Its piano is optional and no longer
+  recommended.
   https://github.com/nbrosowsky/tonejs-instruments/tree/622c2f1c32c8cfce4158ddc3eb26e518ddef37e5
 - Salamander Grand Piano V3, Alexander Holm, CC BY 3.0 Unported.
   https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404
@@ -86,17 +93,24 @@ No attribution required (CC0 1.0); credit is appreciated:
   file header).
 - FreePats synth recordings; Joseph Sardin (BigSoundBank); Freesound users
   spitefuloctopus, FenrirFangs, Modular Samples and nanliu_music.
-- Meta Piano v1.0.0, Meta Platforms, Inc. (only through the CLI command
-  prepare-meta-piano). The Oculus Audio Pack in the same repository is
-  CC BY 4.0 and is not used.
-  https://github.com/facebookincubator/Meta-open-sound/releases/tag/meta-piano-v1.0.0
+- Meta Piano v1.0.0, Meta Platforms, Inc. RSNote's recommended piano.
+  Per-key Ogg Opus files (88 keys, 4 velocity layers, 352 files) from the
+  official facebookincubator/Meta-open-sound repository at a pinned commit,
+  each checked against the upstream SHA256SUMS. The Oculus Audio Pack in the
+  same repository is CC BY 4.0 and is not used.
+  https://github.com/facebookincubator/Meta-open-sound/tree/514c926efecdb3c7812bf00eedf8e5c8d61dd681/systems/instruments/meta-piano
+  https://github.com/facebookincubator/Meta-open-sound/blob/514c926efecdb3c7812bf00eedf8e5c8d61dd681/systems/instruments/meta-piano/LICENSE
 
 Statement, not a license:
 - University of Iowa Musical Instrument Samples (Steinway B piano: Evan
-  Mazunik, Michael Cash; horn: Jessica Wiskus). The site says they "may be
-  downloaded and used for any projects, without restrictions". There is no
-  license text, and some files come from pinned GitHub and Hugging Face
-  mirrors (open question). https://theremin.music.uiowa.edu/mis.html
+  Mazunik, Michael Cash; horn: Jessica Wiskus), University of Iowa
+  Electronic Music Studios. Optional download, not the default piano.
+  The site says they "may be downloaded and used for any projects, without
+  restrictions". There is no license text (open question). These
+  recordings are outside the scope of any RSNote commercial license.
+  RSNote downloads them directly from the college site.
+  https://theremin.music.uiowa.edu/mis.html
+  https://theremin.music.uiowa.edu/mispiano.html
 
 Minecraft sounds and textures belong to Mojang and are read from the user's
 own game files. They are not covered by any RSNote license. Resource packs

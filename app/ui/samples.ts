@@ -335,7 +335,7 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
     }
     if (op === 'local' || op === 'import' || op === 'map') {
       input.multiple = op === 'map';
-      input.accept = op === 'local' ? '.wav,.mp3,.ogg,.flac' : op === 'map' ? '.json,.wav,.mp3,.ogg,.flac' : '.zip';
+      input.accept = op === 'local' ? '.wav,.mp3,.ogg,.opus,.flac' : op === 'map' ? '.json,.wav,.mp3,.ogg,.opus,.flac' : '.zip';
       input.value = '';
       return input.click();
     }

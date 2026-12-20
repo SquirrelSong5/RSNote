@@ -37,6 +37,11 @@ async function checkDesktop() {
   assert.equal(audio.data.length, 3600);
   const wav = pcm(audio.data, audio.sampleRate);
   const ogg = await encodeMono(audio.data, audio.sampleRate);
+  // Ogg Opus, as the Meta Piano catalog downloads it. Opus always decodes at 48 kHz.
+  const opus = await decode(read('tone.opus'));
+  assert.equal(opus.sampleRate, 48000);
+  assert.equal(opus.data.length, 7200);
+  audible(opus.data);
   for (const [bytes, rate] of [[read('tone.mp3'), 24000], [read('tone.flac'), 24000], [wav, 24000], [ogg, 44100]] as const) {
     const decoded = await decode(bytes);
     assert.equal(decoded.sampleRate, rate);
@@ -52,7 +57,7 @@ async function checkDesktop() {
   const { files, manifest } = await introFiles(plan, project);
   assert.ok(manifest.stations.length > 0);
   writeFileSync('intro.zip', archive(files));
-  console.log('Packaged desktop lazy import, all five decode paths, encoder and delivery completed.');
+  console.log('Packaged desktop lazy import, all six decode paths, encoder and delivery completed.');
 }
 
 async function checkPackage(dist: string) {
@@ -73,7 +78,7 @@ async function checkPackage(dist: string) {
   assert.ok(!existsSync(join(work, 'app', 'node_modules')), 'Expected bundled desktop dependencies');
   cpSync(join(mac ? resources : dist, 'bin', cliName), cli);
   cpSync(import.meta.filename, join(work, 'probe.ts'));
-  for (const ext of ['mp3', 'flac'])
+  for (const ext of ['mp3', 'flac', 'opus'])
     cpSync(join(import.meta.dirname, 'audio-fixtures', 'tone.' + ext + '.fixture'), join(work, 'tone.' + ext));
   writeFileSync(join(work, 'mixed.rsn'), JSON.stringify({
     format: 'RSNote-prototype-1', project: threeRouteProject(),

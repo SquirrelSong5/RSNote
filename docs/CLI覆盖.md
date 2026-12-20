@@ -53,7 +53,7 @@
 | 体检、适配、原曲处理 | `adapt health/import/fit/ref`。体检探针验证短时大跳的定位、真实前后音及音程。速度和移调见 `adapt --help` |
 | 声部分离与外部转谱 | `stems --stem … --out 声部.wav`，用 `import` 导入外部 MIDI/NBS 或 `edit --ops` 直接写音 |
 | 音色槽与存档资源包 | `voices`，`samples catalog/list/add/rename/remove/original/preview/pack/import/install`。本地 add、original、remove 支持 `--root`，preview 支持 `--midi` 并报告根音、变调半音数与来源类型。仅 install 写入目标世界 |
-| [公共音色](公共音色.md) | `samples catalog --json` 列出逐键录音、层条件、固定版本、许可、来源和 SHA-256。`samples cache --public` 和 `samples add --public` 支持按 `--roots`、`--public-articulation`、`--public-velocity` 选择。用 `samples status --json` 检查已缓存层，Iowa 原档支持 `samples pack/import` 离线无损转移 |
+| [公共音色](公共音色.md) | `samples catalog --json` 列出逐键录音、层条件、固定版本、许可、来源和 SHA-256，默认推荐的 Meta Piano 带 `recommended: true`，离线探针核对它的 352 份录音、CC0 许可和 Iowa 的官网来源与授权说明。`samples cache --public` 和 `samples add --public` 支持按 `--roots`、`--public-articulation`、`--public-velocity` 选择。用 `samples status --json` 检查已缓存层，Iowa 原档支持 `samples pack/import` 离线无损转移 |
 | [民族乐器实录](民族乐器实录.md) | `samples gaps [音色ID]` 查看实录覆盖和缺口，`samples fetch 音色ID --from 源档目录 --out 音色.zip` 核验取次并生成可导入的 ZIP |
 | [Meta Piano](P0实录音源.md) | `samples prepare-meta-piano --root MIDI [--from 原版WAV.zip] --out 音色.zip --json` 按键准备四档原 WAV，单条超过 4 MiB 时拒绝生成。用 `samples import` 离线导入，用 `samples preview --velocity` 核对各档。离线同步验收实际运行参数、错误原档和输出保护探针 |
 | 本地实录层 | `samples map --file 映射.json` 批量导入自有录音与层元数据，`samples list` 列出各层与源时长，`samples preview` 可输入实际音高、力度、奏法和时值，力度默认 0.5，与界面试听和新音符一致，`samples original/remove --sample-key` 精确操作某层，`samples pack/import` 转移原录音。通过 `edit` 持久化音符的 `articulation` 和 `tail.kind=recording`，`export --out 试听.wav` 复用选样 |

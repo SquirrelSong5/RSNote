@@ -1,4 +1,5 @@
 import { publicSounds, type Sample } from '../domain/samples.ts';
+import { recommendedPublicSound } from '../domain/sample-catalog.ts';
 import type { DownloadStatus } from '../native/sample-cache.ts';
 import { publicZones } from '../domain/recorded-public-sound.ts';
 import { optionTags } from './choices.js';
@@ -79,7 +80,7 @@ export function mountDownloads(
       ? '其他乐器在用'
       : '还没用上';
   }
-  function options(key = selected?.key) {
+  function options(key = selected?.key ?? recommendedPublicSound.key) {
     select.innerHTML = optionTags(
       publicSounds.map((item) => {
         const local = index[item.key];

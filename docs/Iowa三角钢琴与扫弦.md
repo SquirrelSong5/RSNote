@@ -26,7 +26,9 @@ University of Iowa Electronic Music Studios 于 2001 年 11 月录制 Steinway &
 
 旧工程和音色 ZIP 若已保存旧镜像的 mf B7 到 MIDI 107，回读仍保留原键位与录音。新下载中，MIDI 106 的 mf 与 MIDI 107 的 mf 使用上表的实测绑定。
 
-ff 来自固定提交的未编辑 AIFF 镜像。mf 与 pp 优先使用固定提交的 Git LFS 镜像，新增的 pp B♭0 与重新绑定的 mf B♭7 使用学院原站。源文件名、MIDI 键位、字节数、时长与 SHA-256 见[逐条目录](../app/domain/sample-recordings-iowa.ts)。[ff 未编辑镜像](https://github.com/daviddeborin/Piano-Sounds-High-Quality-/tree/7d1681616cf67efb7030bbc0b8d384b15359d25a/UNEDITED%20Sounds%20%28aiff%29) · [pp/mf 原档镜像](https://huggingface.co/datasets/sondalex/university-iowa-piano-samples/tree/d07338d0e2752c4ad3ada1c094e1fec5a85abd79/university_iowa)
+自 1.9.13 起，257 条全部从学院原站 `theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/` 直接下载，不再经第三方镜像。这台琴是可选下载，默认推荐的钢琴改为 Meta Piano，见[钢琴音源调研](钢琴音源调研.md)。学院原站单个文件约 50 KB/s，一个键的三档约需 1–3 分钟，下载超时放宽到 15 分钟。界面署名写明学院声明原话，并注明「没有正式许可文本，不在 RSNote 商业授权范围内」。
+
+1.9.12 及更早的工程和音色包把 ff 记为固定提交的未编辑 AIFF 镜像，mf 与 pp 记为固定提交的 Git LFS 镜像。这些原件与学院原站逐字节相同，旧工程照常打开，本机缓存也能直接复用其中内嵌的原件。源文件名、MIDI 键位、字节数、时长与 SHA-256 见[逐条目录](../app/domain/sample-recordings-iowa.ts)。
 
 目录要求明确填 MIDI 键或范围，也可加力度筛选。仅对目录中来源和 SHA-256 匹配的 Iowa AIFF 启用 16 MiB 和 90 秒原件上限。工程音色 Base64 总量和音色 ZIP 导入均仍限 32 MiB。钢琴长录音可按曲目需要挑选按键和力度，或使用独立音色分包。工程、离线试听与音色 ZIP 保留完整原件。结构资源包以原速输出实际用到的单声道 Ogg，完整长度保留。
 

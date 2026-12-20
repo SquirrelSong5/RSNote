@@ -287,20 +287,25 @@ export const iowaSounds: RecordedPublicSound[] = [{
   category: '钢琴',
   provider: university + ' · Evan Mazunik / Michael Cash',
   homepage: archive,
-  license: 'Iowa MIS · free for any project',
-  revision: 'Iowa MIS · 2001-11-05 / 2001-11-27 · originals and pinned mirrors',
+  license: '学院官网声明：可用于任何项目，无限制（may be downloaded and used for any projects, without restrictions）。' +
+    '没有正式许可文本，不在 RSNote 商业授权范围内',
+  revision: 'Iowa MIS · 2001-11-05 / 2001-11-27 · originals from theremin.music.uiowa.edu',
   licenseUrl: 'https://theremin.music.uiowa.edu/mis.html',
   requireRoots: true,
   gaps: ['87 个实录键，257 条。A0 与同琴独立短奏待确认。',
-    '缺 ff 的 A0、B0；缺 mf 的 A0、B♭0、C8；缺 pp 的 A0、C1。部分原档按实际录音音高绑定。'],
-  zones: [
-    ...recordings.map((row) => zone(row, row[1] === 'ff' ? ffMirror : dynamicMirror)),
-    ...rechecked.map((row) => zone(row,
-      row[1] === 'ff' ? ffMirror :
-      row[2] === 'Piano.pp.Bb0.aiff' || row[2] === 'Piano.mf.B7.aiff' ? officialAudio :
-      dynamicMirror)),
-  ],
+    '缺 ff 的 A0、B0；缺 mf 的 A0、B♭0、C8；缺 pp 的 A0、C1。部分原档按实际录音音高绑定。',
+    '直接从学院官网下载，网速较慢，每个键约需 1–3 分钟。'],
+  zones: [...recordings, ...rechecked].map((row) => zone(row, officialAudio)),
 }];
+// Projects and packs from 1.9.12 and earlier name the pinned mirrors as the
+// source. Their bytes are identical to the college files, so keep accepting them.
+const mirrored = [
+  ...recordings.map((row) => zone(row, row[1] === 'ff' ? ffMirror : dynamicMirror)),
+  ...rechecked.map((row) => zone(row,
+    row[1] === 'ff' ? ffMirror :
+    row[2] === 'Piano.pp.Bb0.aiff' || row[2] === 'Piano.mf.B7.aiff' ? officialAudio :
+    dynamicMirror)),
+];
 export const iowaArchiveByteLimit = 16 * 1024 * 1024;
 export const iowaArchiveDurationMs = 90_000;
 // Other catalog modules register their pinned Iowa AIFF zones through the same gate.
@@ -310,7 +315,7 @@ const iowaHosted = p1ExtraSounds.flatMap((sound) =>
 // Earlier projects embedded the mirror's mf B7 file at MIDI 107.
 const oldB7 = rechecked.find(([root, dynamic]) => root === 106 && dynamic === 'mf')!;
 const legacyB7 = { ...zone(oldB7, dynamicMirror), root: 107 };
-const archiveZones = [...iowaSounds.flatMap((sound) => sound.zones), ...iowaHosted, legacyB7];
+const archiveZones = [...iowaSounds.flatMap((sound) => sound.zones), ...mirrored, ...iowaHosted, legacyB7];
 const sizes = new Map(archiveZones.map((item) => [item.sha256, item.bytes]));
 const zones = new Map(archiveZones.map((item) => [item.sha256 + ' ' + item.source, item]));
 

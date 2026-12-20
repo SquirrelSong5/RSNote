@@ -21,6 +21,8 @@ export type RecordedPublicSound = {
   zones: RecordedPublicZone[];
   gaps?: string[];
   requireRoots?: boolean;
+  /** The piano RSNote suggests first in the desktop and the CLI catalog. */
+  recommended?: boolean;
 };
 
 export type PublicSelection = { roots?: string; articulation?: string; velocity?: number };

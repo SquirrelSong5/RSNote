@@ -49,6 +49,16 @@ try {
   await page.click('[data-a=brush]');
   await page.locator('#brush-menu .recorded-voices').waitFor();
   assert.ok(await page.locator('#recorded-voice option').count() > 10);
+  assert.equal(await page.locator('#recorded-voice').inputValue(), 'recorded-meta-piano', '默认推荐 Meta 钢琴');
+  // Electron 的 Chromium 直接解 Ogg Opus，试听和离线渲染不经 Node 解码器。
+  const opusBytes = [...readFileSync(resolve('tests/audio-fixtures/tone.opus.fixture'))];
+  const decoded = await page.evaluate(async (bytes) => {
+    const buffer = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(Uint8Array.from(bytes).buffer);
+    return { rate: buffer.sampleRate, length: buffer.length, peak: Math.max(...buffer.getChannelData(0).map(Math.abs)) };
+  }, opusBytes);
+  assert.equal(decoded.rate, 48000);
+  assert.ok(Math.abs(decoded.length - 7200) <= 1, 'Opus 时长 ' + decoded.length);
+  assert.ok(decoded.peak > 0.05);
   assert.equal(await page.locator('.dfoot [data-a=samples]').innerText(), '录音详情…');
   await page.locator('#brush-menu .recorded-voices').scrollIntoViewIfNeeded();
   await page.locator('dialog[open]').screenshot({ path: join(dir, '选音色-录音乐器.png') });
@@ -67,6 +77,21 @@ try {
   q = await song();
   assert.equal(q.tracks[0].i, 0);
   assert.equal(q.samples?.length ?? 0, 0, '一次撤销回到原样');
+
+  // 自己的 Opus 录音同样一步换上，资源包用单声道 Ogg Vorbis。
+  const own = join(dir, '钟声.opus');
+  writeFileSync(own, readFileSync(resolve('tests/audio-fixtures/tone.opus.fixture')));
+  await page.click('[data-a=brush]');
+  await page.locator('#brush-menu .recorded-voices').waitFor();
+  await page.setInputFiles('#recorded-file', own);
+  await page.locator('dialog').waitFor({ state: 'hidden' });
+  q = await song();
+  assert.equal(q.samples.length, 1);
+  assert.equal(q.samples[0].file, '钟声.opus');
+  assert.equal(Buffer.from(q.samples[0].ogg, 'base64').toString('ascii', 29, 35), 'vorbis');
+  assert.deepEqual(pitches(q, 0), before, '音高不变');
+  await page.keyboard.press('Control+z');
+  assert.equal((await song()).samples?.length ?? 0, 0);
 
   // 显示建造细节记进用户设置，不写进工程。
   assert.equal(await page.locator('#trackList .base-list').count(), 0);

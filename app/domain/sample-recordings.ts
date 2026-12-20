@@ -1,7 +1,7 @@
 // MIDI root (null = one-shot), original filename, SHA-256. The first entry is the default.
 // prettier-ignore
 export const recordings: [string,string,string,"tone"|"vsco"|"vcsl",string,[number|null,string,string][]][] = [
-  ["piano", "钢琴", "键盘", "tone", "samples/piano/", [
+  ["piano", "钢琴 · 旧版 tonejs", "键盘", "tone", "samples/piano/", [
     [66, "Fs4.ogg", "ffb6e03916ff5657418423847ec076d1c00cf1141121626af38dfb47e5da7dc0"],
     [42, "Fs2.ogg", "bddf3997f214157007f25de8e48d54f8c86c5f827e925810f7583e18214e5ddc"],
     [48, "C3.ogg", "853d521b3c2eaaa781e5f49c8d400fae4bd0c5d397ee9358d77b56a075b2e744"],

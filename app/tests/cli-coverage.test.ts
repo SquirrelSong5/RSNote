@@ -638,6 +638,15 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     assert.ok(iowa.zones.every((zone: { sha256: string; source: string }) =>
       /^[a-f0-9]{64}$/.test(zone.sha256) && zone.source.startsWith('https://'),
     ));
+    assert.ok(iowa.zones.every((zone: { source: string }) =>
+      zone.source.startsWith('https://theremin.music.uiowa.edu/')));
+    assert.match(iowa.license, /不在 RSNote 商业授权范围内/);
+    const recommended = catalog.filter((item: { recommended?: boolean }) => item.recommended);
+    assert.deepEqual(recommended.map((item: { key: string; license: string }) => [item.key, item.license]),
+      [['recorded-meta-piano', 'CC0 1.0']]);
+    assert.equal(recommended[0].zones.length, 352);
+    assert.ok(!catalog.find((item: { key: string }) => item.key === 'piano').recommended);
+    run(['samples', 'cache', '--public', 'recorded-meta-piano', '--roots', '20'], /缺少实录/);
     const folk = run(['samples', 'gaps']);
     assert.deepEqual(
       folk.map(({ key, slot, takes }: { key: string; slot: string; takes: number }) => [key, slot, takes]),

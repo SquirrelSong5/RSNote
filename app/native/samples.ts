@@ -12,7 +12,9 @@ import { publicSounds, sourceLimit, validateSamples } from '../domain/samples.ts
 import { hash } from './storage.js';
 import { publicAudio } from './sample-cache.ts';
 import { normalizePublicSound } from '../domain/sample-catalog.ts';
-import { iowaArchiveByteLimit, iowaArchiveDurationMs, iowaArchiveEntry, iowaArchiveSize } from '../domain/sample-recordings-iowa.ts';
+import { iowaArchiveByteLimit, iowaArchiveEntry, iowaArchiveSize } from '../domain/sample-recordings-iowa.ts';
+import { recordingDurationLimit } from '../domain/recording-limits.ts';
+import { audioExtensions, audioFormat, isMonoVorbis } from '../domain/audio-format.ts';
 export { cacheSample, sampleStatus } from './sample-cache.ts';
 const ids = voices.map((v) => v.id);
 const json = (x) => strToU8(JSON.stringify(x, null, 2));
@@ -43,7 +45,7 @@ async function mono(raw: Buffer, decoded?: Awaited<ReturnType<typeof decode>>, k
   const { data, sampleRate } = decoded ?? (await decode(raw));
   if (!decoded && data.length > sampleRate * 15) throw Error('请使用不超过 15 秒的音色单音');
   if (sampleRate < 8000 || sampleRate > 192000) throw Error('采样率须在 8000–192000 Hz 之间');
-  if (raw.toString('ascii', 0, 4) === 'OggS' && raw[39] === 1) {
+  if (isMonoVorbis(raw)) {
     checkOgg(raw);
     return raw;
   }
@@ -89,16 +91,18 @@ export async function makeSample(
   const sha256 = hash(raw);
   const archive = layer && iowaArchiveEntry(sha256, layer.source);
   if (raw.length > (archive?.bytes ?? sourceLimit)) throw Error('音色文件需在 4 MiB 以内');
-  const ext = { RIFF: 'wav', OggS: 'ogg', fLaC: 'flac', FORM: archive && 'aiff' }[raw.toString('ascii', 0, 4)] || 'mp3';
-  if (raw.toString('ascii', 0, 4) === 'FORM' && !archive)
+  const format = audioFormat(raw);
+  if (!format) throw Error('无法解析音频，请使用 WAV、MP3、FLAC、Ogg Vorbis 或 Opus');
+  if (format === 'aiff' && !archive)
     throw Error('AIFF 仅支持目录中已校验的 Iowa 原档');
   // Iowa publishes its 2014 single-note files with the short .aif suffix.
+  // Ogg Opus may be named .opus or .ogg.
   const named = file?.toLowerCase();
-  if (!named?.endsWith('.' + ext) && !(ext === 'aiff' && named?.endsWith('.aif')))
+  if (!audioExtensions[format].some((ext) => named?.endsWith('.' + ext)))
     throw Error('文件扩展名与音频格式不匹配');
   const decoded = layer ? await decode(raw) : undefined;
   const recordedDurationMs = decoded && decoded.data.length * 1000 / decoded.sampleRate;
-  if (recordedDurationMs > (archive ? iowaArchiveDurationMs : 15000))
+  if (recordedDurationMs > recordingDurationLimit(sha256, layer?.source ?? source))
     throw Error('录音层需使用最长 15 秒的完整单音录音');
   const ogg = await mono(raw, decoded, layer ? undefined : key);
   const sample = {

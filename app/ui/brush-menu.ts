@@ -1,6 +1,7 @@
 import { voices } from '../domain/catalog.js';
 import { voice } from '../domain/score.js';
 import { publicSounds, validateSamples, type Sample } from '../domain/samples.ts';
+import { recommendedPublicSound } from '../domain/sample-catalog.ts';
 import { recordingSlot, retargetTrack, trackRoots } from '../domain/voice-slots.ts';
 import { preview, replaceBank } from './audio.js';
 import { btn, dlg, esc, ic, modal, on, tip } from './dom.js';
@@ -59,12 +60,12 @@ export function brushMenu() {
       <section class="recorded-voices"><h4>录音乐器</h4>
         <div class="btn-row"><select id="recorded-voice" aria-label="录音乐器">${optionTags(
           publicSounds.map((item) => [item.key, item.title]),
-          publicSounds[0].key,
+          recommendedPublicSound.key,
         )}</select>
         ${btn({ 'data-recorded': '' }, '用在这条轨', '下载录音并用在本轨，不改其他轨的声音', 'light')}
         ${btn({ 'data-own': '' }, '用自己的录音…', 'WAV、MP3、FLAC 或 Ogg，15 秒、4 MB 以内', 'light')}</div>
         <small role="status" id="recorded-status">会占用一个其他轨没用的原版乐器位，导出时一起给资源包。</small>
-        <input type="file" id="recorded-file" hidden accept=".wav,.mp3,.ogg,.flac">
+        <input type="file" id="recorded-file" hidden accept=".wav,.mp3,.ogg,.opus,.flac">
       </section></div>`,
     null,
   );

@@ -68,7 +68,8 @@ async function read(path: string, item: Sound) {
 function embedded(item: Sound, list: LegacySound[]) {
   for (const sample of list) {
     if (
-      sample?.source !== item.source ||
+      // 1.9.12 and earlier saved Iowa originals with a mirror URL. The bytes are the same.
+      (sample?.source !== item.source && !iowaArchiveEntry(sample?.sha256, sample?.source)) ||
       sample.sha256 !== item.sha256 ||
       typeof sample.original !== 'string' ||
       sample.original.length > Math.ceil(limit(item) / 3) * 4
@@ -133,7 +134,9 @@ export async function sampleStatus(profile: string, list: LegacySound[] = []) {
 async function download(item: Sound) {
   const signedRedirect =
     iowaArchiveEntry(item.sha256, item.source) && new URL(item.source).origin === 'https://huggingface.co';
-  const signal = AbortSignal.timeout(signedRedirect ? 60_000 : 20_000);
+  // The college serves about 50 KB/s per file, and its largest piano notes are 13 MB.
+  const college = new URL(item.source).origin === 'https://theremin.music.uiowa.edu';
+  const signal = AbortSignal.timeout(college ? 900_000 : signedRedirect ? 60_000 : 20_000);
   let res = await fetch(item.source, { signal, redirect: signedRedirect ? 'manual' : 'error' });
   if (signedRedirect && [301, 302, 307, 308].includes(res.status)) {
     const location = res.headers.get('location');

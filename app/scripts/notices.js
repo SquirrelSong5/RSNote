@@ -53,10 +53,13 @@ export function notices(folder) {
     '@audio/decode-mp3',
     '@audio/decode-flac',
     '@audio/decode-vorbis',
+    '@audio/decode-opus',
     'codec-parser',
     'simple-yenc',
     '@eshaz/web-worker',
   ]) {
     copyFileSync(join('node_modules', dep, 'LICENSE'), join(dest, dep.replace('/', '-') + '.txt'));
   }
+  // The Opus decoder bundles libopus compiled to WebAssembly (BSD-3-Clause).
+  copyFileSync('node_modules/@audio/decode-opus/LICENSE.libopus', join(dest, 'libopus.txt'));
 }

@@ -1,6 +1,7 @@
 import { sampleKey, sampleRoot } from './multisample.ts';
 import { validRecordingLayer, type RecordingLayer } from './recording-layers.ts';
-import { iowaArchiveEntry, iowaArchiveDurationMs } from './sample-recordings-iowa.ts';
+import { iowaArchiveEntry } from './sample-recordings-iowa.ts';
+import { recordingDurationLimit } from './recording-limits.ts';
 export type Sample = {
   id: string;
   root?: number;
@@ -64,7 +65,7 @@ export function validateSamples(list: Sample[] | undefined, ids: readonly string
       (s.layer !== undefined &&
         (!validRecordingLayer(s.layer) || s.root === undefined || s.unpitched ||
           !Number.isFinite(s.recordedDurationMs) || s.recordedDurationMs <= 0 ||
-          s.recordedDurationMs > (archive ? iowaArchiveDurationMs : 15000))) ||
+          s.recordedDurationMs > recordingDurationLimit(s.sha256, s.source))) ||
       (archive && (!s.layer || s.root !== archive.root || s.layer.source !== archive.source ||
         !/\.aiff?$/i.test(s.file) || s.original?.length !== Math.ceil(archive.bytes / 3) * 4 ||
         Math.abs(s.recordedDurationMs - archive.recordedDurationMs) > 1)) ||
@@ -72,7 +73,7 @@ export function validateSamples(list: Sample[] | undefined, ids: readonly string
       ![s.name, s.source, s.license, s.file].every(short) ||
       !s.name.trim() ||
       !s.file.trim() ||
-      (!archive && !/\.(wav|flac|ogg|mp3)$/i.test(s.file)) ||
+      (!archive && !/\.(wav|flac|ogg|opus|mp3)$/i.test(s.file)) ||
       /[\\/]/.test(s.file) ||
       !audio(s.original, archive?.bytes) ||
       !audio(s.ogg) ||

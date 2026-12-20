@@ -6,6 +6,7 @@ import { encodeMono, makeSample } from './samples.ts';
 import { instrumentAudio, selectedRecordings } from './sample-cache.ts';
 import { voices } from '../domain/catalog.js';
 import { recordedFilename, type PublicSelection } from '../domain/recorded-public-sound.ts';
+import { isMonoVorbis } from '../domain/audio-format.ts';
 
 export async function makePublicInstrument(
   { key, id, name, roots, articulation, velocity }: SampleInput & PublicSelection,
@@ -50,7 +51,7 @@ export async function makePublicInstrument(
     normalizePublicSound(item.key, data);
     const primary = zone.source === item.source;
     const ogg =
-      raw.toString('ascii', 0, 4) === 'OggS' && raw[39] === 1
+      isMonoVorbis(raw)
         ? raw
         : await encodeMono(data, sampleRate);
     const original = primary ? raw : ogg;

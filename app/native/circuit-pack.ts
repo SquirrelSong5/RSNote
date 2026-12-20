@@ -12,7 +12,7 @@ import { synth } from '../domain/synth.js';
 import { png } from './png.ts';
 import { addCues, archive, checkOgg, encodeMono, packHeader } from './samples.ts';
 import { hash } from './storage.js';
-import { iowaArchiveDurationMs, iowaArchiveEntry } from '../domain/sample-recordings-iowa.ts';
+import { recordingDurationLimit } from '../domain/recording-limits.ts';
 import { releaseVariant } from '../domain/note-timing.ts';
 
 const rate = 44100;
@@ -26,8 +26,7 @@ async function source(i: number, sample?: Sample) {
   const ogg = Buffer.from(sample.ogg, 'base64');
   checkOgg(ogg);
   const { data, sampleRate } = await decode(ogg);
-  const archive = iowaArchiveEntry(sample.sha256, sample.source);
-  const limitSeconds = archive ? iowaArchiveDurationMs / 1000 : 15;
+  const limitSeconds = recordingDurationLimit(sample.sha256, sample.source) / 1000;
   if (sampleRate < 8000 || sampleRate > 192000 || data.length > limitSeconds * sampleRate)
     throw Error('音色采样率或长度无效：' + sample.name);
   if (sample.layer) {

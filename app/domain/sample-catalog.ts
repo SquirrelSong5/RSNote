@@ -1,6 +1,7 @@
 import { recordings } from './sample-recordings.ts';
 import { p0Sounds } from './sample-recordings-p0.ts';
 import { iowaSounds } from './sample-recordings-iowa.ts';
+import { metaPianoSounds } from './sample-recordings-meta.ts';
 import { strumSounds } from './sample-recordings-strums.ts';
 import { p1Sounds } from './sample-recordings-p1.ts';
 import { folkSounds } from './sample-recordings-folk.ts';
@@ -40,6 +41,7 @@ export type PublicSound = {
   licenseUrl?: string;
   gaps?: string[];
   requireRoots?: boolean;
+  recommended?: boolean;
 };
 
 const names = 'C C♯ D D♯ E F F♯ G G♯ A A♯ B'.split(' ');
@@ -96,12 +98,16 @@ export function publicRecording(item: RecordedPublicSound): PublicSound {
 export const publicSounds: PublicSound[] = [
   ...legacyPublicSounds,
   ...p0Sounds.map(publicRecording),
+  ...metaPianoSounds.map(publicRecording),
   ...iowaSounds.map(publicRecording),
   ...strumSounds.map(publicRecording),
   ...p1Sounds.map(publicRecording),
   ...folkSounds.map(publicRecording),
   ...p1ExtraSounds.map(publicRecording),
 ];
+
+// New pickers start here unless the slot already uses another public sound.
+export const recommendedPublicSound = publicSounds.find((item) => item.recommended)!;
 
 export function normalizePublicSound(key: string, data: Float32Array) {
   if (!key?.startsWith('vsco-') && !key?.startsWith('vcsl-') && key !== 'saxophone') return;

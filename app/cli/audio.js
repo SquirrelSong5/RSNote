@@ -4,6 +4,8 @@ import mp3 from '@audio/decode-mp3';
 import wav from '@audio/decode-wav';
 import vorbis from '@audio/decode-vorbis';
 import flac from '@audio/decode-flac';
+import { decodeOggOpus as opus } from '../domain/ogg-opus.ts';
+import { audioFormat } from '../domain/audio-format.ts';
 import { voices } from '../domain/catalog.js';
 import { synth } from '../domain/synth.js';
 import { tmpdir } from 'node:os';
@@ -12,11 +14,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const rate = 32000;
 export async function decode(input) {
-  const format = input.toString('ascii', 0, 4);
-  const decoder = { RIFF: wav, OggS: vorbis, fLaC: flac, FORM: decodeAiff }[format] ?? mp3;
-  const { sampleRate, channelData } = await decoder(new Uint8Array(input));
+  const bytes = new Uint8Array(input);
+  const decoder = { wav, vorbis, opus, flac, aiff: decodeAiff, mp3 }[audioFormat(bytes)];
+  const { sampleRate, channelData } = decoder ? await decoder(bytes) : {};
   if (!sampleRate || !channelData?.[0]?.length)
-    throw Error('无法解析音频，请使用 WAV、MP3、FLAC 或 Ogg Vorbis');
+    throw Error('无法解析音频，请使用 WAV、MP3、FLAC、Ogg Vorbis 或 Opus');
   const data = channelData[0];
   if (channelData.length > 1)
     for (let j = 0; j < data.length; j++) data[j] = (data[j] + channelData[1][j]) * 0.5;
