@@ -1,7 +1,7 @@
 // 「原版可用 / 需资源包」与 GPL 音色提醒：工程标题区、轨头、放进游戏。
 // 隐藏离屏 Electron、临时配置和合成工程。用法：npm run compile 后 node tests/pack-badge-ui.ts
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { blank, clip, keyFor, note, track, uid } from '../domain/score.js';
 import { Drafts } from '../native/storage.js';
@@ -126,6 +126,24 @@ try {
   await hint.waitFor();
   assert.match(await hint.innerText(), /GPL-2\.0.*不建议商用.*全文和版权声明/s);
   await page.screenshot({ path: join(dir, '07-gpl-hover.png'), clip: { x: 0, y: 0, width: 1440, height: 200 } });
+
+  // 6. 导出 WAV：旁边同名写一份署名，写清 TimGM6mb 的 GPL-2.0。
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showSaveDialog = async (...args: any[]) => ({
+      canceled: false,
+      filePath: dir + '/result.' + args.at(-1).filters[0].extensions[0],
+    });
+  }, dir);
+  await page.mouse.move(1000, 18);
+  await page.click('[data-a="menu:0"]');
+  await page.click('#popup [data-a=export]');
+  await page.waitForSelector('dialog[open] #format');
+  await page.click('dialog[open] [type=submit]');
+  await page.waitForFunction(() => /已生成 WAV/.test(document.querySelector('#toast')?.textContent ?? ''));
+  assert.ok(existsSync(join(dir, 'result.wav')));
+  const credits = readFileSync(join(dir, 'result.CREDITS.txt'), 'utf8');
+  assert.match(credits, /潮汐[\s\S]*TimGM6mb[\s\S]*GPL-2\.0/);
+  assert.match(credits, /harp（2 份录音/);
   assert.deepEqual(errors, []);
   console.log('原版标注通过', dir);
 } finally {

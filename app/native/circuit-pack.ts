@@ -1,3 +1,4 @@
+import { creditsText } from '../domain/project-credits.ts';
 import { decode } from '../cli/audio.js';
 import { voices } from '../domain/catalog.js';
 import { selectSample } from '../domain/multisample.ts';
@@ -216,7 +217,7 @@ export async function writeCircuitPack(plan: CircuitPlan, pack?: SamplePack): Pr
     gameVersion, range, soundMode: plan.sounds.soundMode, soundScheme: plan.sounds.soundScheme, mapping,
   });
   entries['CREDITS.txt'] = Buffer.from(
-    [...credits].join('\n') + '\n实录层使用原速 OGG，按刻收音的事件只在谱面终点加 25 ms 线性淡出。旧音色移调按半音变速渲染，最长保留 15 秒。分享前请核对自定义音频授权。',
+    creditsText({ name: plan.name, samples }, ['逐音明细 Per-note details:', ...credits]) + '实录层使用原速 OGG，按刻收音的事件只在谱面终点加 25 ms 线性淡出。旧音色移调按半音变速渲染，最长保留 15 秒。分享前请核对自定义音频授权。',
   );
   return archive(entries);
 }

@@ -181,8 +181,8 @@ async function recover(id) {
     alert(e.message);
   }
 }
-async function output(name, data) {
-  return window.desktop.output(name, new Uint8Array(data));
+async function output(name, data, credits) {
+  return window.desktop.output(name, new Uint8Array(data), credits);
 }
 let saving = false;
 async function save(as = false) {

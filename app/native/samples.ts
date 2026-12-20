@@ -1,3 +1,4 @@
+import { creditsText } from '../domain/project-credits.ts';
 import { midi } from '../domain/pitch.ts';
 import { sampleRoot, selectSample } from '../domain/multisample.ts';
 import { checkCues, cueLimit, cueSound, type Cue, type CueInput } from '../domain/cues.ts';
@@ -232,9 +233,7 @@ export function makePack(
     mapping,
   });
   entries['CREDITS.txt'] = strToU8(
-    list
-      .map((s) => [s.name, s.source, s.license, 'Mono Ogg Vorbis for RSNote'].join('\n'))
-      .join('\n\n'),
+    creditsText({ name, samples }, ['资源包里的录音都转成单声道 Ogg Vorbis。Mono Ogg Vorbis for RSNote.']),
   );
   return archive(entries);
 }

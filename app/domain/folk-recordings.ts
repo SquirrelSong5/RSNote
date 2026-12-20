@@ -109,8 +109,9 @@ export const folkArchives: FolkArchive[] = [
     title: '二胡实录 · Berklee BISA',
     instrument: '二胡',
     slot: 'pling',
-    license: 'CC BY（机构声明，未标版本）',
-    licenseUrl: 'https://remix.berklee.edu/bisa-chinese-erhu/',
+    // 二胡页只写「CC BY License」；BISA 合集页同一句链接到 CC BY 4.0（2026-12-21 核对）。
+    license: 'CC BY 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
     credit: 'Berklee Intersectional Soundbox Archive (BISA) · Yu Chun Chan（演奏）· Josefina Ugarte（录音）· Asher Deverna（编辑）',
     range: [62, 93],
     articulations: {

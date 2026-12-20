@@ -35,7 +35,7 @@ contextBridge.exposeInMainWorld('desktop', {
   accept: (id, digest) => ipcRenderer.invoke('accept', id, digest),
   recent: (removed = false) => ipcRenderer.invoke('recent', removed),
   save: (data, as) => ipcRenderer.invoke('save', data, as),
-  output: (name, data) => ipcRenderer.invoke('output', name, data),
+  output: (name, data, credits) => ipcRenderer.invoke('output', name, data, credits),
   onClose: (fn) => {
     ipcRenderer.on('flush', () => fn());
     ipcRenderer.send('ready');

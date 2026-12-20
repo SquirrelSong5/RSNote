@@ -1,4 +1,5 @@
 import { checkProposal } from '../domain/proposal.js';
+import { creditsText, hasRecordings } from '../domain/project-credits.ts';
 import { validate } from '../domain/validate.js';
 import { startTrial, adjust, startProposal } from './trial.js';
 
@@ -43,7 +44,9 @@ function exportDlg() {
             : ext === 'mid'
               ? writeMidi(ns, state.p)
               : writeNbs(ns, state.p);
-        if (!(await output(state.p.name + '.' + ext, data))) return false;
+        // WAV 听得到工程里的录音，旁边附同名 .CREDITS.txt 署名。
+        const credits = ext === 'wav' && hasRecordings(state.p) ? creditsText(state.p) : undefined;
+        if (!(await output(state.p.name + '.' + ext, data, credits))) return false;
         tip('已生成 ' + ext.toUpperCase() + ' · ' + ns.length + ' 次触发' +
           (warnings.length ? ' · ' + warnings[0] + (warnings.length > 1 ? '，共 ' + warnings.length + ' 类时值差异' : '') : ''));
       } finally {

@@ -1,4 +1,5 @@
 import { packReport } from '../domain/pack-need.ts';
+import { creditsPath, creditsText, hasRecordings } from '../domain/project-credits.ts';
 import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { importData } from './materials.ts';
 import { recordingWarnings } from '../domain/recording-layers.ts';
@@ -312,7 +313,10 @@ export async function workflow(cmd, args, v) {
       play(data, number(v.loops, 1));
       return { played: true, hits: ns.length, ...side, ...(warnings.length && { warnings }) };
     }
-    return { hits: ns.length, ...side, ...writeNew(out, data, dry), ...(warnings.length && { warnings }) };
+    const saved = writeNew(out, data, dry);
+    // WAV 里听得到工程的录音，旁边附一份署名。
+    const credits = ext === '.wav' && !dry && hasRecordings(p) ? writeNew(creditsPath(out), creditsText(p), false).out : undefined;
+    return { hits: ns.length, ...side, ...saved, ...(credits && { credits }), ...(warnings.length && { warnings }) };
   }
   if (cmd === 'new') {
     if(v.template!=='sample') p.buildRange='vanilla';

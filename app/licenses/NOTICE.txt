@@ -60,57 +60,263 @@ Mojang content. Whoever shares or sells work that contains them must follow
 the terms of each source. Details, links and open questions: docs/公共音色.md
 ("授权与变更") and docs/商业授权与第三方内容.md in the source.
 
-Attribution required (CC BY). Keep author, source link, license link and a
-note of changes (RSNote mixes to mono, converts to Ogg Vorbis and may
-normalize the peak):
-- tonejs-instruments, nbrosowsky, CC BY 3.0. Upstream does not say where the
-  recordings come from (open question). Its piano is optional and no longer
-  recommended.
-  https://github.com/nbrosowsky/tonejs-instruments/tree/622c2f1c32c8cfce4158ddc3eb26e518ddef37e5
-- Salamander Grand Piano V3, Alexander Holm, CC BY 3.0 Unported.
-  https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404
-- Greg Sullivan E-Pianos (SFZ mapping by kinwie), CC BY 3.0 Unported.
-  https://github.com/sfzinstruments/GregSullivan.E-Pianos/tree/8c3e581acda3594b553948ff0222d4f84a698376
-- CBFdataset v1.2, Changhong Wang, Emmanouil Benetos, Elaine Chew, CC BY 4.0.
-  https://zenodo.org/records/5744336
-- PipaSet preview v1, Yuancheng Wang, Yuyang Jing, Wei Wei, Dorian Cazau,
-  Olivier Adam, Qiao Wang, CC BY 4.0. https://zenodo.org/records/6760047
-- Berklee BISA Chinese Erhu, Yu Chun Chan (performer), Josefina Ugarte
-  (recording), Asher Deverna (editing). The page says "CC BY" without a
-  version (open question; credit as CC BY 4.0 until confirmed).
-  https://remix.berklee.edu/bisa-chinese-erhu/
+Each entry below lists author, license, source, pinned version, whether
+commercial use is allowed and whether attribution is required. RSNote's
+changes: it keeps the original file in the project and adds a mono Ogg
+Vorbis copy for resource packs; older catalog sounds are mixed to mono and
+may be peak-normalized. Exports carry a CREDITS.txt for the sounds used.
 
-No attribution required (CC0 1.0); credit is appreciated:
-- Versilian Studios: VSCO 2 CE (Sam Gossner, Simon Dalzell) and VCSL.
-  https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
-  https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
-- Versilian Studios and Karoryfer Samples: Osiris Piano and Virtuosity
-  Drums (Austin McMahon). Karoryfer Samples: Black And Blue Basses.
-  https://github.com/sfzinstruments/Osiris_Piano/tree/18c6afccb60cff458edbf7c394571783e074e1e9
-  https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc
-  https://github.com/sfzinstruments/karoryfer.black-and-blue-basses/tree/6e7d674cdb41be7a54dbccb15472401ad01099b9
-- Jeff Learman, Martin HD28 (Discord SFZ GM Bank; CC0 stated in the .sfz
-  file header).
-- FreePats synth recordings; Joseph Sardin (BigSoundBank); Freesound users
-  spitefuloctopus, FenrirFangs, Modular Samples and nanliu_music.
-- Meta Piano v1.0.0, Meta Platforms, Inc. RSNote's recommended piano.
-  Per-key Ogg Opus files (88 keys, 4 velocity layers, 352 files) from the
-  official facebookincubator/Meta-open-sound repository at a pinned commit,
-  each checked against the upstream SHA256SUMS. The Oculus Audio Pack in the
-  same repository is CC BY 4.0 and is not used.
-  https://github.com/facebookincubator/Meta-open-sound/tree/514c926efecdb3c7812bf00eedf8e5c8d61dd681/systems/instruments/meta-piano
-  https://github.com/facebookincubator/Meta-open-sound/blob/514c926efecdb3c7812bf00eedf8e5c8d61dd681/systems/instruments/meta-piano/LICENSE
+<!-- 以下由 node scripts/write-notice.ts 按 domain/sound-credits.ts 生成，勿手改 -->
 
-Statement, not a license:
-- University of Iowa Musical Instrument Samples (Steinway B piano: Evan
-  Mazunik, Michael Cash; horn: Jessica Wiskus), University of Iowa
-  Electronic Music Studios. Optional download, not the default piano.
-  The site says they "may be downloaded and used for any projects, without
-  restrictions". There is no license text (open question). These
-  recordings are outside the scope of any RSNote commercial license.
-  RSNote downloads them directly from the college site.
-  https://theremin.music.uiowa.edu/mis.html
-  https://theremin.music.uiowa.edu/mispiano.html
+需署名 Attribution required:
+- 钢琴 · 旧版 tonejs、大提琴、管风琴、原声吉他、电吉他、尼龙弦吉他
+  作者 Author: Nicholas Brosowsky（nbrosowsky / tonejs-instruments）
+  许可 License: CC BY 3.0 (SPDX: CC-BY-3.0) https://creativecommons.org/licenses/by/3.0/
+  出处 Source: https://github.com/nbrosowsky/tonejs-instruments/tree/622c2f1c32c8cfce4158ddc3eb26e518ddef37e5
+  固定版本 Pinned: 提交 622c2f1c32c8cfce4158ddc3eb26e518ddef37e5
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 需要 required
+  出处不明 Origin unclear: 上游没说录音从哪来 upstream does not say where the recordings come from
+  待确认 Open question: 仓库只写了「Samples: CC-by 3.0」，没说录音从哪来。若转用了别人的录音，这份许可是否有效无法判断
+  改动 Changes: 混为单声道，转 44.1 kHz Ogg Vorbis；VSCO 和 VCSL 按峰值 0.7 归一
+- 三角钢琴 · Yamaha C5
+  作者 Author: Alexander Holm
+  许可 License: CC BY 3.0 Unported (SPDX: CC-BY-3.0) https://creativecommons.org/licenses/by/3.0/
+  出处 Source: https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404
+  固定版本 Pinned: 提交 3382bf9496bba2486f5ab0de55a264d1dfc38404
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 需要 required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 电钢琴 · 柔和 Hohner Pianet T、电钢琴 · 明亮 Yamaha CP80、电钢琴 · 复古 Wurlitzer EP200
+  作者 Author: Greg Sullivan
+  许可 License: CC BY 3.0 Unported (SPDX: CC-BY-3.0) https://creativecommons.org/licenses/by/3.0/
+  出处 Source: https://github.com/sfzinstruments/GregSullivan.E-Pianos/tree/8c3e581acda3594b553948ff0222d4f84a698376
+  固定版本 Pinned: 提交 8c3e581acda3594b553948ff0222d4f84a698376
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 需要 required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 二胡实录 · Berklee BISA（用户自取原档后导入 imported from the user's own copy）
+  作者 Author: Berklee Intersectional Soundbox Archive（BISA）· Yu Chun Chan（演奏）· Josefina Ugarte（录音）· Asher Deverna（编辑）
+  许可 License: CC BY 4.0 (SPDX: CC-BY-4.0) https://creativecommons.org/licenses/by/4.0/
+  出处 Source: https://remix.berklee.edu/bisa-chinese-erhu/
+  固定版本 Pinned: 逐个文件 SHA-256（见目录）
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 需要 required
+  待确认 Open question: 二胡页只写「CC BY License」没写版本；BISA 合集页 remix.berklee.edu/bisa/ 的同一句链接到 CC BY 4.0（2026-12-21 核对），按 4.0 署名
+  改动 Changes: 按音切出完整的单音，不变速、不调增益
+- 笛子实录 · CBFdataset v1.2（用户自取原档后导入 imported from the user's own copy）
+  作者 Author: Changhong Wang、Emmanouil Benetos、Elaine Chew（CBFdataset v1.2）
+  许可 License: CC BY 4.0 (SPDX: CC-BY-4.0) https://creativecommons.org/licenses/by/4.0/
+  出处 Source: https://zenodo.org/records/5744336
+  固定版本 Pinned: Zenodo 5744336 v1.2
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 需要 required
+  改动 Changes: 按音切出完整的单音，不变速、不调增益
+- 琵琶实录 · PipaSet（用户自取原档后导入 imported from the user's own copy）
+  作者 Author: Yuancheng Wang、Yuyang Jing、Wei Wei、Dorian Cazau、Olivier Adam、Qiao Wang（PipaSet preview v1）
+  许可 License: CC BY 4.0 (SPDX: CC-BY-4.0) https://creativecommons.org/licenses/by/4.0/
+  出处 Source: https://zenodo.org/records/6760047
+  固定版本 Pinned: Zenodo 6760047 preview v1
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 需要 required
+  改动 Changes: 按音切出完整的单音，不变速、不调增益
+
+无需署名 No attribution required (CC0 1.0); credit is appreciated:
+- 次中音萨克斯、巴洛克中音竖笛、巴洛克次中音竖笛、陶笛、口琴、弯颈高音萨克斯、民谣竖琴、三弦琴（Strumstick）、越南筝、萨尔泰里琴、羽管键琴、合成键琴、FM电钢琴、卡林巴、姆比拉、手摇音管、颤音琴、刮葫芦、踩镲、棘轮、沙锤、雪橇铃、铃鼓、木块、邦戈鼓、康加鼓、达布卡鼓、小军鼓、通鼓
+  作者 Author: Versilian Studios
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
+  固定版本 Pinned: 提交 c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 混为单声道，转 44.1 kHz Ogg Vorbis；VSCO 和 VCSL 按峰值 0.7 归一
+- 圆号、次中音长号、小号、大号、巴松管、单簧管、双簧管、长笛、短笛、小提琴组·拨奏、小提琴组·拉奏、中提琴组·跳弓、大提琴组·拨奏、低音提琴·拨奏、竖琴、马林巴、木琴、钟琴、铁砧、大鼓、响棒、牛铃、三角铁
+  作者 Author: Versilian Studios
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+  固定版本 Pinned: 提交 440300901dfe9275fd84e0b7763af1f8443ae62e
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 混为单声道，转 44.1 kHz Ogg Vorbis；VSCO 和 VCSL 按峰值 0.7 归一
+- 三角钢琴 · Yamaha C2 弱音踏板
+  作者 Author: Versilian Studios & Karoryfer Samples
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/sfzinstruments/Osiris_Piano/tree/18c6afccb60cff458edbf7c394571783e074e1e9
+  固定版本 Pinned: 提交 18c6afccb60cff458edbf7c394571783e074e1e9
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 三角钢琴 · Steinway B 踏板与无踏板、原声鼓组 · 低通鼓与高通鼓、钟琴
+  作者 Author: Versilian Studios
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
+  固定版本 Pinned: 提交 c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 电贝斯 · 指弹、拨片与短奏
+  作者 Author: Karoryfer Samples
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/sfzinstruments/karoryfer.black-and-blue-basses/tree/6e7d674cdb41be7a54dbccb15472401ad01099b9
+  固定版本 Pinned: 提交 6e7d674cdb41be7a54dbccb15472401ad01099b9
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 原声鼓组 · 底鼓、军鼓与开闭镲
+  作者 Author: Versilian Studios & Karoryfer Samples
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc
+  固定版本 Pinned: 提交 9f04cf9a734527edfbb0a4eee1f674e45bbf71bc
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 原声吉他 · Martin 钢弦单音
+  作者 Author: Jeff Learman
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/sfzinstruments/Discord-SFZ-GM-Bank/tree/7a9c478fe331f94f246d33332f0adedb25bbbe27
+  固定版本 Pinned: 提交 7a9c478fe331f94f246d33332f0adedb25bbbe27
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包。CC0 写在 .sfz 文件头
+- 原声吉他 · C 大三和弦扫弦
+  作者 Author: spitefuloctopus
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://freesound.org/people/spitefuloctopus/sounds/315706/
+  固定版本 Pinned: Freesound 315706 · 2015-07-11 · 逐个文件 SHA-256（见目录）
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 钢琴 · Meta 立式钢琴（推荐）
+  作者 Author: Meta Platforms, Inc.
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/facebookincubator/Meta-open-sound/tree/514c926efecdb3c7812bf00eedf8e5c8d61dd681/systems/instruments/meta-piano
+  固定版本 Pinned: 提交 514c926efecdb3c7812bf00eedf8e5c8d61dd681
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包。同仓库 CC BY 4.0 的 Oculus Audio Pack 不使用
+- 原声吉他 · D 大三和弦掌闷扫弦
+  作者 Author: spitefuloctopus
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://freesound.org/people/spitefuloctopus/sounds/315705/
+  固定版本 Pinned: Freesound 315705 · 2015-07-11 · 逐个文件 SHA-256（见目录）
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 原声吉他 · 六弦齐扫
+  作者 Author: FenrirFangs
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://freesound.org/people/FenrirFangs/sounds/234738/
+  固定版本 Pinned: Freesound 234738 · 2014-04-24 · 逐个文件 SHA-256（见目录）
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 小提琴组·持续颤音、小提琴组·拨奏、中提琴组·持续颤音、中提琴组·拨奏、大提琴组·持续颤音、大提琴组·拨奏、长笛·持续无颤音、长笛·断奏、长笛·表现性颤音
+  作者 Author: Versilian Studios / Sam Gossner & Simon Dalzell
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+  固定版本 Pinned: 提交 440300901dfe9275fd84e0b7763af1f8443ae62e
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 合成主音·Surge
+  作者 Author: FreePats / 快乐爱的小精灵（Surge 软件预录）
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/freepats/synth-bass-lead/tree/426f32da700c42a4071b5061ee3bb2fc92de0680
+  固定版本 Pinned: 提交 426f32da700c42a4071b5061ee3bb2fc92de0680
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 合成铺底·ZynAddSubFX
+  作者 Author: FreePats / 快乐爱的小精灵（ZynAddSubFX 软件预录）
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/freepats/synth-pad-choir/tree/b801f7fc3eee44f575cd480750aea4f6a16a07a9
+  固定版本 Pinned: 提交 b801f7fc3eee44f575cd480750aea4f6a16a07a9
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 合成低音·Dexed Lately Bass
+  作者 Author: FreePats / Yingchun Soul（Dexed 软件预录）
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://github.com/freepats/lately-bass/tree/e27530dec05161ec3b661e86f4feb2065e0675aa
+  固定版本 Pinned: 提交 e27530dec05161ec3b661e86f4feb2065e0675aa
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 八音盒
+  作者 Author: Joseph Sardin
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://bigsoundbank.com/music-box-c-1-s1867.html
+  固定版本 Pinned: BigSoundBank BWF 1865–1879 · 逐个文件 SHA-256（见目录）
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 合成主音·Roland SH-2 Rezzy Saw Vel
+  作者 Author: Modular Samples
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://freesound.org/people/modularsamples/packs/17602/
+  固定版本 Pinned: Freesound pack 17602 · HQ MP3 · 逐个文件 SHA-256（见目录）
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 合成铺底·Oberheim Xpander Sin Pad
+  作者 Author: Modular Samples
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://freesound.org/people/modularsamples/packs/17462/
+  固定版本 Pinned: Freesound pack 17462 · HQ MP3 · 逐个文件 SHA-256（见目录）
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 合成低音·Akai AX80 Velo Bass
+  作者 Author: Modular Samples
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://freesound.org/people/modularsamples/packs/17234/
+  固定版本 Pinned: Freesound pack 17234 · HQ MP3 · 逐个文件 SHA-256（见目录）
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 古筝实录 · nanliu_music（用户自取原档后导入 imported from the user's own copy）
+  作者 Author: nanliu_music（Freesound 847157）
+  许可 License: CC0 1.0 (SPDX: CC0-1.0) https://creativecommons.org/publicdomain/zero/1.0/
+  出处 Source: https://freesound.org/s/847157/
+  固定版本 Pinned: 逐个文件 SHA-256（见目录）
+  可商用 Commercial use: 可以 yes
+  需署名 Attribution: 不需要 not required
+  改动 Changes: 按音切出完整的单音，不变速、不调增益
+
+声明，不是许可证 Statement, not a license:
+- 三角钢琴 · Iowa Steinway B 逐键原档
+  作者 Author: University of Iowa Electronic Music Studios · Evan Mazunik / Michael Cash
+  许可 License: Iowa MIS 声明（可用于任何项目，无限制） https://theremin.music.uiowa.edu/MIS.html
+  出处 Source: https://theremin.music.uiowa.edu/mispiano.html
+  固定版本 Pinned: Iowa MIS · 2001-11-05 / 2001-11-27 · originals from theremin.music.uiowa.edu · 逐个文件 SHA-256（见目录）；2026-12-21 与学院官网逐个核对一致（两个 Iowa 条目共 257 个文件，无 404）
+  可商用 Commercial use: 待确认
+  需署名 Attribution: 不需要 not required
+  待确认 Open question: 没有正式许可文本，只有学院官网一句声明
+  待确认 Open question: 能否用于商业作品以声明为准，未经权利人书面确认，不在 RSNote 商业授权范围内
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+- 圆号·Iowa 逐音 ff
+  作者 Author: University of Iowa Electronic Music Studios · Jessica Wiskus（1997 无回声室录音，2014 逐音版）
+  许可 License: Iowa MIS 声明（可用于任何项目，无限制） https://theremin.music.uiowa.edu/MIS.html
+  出处 Source: https://theremin.music.uiowa.edu/MIS-Pitches-2012/MISHorn2012.html
+  固定版本 Pinned: Iowa MIS Pitches 2014 · Horn ff stereo · 逐个文件 SHA-256（见目录）；2026-12-21 与学院官网逐个核对一致（两个 Iowa 条目共 257 个文件，无 404）
+  可商用 Commercial use: 待确认
+  需署名 Attribution: 不需要 not required
+  待确认 Open question: 没有正式许可文本，只有学院官网一句声明
+  待确认 Open question: 能否用于商业作品以声明为准，未经权利人书面确认，不在 RSNote 商业授权范围内
+  改动 Changes: 工程保留原文件，另存一份单声道 Ogg Vorbis 给资源包
+
+不在目录里 Not in the catalog:
+- TimGM6mb.sf2（只在用户自己的工程里检测并提示 detected and flagged in user projects only）
+  作者 Author: Tim Brechbill（2004）、David Bolton（2010）
+  许可 License: GPL-2.0 (SPDX: GPL-2.0-only) https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+  出处 Source: https://packages.debian.org/source/sid/timgm6mb-soundfont
+  固定版本 Pinned: 本机文件
+  可商用 Commercial use: 待确认
+  需署名 Attribution: 需要 required
+  出处不明 Origin unclear: 上游没说录音从哪来 upstream does not say where the recordings come from
+  待确认 Open question: 作者自述部分录音为自制，其余为公有领域或 GPL，逐条来源说不清
+  改动 Changes: 由用户本机的 sf2 加工后写入工程
+<!-- 生成结束 -->
 
 Minecraft sounds and textures belong to Mojang and are read from the user's
 own game files. They are not covered by any RSNote license. Resource packs

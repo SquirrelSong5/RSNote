@@ -8,6 +8,7 @@ import { voices } from './catalog.js';
 import { hasHeadSkin, headTexture, skinPath } from './head-skin.ts';
 import { circuitNeedsSoundPack, eventUsesHead } from './circuit-sound.ts';
 import { bytes } from './score.js';
+import { creditsText } from './project-credits.ts';
 import formats from './pack-formats.json' with { type: 'json' };
 type Archive = (files: Record<string, Uint8Array>) => Promise<Uint8Array>;
 export async function deliverProject(
@@ -56,7 +57,7 @@ export async function deliverProject(
         })
       : undefined
   );
-  return delivery(plan, q.gameVersion, resource, zip, stage, visibleHeads);
+  return delivery(plan, q.gameVersion, resource, zip, stage, visibleHeads, creditsText(q));
 }
 export async function delivery(
   plan: CircuitPlan,
@@ -65,6 +66,7 @@ export async function delivery(
   zip: Archive,
   stage?: ReturnType<typeof stagePack>,
   visibleHeads?: Uint8Array,
+  credits?: string,
 ) {
   const headBlocks = plan.blocks.filter((b) => b.id === 'player_head');
   const heads = headBlocks.length > 0;
@@ -98,6 +100,7 @@ export async function delivery(
       overlay[skinPath(headTexture(i, plan))] = clear;
     files['transparent-heads.zip'] = await zip(overlay);
   }
+  if (credits) files['CREDITS.txt'] = new TextEncoder().encode(credits);
   files['使用说明.txt'] = new TextEncoder().encode(
     [
       plan.name + ' · Minecraft Java ' + (game ?? '未指定'),

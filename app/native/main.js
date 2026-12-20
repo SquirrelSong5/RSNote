@@ -1,4 +1,5 @@
 import { shell, nativeTheme, app, BrowserWindow, ipcMain, dialog, Menu, session } from 'electron';
+import { creditsPath } from '../domain/project-credits.ts';
 import { join, extname, dirname } from 'node:path';
 import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
@@ -277,7 +278,7 @@ handle('save', async (data, as) => {
   await recordVersion(scope, 'save', text).catch(() => {});
   return true;
 });
-handle('output', async (name, data) => {
+handle('output', async (name, data, credits) => {
   const ext = extname(name).slice(1);
   if (
     !(data instanceof Uint8Array) ||
@@ -299,9 +300,13 @@ handle('output', async (name, data) => {
     ].includes(ext)
   )
     throw Error('导出数据无效');
+  if (credits !== undefined && (ext !== 'wav' || typeof credits !== 'string' || credits.length > 1048576))
+    throw Error('署名数据无效');
   const path = await choose(name, ext);
   if (!path) return false;
   await atomic(path, data);
+  // WAV 里有工程的录音时，旁边同名写一份署名。
+  if (credits) await atomic(creditsPath(path), Buffer.from(credits));
   return true;
 });
 ipcMain.on('ready', (event) => {

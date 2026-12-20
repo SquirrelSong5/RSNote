@@ -162,7 +162,7 @@ rsnote stage edit "混合.rsn" --add --kind light --tick 10 --level 8 --out "舞
 rsnote build bundle "舞台.rsn" --out "演出交付.zip"
 ```
 
-多录音层用 `rsnote samples map "song.rsn" --file "映射.json" --out "多层.rsn"` 导入，每行给 id、root、file、license 和 layer（articulation、velocity 区间、durationMs 区间、source），再用 samples preview 加 --midi、--velocity（默认 0.5，与界面试听和新音符一致）、--articulation、--duration-ms 核对选中的层，缺层会报出音高、力度或时值。公共录音用 samples catalog --json 查看来源、许可和 SHA-256，下载需用户同意联网，再用 samples cache --public 或 samples add --public 按 --roots 选键。
+多录音层用 `rsnote samples map "song.rsn" --file "映射.json" --out "多层.rsn"` 导入，每行给 id、root、file、license 和 layer（articulation、velocity 区间、durationMs 区间、source），再用 samples preview 加 --midi、--velocity（默认 0.5，与界面试听和新音符一致）、--articulation、--duration-ms 核对选中的层，缺层会报出音高、力度或时值。公共录音用 samples catalog --json 查看来源、许可（credit 字段：SPDX、出处、作者、能否商用、要不要署名、固定版本）和 SHA-256，分享或交付前用 samples credits 工程.rsn 取这首的署名，导出的 WAV、资源包和交付包会自动附 CREDITS.txt，下载需用户同意联网，再用 samples cache --public 或 samples add --public 按 --roots 选键。
 
 民族录音用 `samples gaps [音色ID] --json` 核对根音与奏法。四个键是 `folk-erhu`、`folk-dizi`、`folk-guzheng` 和 `folk-pipa`。用 `samples fetch 音色ID --from 源档目录 --out 音色.zip --json` 核验本地取次再打包，用 `samples import` 导入。省略 --from 会请求台账来源，琵琶 RAR 成员需先解出。
 

@@ -57,6 +57,7 @@ function cli(args: string[], env: NodeJS.ProcessEnv, cwd: string, input?: string
     encoding: 'utf8',
     windowsHide: true,
     timeout: 120000,
+    maxBuffer: 16 * 1024 * 1024,
     input,
   });
 }
@@ -645,6 +646,13 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
     assert.deepEqual(recommended.map((item: { key: string; license: string }) => [item.key, item.license]),
       [['recorded-meta-piano', 'CC0 1.0']]);
     assert.equal(recommended[0].zones.length, 352);
+    // 每个条目都带结构化许可字段；tonejs 标出处不明。
+    assert.ok(catalog.every((item: { credit: { license: string; source: string; pinned: string } }) =>
+      item.credit.license && item.credit.source.startsWith('https://') && item.credit.pinned));
+    assert.equal(recommended[0].credit.license, 'CC0-1.0');
+    assert.equal(iowa.credit.license, '声明');
+    assert.equal(iowa.credit.commercial, '待确认');
+    assert.equal(catalog.find((item: { key: string }) => item.key === 'piano').credit.origin, '出处不明');
     assert.ok(!catalog.find((item: { key: string }) => item.key === 'piano').recommended);
     run(['samples', 'cache', '--public', 'recorded-meta-piano', '--roots', '20'], /缺少实录/);
     const folk = run(['samples', 'gaps']);
@@ -699,6 +707,16 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
       f('sa.rsn'),
     );
     assert.equal(run(['samples', 'list', f('sa.rsn')]).length, 1);
+    // 署名：自备音频照抄 --license，导出 WAV 时旁边附同名 .CREDITS.txt。
+    const credits = run(['samples', 'credits', f('sa.rsn')]);
+    assert.deepEqual(credits.credits.map((c: { key: string; voices: string[] }) => [c.key, c.voices]), [['own', ['harp']]]);
+    assert.match(credits.text, /自备音频，RSNote 未核查授权[\s\S]*测试/);
+    assert.equal(run(['samples', 'credits', f('sa.rsn'), '--out', 'sa-credits.txt']).out, f('sa-credits.txt'));
+    assert.match(readFileSync(f('sa-credits.txt'), 'utf8'), /Sound credits/);
+    run(['samples', 'credits', f('sa.rsn'), '--out', 'sa-credits.json'], /\.txt/);
+    const wavCredits = run(['export', f('sa.rsn'), '--out', 'sa.wav']);
+    assert.equal(wavCredits.credits, f('sa.CREDITS.txt'));
+    assert.match(readFileSync(f('sa.CREDITS.txt'), 'utf8'), /测试/);
     // 一步换成录音乐器：b.rsn 只有一条轨，本轨的乐器位没人共用，就地换掉，音高不变。
     const before = run(['inspect', f('b.rsn'), '--track', '1']).notes.map((n: { midi: number }) => n.midi);
     const moved = run(['samples', 'add', 'b.rsn', '--track', '1', '--file', 'tone.wav', '--out', 'strack.rsn']);

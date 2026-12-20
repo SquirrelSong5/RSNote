@@ -1,4 +1,5 @@
 import { writeDiagnostics } from '../domain/write-diagnostics.ts';
+import { creditsPath, creditsText, hasRecordings } from '../domain/project-credits.ts';
 import { activityScope } from './activity.ts';
 import { parseArgs } from 'node:util';
 import { closeSync, fsyncSync, openSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -38,7 +39,7 @@ exact 仅对头颅实录在谱面终点加 25 ms 线性淡出，生成独立声�
 build plan、check、bundle 自动读取工程的收音方式。handoff 输出 RSNote-timing-1 独立时序数据。
 inspect、handoff、render 接受 --sound-scheme vanilla|auto|no-heads|heads|custom|legacy，
 与旧选项 --range 互斥。默认使用已保存的方案和覆盖。
-stop.safe 为 false 表示 stopsound 会误停同一事件的其他声音。render 只写 --out，不播放。`;
+stop.safe 为 false 表示 stopsound 会误停同一事件的其他声音。render 只写 --out，不播放；工程有录音时旁边另写同名 .CREDITS.txt 署名。`;
 
 function tick(value: string | undefined, name: string) {
   if (value === undefined) return undefined;
@@ -195,8 +196,10 @@ export async function run(args: string[]) {
     return { ...write(v.out, JSON.stringify(data, null, 2)), format: data.format, notes: data.notes.length, summary: report.summary };
   }
   const audio = await render(q, report, start);
+  const saved = write(v.out, audio.bytes);
   return {
-    ...write(v.out, audio.bytes),
+    ...saved,
+    ...(hasRecordings(q) && { credits: write(creditsPath(v.out), creditsText(q)).out }),
     release: report.release,
     seconds: audio.seconds,
     recordings: audio.recordings,

@@ -24,8 +24,11 @@ import { render, play } from './audio.js';
 import { voices } from '../domain/catalog.js';
 import { cacheSample, sampleStatus, selectedRecordings } from '../native/sample-cache.ts';
 import { recommendedPublicSound } from '../domain/sample-catalog.ts';
+import { catalogCredit, creditLine } from '../domain/sound-credits.ts';
+import { creditsReport, creditsText } from '../domain/project-credits.ts';
 const recommended = recommendedPublicSound;
 const help = `rsnote samples catalog | list 工程.rsn
+rsnote samples credits 工程.rsn [--out CREDITS.txt]  所用录音的作者、许可、出处和能否商用，导出时附带的就是这份
 rsnote samples usage 工程.rsn [--voice ID]    换声影响，含默认写入该槽的空轨和被裁剪隐藏的音符
 rsnote samples status
 rsnote samples cache --public 音色ID [--roots 60-72|48,52,55-60] [--public-articulation 奏法] [--public-velocity 0.8]
@@ -44,7 +47,7 @@ rsnote samples preview 工程.rsn --voice harp [--midi MIDI] [--velocity 力度]
 rsnote samples pack 工程.rsn --out 音色.zip
 rsnote samples import 工程.rsn --file 音色.zip [--replace] --out 新.rsn
 rsnote samples install 工程.rsn --world 存档目录
-用 --json 查目录、缺口或取包校验结果。民族音色 ID 为 folk-erhu、folk-dizi、folk-guzheng、folk-pipa。
+用 --json 查目录、缺口或取包校验结果；目录每项带 credit（许可证 SPDX 或「声明」、出处、作者、能否商用、要不要署名、固定版本）。民族音色 ID 为 folk-erhu、folk-dizi、folk-guzheng、folk-pipa。
 推荐钢琴是 ${recommended.key}（${recommended.title.replace(/（推荐）$/, '')}，${recommended.license}）：88 键逐键 Opus 原录音，每键四档力度。
 不给 --roots 时只取这个乐器位（或 --track 那条轨）已写到的键，空的取 55-72；键多到放不下时只留写到的力度层。
 Iowa 三角钢琴 recorded-iowa-steinway-b 可选，直接从学院官网下载，只有「可用于任何项目」的声明，不在 RSNote 商业授权范围内。旧版 tonejs 钢琴 piano 仍可选。
@@ -61,6 +64,7 @@ const options = {
   'prepare-meta-piano': ['root', 'from', 'out'],
   list: [],
   usage: ['voice'],
+  credits: ['out'],
   add: [...save, 'voice', 'track', 'name', 'file', ...publicSelection, 'replace', 'license', 'root'],
   map: [...save, 'file', 'replace'],
   remove: [...save, 'voice', 'root', 'sample-key'],
@@ -142,7 +146,11 @@ export async function run(args: string[]) {
   const count = ['catalog', 'status', 'cache', 'prepare-meta-piano'].includes(op) ? 0 : 1;
   if (positionals.length !== count && !(op === 'gaps' && positionals.length === 0))
     throw Error('参数数量错误');
-  if (op === 'catalog') return publicSounds;
+  if (op === 'catalog')
+    return publicSounds.map((item) => {
+      const credit = catalogCredit(item);
+      return { ...item, creditLine: creditLine(credit), credit };
+    });
   if (op === 'status') return sampleStatus(profile);
   if (op === 'prepare-meta-piano') {
     const { prepareMetaPiano } = await import('./meta-piano.ts');
@@ -173,6 +181,12 @@ export async function run(args: string[]) {
     dry = !!v['dry-run'];
   if (v.revision !== undefined && v.revision !== p.revision) throw Error('工程版本已变化');
   if (op === 'list') return sampleInfo(list);
+  if (op === 'credits') {
+    const credits = creditsReport(p);
+    if (v.out === undefined) return { credits, text: creditsText(p) };
+    if (!/\.txt$/i.test(v.out)) throw Error('请指定 .txt 文件');
+    return { credits, ...writeNew(v.out, creditsText(p), false) };
+  }
   if (op === 'usage') return { revision: p.revision, slots: usage(p.tracks, list, v.voice) };
   if (op === 'pack' || op === 'install') {
     if (op === 'pack' && list.some((s) => s.layer)) {

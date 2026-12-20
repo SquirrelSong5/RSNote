@@ -1,4 +1,5 @@
 import { choices } from './choices.js';
+import { creditsText, hasRecordings } from '../domain/project-credits.ts';
 import { dlg, modal, onModalClose, tip, esc, tool } from './dom.js';
 import { state } from './session.js';
 import { audioRef, ctx, pause } from './audio.js';
@@ -121,7 +122,7 @@ export function stemsDialog() {
         button('stop').disabled = false;
         status.textContent = `正在循环 · ${label} · ${buf.duration.toFixed(2)} 秒`;
       } else {
-        const ok = await output(p.name + '-' + key + '.wav', stemWave(pcm));
+        const ok = await output(p.name + '-' + key + '.wav', stemWave(pcm), key !== 'original' && hasRecordings(p) ? creditsText(p) : undefined);
         status.textContent = ok ? '已导出单声道 WAV · ' + label : '已取消导出';
       }
     } catch (e) {

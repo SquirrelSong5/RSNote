@@ -1,5 +1,6 @@
 import { publicSounds, type Sample } from '../domain/samples.ts';
 import { recommendedPublicSound } from '../domain/sample-catalog.ts';
+import { catalogCredit, creditLine } from '../domain/sound-credits.ts';
 import type { DownloadStatus } from '../native/sample-cache.ts';
 import { publicZones } from '../domain/recorded-public-sound.ts';
 import { optionTags } from './choices.js';
@@ -167,7 +168,13 @@ export function mountDownloads(
     } else {
       category.textContent = percussion.textContent = item.provider + ' · 1 份录音 · 非定音';
     }
-    panel.querySelector('#sample-credit').textContent = item.license;
+    {
+      // 许可一句话来自结构化字段；悬停看出处、固定版本和待确认的事。
+      const credit = catalogCredit(item);
+      const node = panel.querySelector<HTMLElement>('#sample-credit');
+      node.textContent = creditLine(credit);
+      node.title = [credit.source, '固定版本：' + credit.pinned, ...(credit.pending ?? []).map((x) => '待确认：' + x)].join('\n');
+    }
     let chosen = [];
     let invalid = '';
     if (layered) {

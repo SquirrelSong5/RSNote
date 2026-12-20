@@ -85,14 +85,16 @@ for (const restart of [false, true]) {
     if (!restart) {
       // 没用过公共音色的槽位默认选推荐的 Meta 钢琴，署名写 CC0。
       assert.equal(await page.inputValue('#sample-public'), 'recorded-meta-piano');
-      assert.match(await page.innerText('#sample-credit'), /^CC0 1\.0$/);
+      assert.equal(await page.innerText('#sample-credit'), 'CC0 1.0 · 可商用 · 无需署名');
       assert.match(await page.innerText('#sample-category'), /Meta Platforms.*352 份录音 · 88 键 · MIDI 21–108/);
       await roots.scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(dir, 'recommended.png') });
       await page.selectOption('#sample-public', 'recorded-iowa-steinway-b');
-      assert.match(await page.innerText('#sample-credit'), /不在 RSNote 商业授权范围内/);
+      assert.equal(await page.innerText('#sample-credit'), 'Iowa MIS 声明（可用于任何项目，无限制） · 商用待确认 · 无需署名');
+      assert.match(await page.getAttribute('#sample-credit', 'title') ?? '', /不在 RSNote 商业授权范围内/);
       await page.screenshot({ path: join(dir, 'iowa.png') });
       await page.selectOption('#sample-public', 'piano');
+      assert.match(await page.innerText('#sample-credit'), /^CC BY 3\.0 · 可商用 · 分享时需署名 .* · 出处不明$/);
       await page.locator('#sample-local').filter({ hasText: '本机未下载' }).waitFor();
       assert.match(await page.innerText('#sample-category'), /13 份录音 · MIDI 42–90/);
       assert.match(await page.innerText('#sample-zones'), /根音 MIDI/);
