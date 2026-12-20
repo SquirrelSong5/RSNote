@@ -31,6 +31,8 @@ try {
     await page.screenshot({ path: 'test-output/shots/' + id + '.png', scale: 'css' });
   };
   await page.waitForSelector('[data-a=new]');
+  // [data-a=new] is static HTML; the showcase module fills the title after it loads.
+  await page.locator('.feature h2', { hasText: '山谷来信' }).waitFor();
   assert.equal(await page.locator('.feature h2').innerText(), '山谷来信');
   assert.equal(await page.locator('#entries .entry').count(), 2);
   await app.evaluate(({ dialog, shell }, directory) => {
