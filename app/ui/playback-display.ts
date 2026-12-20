@@ -2,7 +2,9 @@ import { soundSchemes, type SoundEvent, type SoundRoute, type SoundScheme } from
 import type { CircuitIssue } from '../domain/circuit.ts';
 import { base, pitch } from '../domain/score.js';
 import { voices } from '../domain/catalog.js';
-import { btn, ic } from './dom.js';
+import { btn, esc, ic } from './dom.js';
+import { packNeed } from '../domain/pack-need.ts';
+import { licenseNotices } from '../domain/sound-license.ts';
 import { state } from './session.js';
 
 // 游戏声音：主界面只有前两项，其余三项收在「进阶」。.rsn 和 CLI 仍用这五个值。
@@ -43,6 +45,33 @@ export function playbackButton() {
   return btn({ 'data-a': 'playback-plan', 'aria-haspopup': 'dialog' },
     '<span class="mode-label">游戏声音</span>' + name + ic('down', 14),
     '游戏里怎么发声，对比乐谱和游戏里的效果', '', !!state.trial, undefined, '游戏声音 · ' + full);
+}
+
+// 「原版可用 / 需资源包」，放在「游戏声音」按钮后面。悬停或聚焦看原因，点开「游戏声音」。
+export function packBadge() {
+  const status = packNeed(state.p);
+  return btn({ 'data-a': 'pack-status', 'aria-haspopup': 'dialog' },
+    ic(status.needsPack ? 'pack' : 'check', 14) + status.label, status.message,
+    'pack-badge', !!state.trial, undefined, status.message);
+}
+
+// 工程用了 GPL 音色时，在「需资源包」后面加一个提醒。悬停或聚焦看许可和影响，点开录音详情。
+export function licenseBadge() {
+  const [notice] = licenseNotices(state.p);
+  if (!notice) return '';
+  return btn({ 'data-a': 'samples', 'aria-haspopup': 'dialog', id: 'license-notice' },
+    ic('alert', 14) + 'GPL 音色', notice.message + '。' + notice.fix, 'pack-badge', !!state.trial, undefined,
+    notice.message);
+}
+
+// 轨头小图标。整首都原版可用时不加，免得每条轨都多一个记号。
+export function trackPackMark(r: number) {
+  const status = packNeed(state.p);
+  const track = status.tracks[r];
+  if (!status.needsPack || !track) return '';
+  return `<button type="button" class="pack-mark${track.needsPack ? ' needs-pack' : ''}" data-a="pack-status" ` +
+    `data-tip="${esc(track.message)}" aria-label="${esc(track.message)}" aria-haspopup="dialog"${state.trial ? ' disabled' : ''}>` +
+    ic(track.needsPack ? 'pack' : 'check', 13) + '</button>';
 }
 
 export function allocationDisplay(event: SoundEvent) {

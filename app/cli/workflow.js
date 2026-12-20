@@ -1,3 +1,4 @@
+import { packReport } from '../domain/pack-need.ts';
 import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { importData } from './materials.ts';
 import { recordingWarnings } from '../domain/recording-layers.ts';
@@ -98,6 +99,7 @@ function summary({ project: p, view }, start = 0, end = Infinity, r) {
     lyrics: p.lyrics,
     samples: p.samples?.map(({ id, name, file, sha256 }) => ({ id, name, file, sha256 })),
     reference: p.ref?.name ?? null,
+    ...packReport(p),
     range: view.range ?? null,
     view,
     tracks: p.tracks.map((t, j) => ({

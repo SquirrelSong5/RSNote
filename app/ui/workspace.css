@@ -186,6 +186,9 @@ body #roll-parts button small{font:12px var(--mono)}
 #studio.writing #trackList .lane .rail:has(.roll-range) .voice {grid-column:2/-1;margin-right:124px}
 #studio #trackList .lane .rail .voice {min-width:0}
 #studio .lane .chord-line {min-width:0}
+/* 写入行和乐器行叠在同一格，空白处让给下面的提醒和资源包图标。 */
+#studio .lane .chord-line {pointer-events:none}
+#studio .lane .chord-line > * {pointer-events:auto}
 #studio #axis .effects .rail {width:var(--rail);margin-right:0}
 #studio #trackList .lane .rail .base-list .cube {width:14px;height:16px}
 #studio #trackList .lane .rail .instrument {width:100%}

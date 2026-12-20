@@ -50,7 +50,8 @@ try {
   assert.ok(await page.isHidden('#sample-articulation'), 'layer fields stay folded');
   for (const hidden of ['#sample-public', '[data-op=download]', '[data-op=cache]', '#sample-credit'])
     assert.ok(await page.isHidden(hidden), hidden + ' stays in the public catalog fold');
-  assert.match(await page.innerText('#sample-category'), /tonejs-instruments/);
+  // 公共目录先选推荐钢琴 Meta Piano。
+  assert.match(await page.innerText('#sample-category'), /Meta Piano/);
   await page.screenshot({ path: join(dir, 'samples-first.png') });
   await page.click('#sample-detail .disclosure-toggle');
   await page.waitForSelector('#sample-root', { state: 'visible' });

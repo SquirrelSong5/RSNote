@@ -3,6 +3,8 @@ export const icons: Record<string, string> = {
   info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.3',
   layers: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
   alert: 'M12 3 2 21h20L12 3Zm0 6v5m0 3v.1',
+  // 资源包：一个装着声音的箱子。
+  pack: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8M8 10.5l9-5',
   sampleHead: 'M3 6l9-4 9 4v12l-9 4-9-4zM3 6l9 4 9-4M12 10v12M5 11v2m4 0v2',
   arrange: 'M3 4h9v4H3zM15 4h6v4h-6zM7 11h13v3H7zM3 17h12v3H3z',
   more: 'M5 12h.1M12 12h.1M19 12h.1',

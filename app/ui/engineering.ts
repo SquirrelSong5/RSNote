@@ -2,6 +2,8 @@ import { editSpatialLayout } from './spatial-editor.ts';
 import { rangeBar, rangeOutput, outputBank, legacyAssets, recordingLabel, releaseAvailability, releaseLabel } from './engineering-range.ts';
 import { eventsFor, setSoundScheme, type SoundMode, type SoundScheme, type Trigger } from '../domain/sound-plan.ts';
 import { allocationDisplay, pitchIssue } from './playback-display.ts';
+import { packNeed } from '../domain/pack-need.ts';
+import { licenseNotices } from '../domain/sound-license.ts';
 import { locatePlaybackNote } from './playback-locate.ts';
 import { voices } from '../domain/catalog.js';
 import { hasHeadSkin } from '../domain/head-skin.ts';
@@ -142,7 +144,7 @@ function template(q: Project, range: [number, number]) {
       <button data-a="dismiss" aria-label="关闭">${ic('close')}</button>
     </div>
     <div class="eng-summary">
-      <p id="eng-pack-note" role="status"></p>
+      <p id="eng-pack-note" role="status" tabindex="0"></p>
       <p id="eng-problems" hidden><span></span><button type="button" id="eng-problems-open" class="light">去看看</button></p>
       <div id="eng-delivered" hidden></div>
       <p id="eng-summary-msg" role="status"></p>
@@ -287,6 +289,7 @@ export function engineering() {
   if (legacyAssets(q) && draftRange !== 'vanilla') el('format').value = 'bundle';
   let getOutput: ReturnType<typeof outputBank>, getVanilla: ReturnType<typeof outputBank>;
   let heads: Block[], source: Trigger[] = [], needsPack = false;
+  let packStatus: ReturnType<typeof packNeed> | undefined, packDetail = '';
   const timbre = (i:number) => plan.pureVanilla ? voices[i].name : voiceName(i);
   el('layout').value = initial.layout;
   el('routing').value = initial.routing;
@@ -337,6 +340,7 @@ export function engineering() {
     el('more').setAttribute('aria-expanded', String(open));
     el('export').querySelector('span').textContent = open ? '导出' : '导出到游戏';
     el('delivered').hidden = open || !el('delivered').childElementCount;
+    showPackNote();
     // The scene had no size while folded. Frame it once it is laid out.
     if (open) requestAnimationFrame(() => root.isConnected && plan && layer(true));
   }
@@ -379,6 +383,7 @@ export function engineering() {
     rebuild(true);
     if (needsPack) el('format').value = 'bundle';
   };
+  el('format').addEventListener('change', showPackNote);
   legacyChoices.onchange = () => {
     const value = legacyChoices.querySelector<HTMLInputElement>('input:checked').value;
     const modes: Record<string, [CircuitOptions['range'], SoundMode]> = {
@@ -901,6 +906,20 @@ export function engineering() {
         : '';
     target.title = missing.map(label).join('、');
   }
+  // 「原版可用 / 需资源包」和工程标题、轨头同一个判定。只导结构时提醒声音会不一样。
+  const structureOnly = ['litematic', 'schem', 'mcfunction', 'nbt', 'json'];
+  function showPackNote() {
+    const note = el('pack-note');
+    if (!packStatus) return;
+    const bare = needsPack && !simple() && structureOnly.includes(el('format').value);
+    note.innerHTML = ic(needsPack ? 'pack' : 'check', 14) + '<b>' + esc(needsPack ? '需资源包' : '原版可用') + '</b> ' +
+      esc(bare ? '这个格式只有结构，不含资源包，游戏里听起来会不一样。' : packDetail);
+    const [gpl] = licenseNotices(q);
+    if (gpl) note.insertAdjacentHTML('beforeend', '<br>' + ic('alert', 14) + esc(gpl.message + '。' + gpl.fix));
+    note.dataset.tip = packStatus.message;
+    note.setAttribute('aria-label', (needsPack ? '需资源包' : '原版可用') + '。' + (bare ? '这个格式只有结构，不含资源包' : packDetail) +
+      (packStatus.reasons.length ? '　' + packStatus.reasons.map((r) => r.message).join('、') : ''));
+  }
   function rebuild(keepView = false) {
     const previous = keepView ? selection : null;
     const level = el('layer').value;
@@ -928,11 +947,13 @@ export function engineering() {
     const summary = rangeOutput(plan,preview,opts.end);
     needsPack = summary.pack;
     const packNotes = summary.affected.size;
-    el('pack-note').textContent = !needsPack
+    packStatus = packNeed(preview);
+    packDetail = !needsPack
       ? '全部用游戏原声，玩家不用装资源包。'
       : packNotes
         ? '有 ' + packNotes.toLocaleString() + ' 个音需要资源包，玩家装上才能听全。'
         : '声音片段需要资源包，玩家装上才能听全。';
+    showPackNote();
     const pack = el('format').querySelector<HTMLOptionElement>('option[value=pack]');
     pack.hidden = draftScheme ? !needsPack : plan.range === 'vanilla' || (opts.soundMode !== 'legacy' && !needsPack);
     if (pack.hidden && el('format').value === 'pack') el('format').value='bundle';

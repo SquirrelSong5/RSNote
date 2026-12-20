@@ -1,4 +1,4 @@
-import { playbackButton } from './playback-display.ts';
+import { licenseBadge, packBadge, playbackButton } from './playback-display.ts';
 import { zoomMin } from './time-zoom.ts';
 import { ink } from './workspace.js';
 import { instrumentMark, cube, voiceName } from './instruments.js';
@@ -66,6 +66,8 @@ function tools() {
     '<output id="clock"></output>' +
     monitor() +
     playbackButton() +
+    packBadge() +
+    licenseBadge() +
     '<i></i>' +
     editingTools +
     '</div>' +

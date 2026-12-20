@@ -1,3 +1,4 @@
+import { licenseNotices } from '../domain/sound-license.ts';
 import { refreshList } from './project-list.js';
 import { clearSync } from './sync.js';
 import { invite, savedProject } from './repository.js';
@@ -80,6 +81,8 @@ async function enter(q, view = {}, dirty = false, versionFile = '') {
   const rows = $('.trackRows');
   if (rows) rows.scrollTop = 0;
   render(true);
+  const [notice] = licenseNotices(q);
+  if (notice) tip(notice.message + '。悬停「GPL 音色」看影响');
   guideProject();
   autosave();
 }

@@ -1,5 +1,6 @@
 import { prepareBases, baseDisplay, bindBases } from './track-bases.ts';
 import { rangeButton } from './roll-pitch.ts';
+import { trackPackMark } from './playback-display.ts';
 import { buildDetailsShown } from './build-details.ts';
 import { eyeButton, trackColor } from './roll-tracks.ts';
 import { trackRows } from './groups.js';
@@ -55,6 +56,7 @@ function trackHead(r) {
     '<span class="voice"><span>' +
     esc(voiceName(v)) +
     '</span>' +
+    trackPackMark(r) +
     (details ? materials.details : '') +
     materials.warning +
     (mixed ? ' · 混合' : '') +

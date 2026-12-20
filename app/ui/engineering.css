@@ -704,3 +704,12 @@ dialog:has(#engineering.simple) {
 #engineering:not(.simple) :is(#eng-summary-msg, #eng-delivered) {
   display: none;
 }
+/* 「原版可用 / 需资源包」：图标和文字同一行，GPL 提醒另起一行。 */
+#eng-pack-note svg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+#eng-pack-note b {
+  margin-right: 4px;
+}

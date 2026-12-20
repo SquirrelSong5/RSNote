@@ -67,6 +67,8 @@
 .rail .voice .base-warning {flex:none;width:20px;height:20px;min-width:0;padding:0;color:light-dark(#9d370c,#ffb670)}
 .rail .voice .base-warning.base-info {color:inherit}
 .rail .voice:has(.base-warning) .base-list {max-width:54%}
+/* 有资源包图标时，方块列表让出位置，提醒图标始终看得见。 */
+.rail .voice:has(.pack-mark) .base-list {flex:0 1 auto;max-width:none}
 #hint.material-tip {display:block;pointer-events:auto;user-select:text;overflow:auto;overscroll-behavior:contain;width:fit-content;max-width:min(350px,90vw);padding:10px 12px}
 .material-issue {white-space:pre-line;margin:6px 0}
 .material-origin {display:block;font-size:12px;opacity:.8}

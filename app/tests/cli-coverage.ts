@@ -72,6 +72,7 @@ export const uiOnly: Record<string, string> = {
   'domain/community.ts#Note': '类型',
   'domain/community.ts#ancestry': '界面署名链显示，community show 返回完整 community 元数据',
   'domain/materials.ts#Part': '类型',
+  'domain/pack-need.ts#packNeed': 'CLI 经 packReport 返回同一判定：inspect 和 build 各子命令的 pack 字段，探针见 tests/pack-need.test.ts',
   'domain/range-selection.js#alignRange': '框选吸附，CLI 用 --start/--end 直接给范围',
   'domain/range-selection.js#rangeSelection': '框选手势，CLI 用 --track/--start/--end',
   'domain/range-selection.js#trialTransform': '界面试改拖动，CLI 用 propose/apply',

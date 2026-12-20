@@ -1,3 +1,4 @@
+import { packReport } from '../domain/pack-need.ts';
 import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { activityScope } from './activity.ts';
 import { join, resolve, extname } from 'node:path';
@@ -346,7 +347,16 @@ export async function run(args: string[]) {
     return { ...summary(plan), stored, temporary: selection, sounds: plan.sounds ?? null };
   }
   const { plan: p, project } = loadPlan(paths[0], options, selection ? (project) => configureRoutes(project, selection) : undefined),
-    info = summary(p);
+    info = {
+      ...summary(p),
+      // 按这次输出的游戏声音判定，和桌面「放进游戏」同一句。
+      // 清单 .json 没有乐谱，判定不了，不输出。
+      ...('clips' in (project.tracks[0] ?? {}) || !project.tracks.length ? (() => {
+        const q = project as unknown as Parameters<typeof packReport>[0];
+        return packReport({ ...q, buildSoundScheme: p.sounds?.soundScheme ?? q.buildSoundScheme,
+          buildRange: p.range ?? q.buildRange });
+      })() : {}),
+    };
   if (['validate', 'check'].includes(cmd)) return info;
   if (cmd === 'diagnose') {
     const counts = { error: 0, warning: 0, info: 0 };

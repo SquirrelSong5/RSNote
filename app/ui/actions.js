@@ -184,6 +184,7 @@ function act(action, el) {
       return toggleBuildDetails().then(render, (e) => tip(e.message));
     case 'engineering':
       return import('./engineering.ts').then((m) => m.engineering());
+    case 'pack-status':
     case 'playback-plan':
     case 'playback-track':
     case 'playback-selection':
