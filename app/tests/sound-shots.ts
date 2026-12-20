@@ -47,6 +47,9 @@ try {
     await page.keyboard.press('Escape');
     await page.locator('dialog').waitFor({ state: 'hidden' });
     await page.click('[data-a=engineering]');
+    await page.waitForSelector('#engineering');
+    const more = page.locator('#eng-more');
+    if (await more.count() && await more.getAttribute('aria-expanded') !== 'true') await more.click();
     await page.waitForSelector('#eng-scheme');
     await page.waitForTimeout(600);
     await page.locator('.eng-sound').screenshot({ path: join(out, prefix + '-结构编辑器声音.png') });
