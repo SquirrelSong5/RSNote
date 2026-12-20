@@ -848,7 +848,7 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
         writeFileSync(join(dir, range + '-show.json'), JSON.stringify({ ...bundle, out }, null, 2));
       }
     }
-    run(['build', 'bundle', 'b.rsn', '--range', 'vanilla', '--show', 'show-config.json', '--out', 'pure-show.zip'], /纯原版/);
+    run(['build', 'bundle', 'b.rsn', '--range', 'vanilla', '--show', 'show-config.json', '--out', 'pure-show.zip'], /只用游戏原声/);
     assert.ok(!existsSync(f('pure-show.zip')));
 
     probePlaybackCli(run, home);

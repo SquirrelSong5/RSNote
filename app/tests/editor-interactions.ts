@@ -378,6 +378,10 @@ try {
       false,
     );
     assert.equal(await second.getAttribute('tabindex'),'0');
+    // 借用方块列表在「显示建造细节」下才出现。
+    assert.equal(await second.locator('.voice small').count(), 0);
+    await click('menu:2');
+    await click('builddetails');
     for (const part of ['.voice span', '.voice small', '.instrumentMark', '.cube']) {
       await firstName.click();
       assert.equal((await inspect()).focus, 0);
@@ -388,6 +392,8 @@ try {
       assert.ok(await popup.isHidden());
       assert.equal(await p.locator('dialog[open]').count(), 0);
     }
+    await click('menu:2');
+    await click('builddetails');
     await firstName.click();
     await second.locator('.instrument').click({ button: 'right' });
     assert.ok(await change.isVisible());
@@ -411,7 +417,7 @@ try {
       assert.ok(await options.evaluate((b) => b === document.activeElement));
     }
     await firstName.click();
-    await second.locator('.voice small').click({ button: 'right' });
+    await second.locator('.voice span').click({ button: 'right' });
     assert.equal((await inspect()).focus, 1);
     await shot(view + '-context');
     await change.click();

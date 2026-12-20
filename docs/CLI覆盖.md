@@ -40,7 +40,7 @@
 | 新建、打开、另存、恢复 | `new --game 26.1.2`，小样加 `--template sample`。用 `inspect` 读取，写工程用 `--out 新.rsn`。原位修改用 `--in-place --revision`，可用 `history` 查看 32 步历史，`undo`、`redo` 多步切换，`restore` 按版本恢复 |
 | 最近工程 | `projects list [--search 关键词]` 按名称或路径筛选，`projects add 文件.rsn` 登记已有文件，`projects forget 文件ID --confirm` 仅移除记录 |
 | 历史版本 | `projects history 文件.rsn` 列出，`--entry 编号 --out 新.rsn` 另存为新文件 |
-| 放进游戏 | 右下角「放进游戏」打开结构编辑器，默认导出交付包，对应 `build bundle --out 交付.zip`。顶部「只用原声」对应本次生效的 `build bundle --sound-scheme vanilla`，「保存到工程」对应 `build configure --sound-scheme vanilla --out 新.rsn`。桌面新建和小样默认「自动混合」，即 `buildSoundScheme: auto` |
+| 放进游戏 | 右下角「放进游戏」打开结构编辑器，默认导出交付包，对应 `build bundle --out 交付.zip`。顶部「只用游戏原声」对应本次生效的 `build bundle --sound-scheme vanilla`，「保存到工程」对应 `build configure --sound-scheme vanilla --out 新.rsn`。桌面新建和小样默认游戏声音「允许资源包」，即 `buildSoundScheme: auto` |
 | 新手引导 | `desktop guide` 查看任务与进度，指定课程打开引导。引导复用 `edit`、`import`、`adapt health`、`inspect`、`propose`、`play` 及 `build diagnose/tune/listen/bundle` 所覆盖的现有能力 |
 | 完整音高和线路音域 | `import --fit preserve` 默认保留音高，`note.add` 支持 `midi`。用 `build diagnose` 或 `build configure` 搭配 `--range` 检查或保存 `vanilla`、`extended`、`heads` 方案，`build tune` 查底座和调音，`build listen --out 试听.wav` 试听，`build pack` 或 `build bundle` 导出配套资源 |
 | 本机布局库 | `layout library list/show/save/save-as/replace/rename/delete/import/export/map`，跨歌先核对轨序和余轨，`layout preview/apply/clear` 预览、写入独立快照、恢复内置 |
@@ -84,7 +84,7 @@
 | 自由方块与离线世界副本 | `structure schema/inspect/edit/export/world-read/world-write`。CLI 探针覆盖从空白开始、相对坐标、移动清除、带类型 NBT、跨负坐标区块、世界覆盖预览与指纹、授权、写入回读及原世界逐区文件不变。独立 CLI 复用同一探针；源码 CLI 另跑蓝图、实录时序和布局库复用。见[自由结构](命令行.md#自由结构与离线世界副本) |
 | 保存工程布线选项 | `build configure 工程.rsn --routing group --support bricks --layout snake --width 48 --out 新.rsn`，至少一项，可指定 `--revision` |
 | 工程播放方案和覆盖 | `build sound` 返回保存的方案与覆盖、实际分配及诊断。用 `build configure --sound-scheme` 保存方案，`--track` 和 `--notes` 指定目标，`--sound-route` 设置或清除覆盖。工程建造命令可临时覆盖，原谱和输出用 `build listen --source score\|output --out`。时序命令接受临时方案。 |
-| 创作模式与原地试听 | 新建工程和工具栏的模式对应 `build configure --sound-scheme`，本地对比对应 `build listen --source`。 轨头、音符与多选菜单的焦点和定位、滚动到诊断位置、即时扬声器切换是桌面操作。当前窗口的历史可用 `desktop undo/redo`。CLI 用音符 ID 与轨号定址，诊断返回位置，试听可写 WAV，配置副本可回退到原文件，原位批量 edit 可用 undo。 |
+| 游戏声音与原地试听 | 新建工程和工具栏的「游戏声音」（只用游戏原声 / 允许资源包，进阶三项）对应 `build configure --sound-scheme vanilla\|auto\|no-heads\|heads\|custom`，「试听乐谱 / 试听游戏里」对应 `build listen --source score\|output`。「视图 → 显示建造细节」只切换轨头的借用方块列表，建造细节用 `build sound` 读取。 轨头、音符与多选菜单的焦点和定位、滚动到诊断位置、即时扬声器切换是桌面操作。当前窗口的历史可用 `desktop undo/redo`。CLI 用音符 ID 与轨号定址，诊断返回位置，试听可写 WAV，配置副本可回退到原文件，原位批量 edit 可用 undo。 |
 | 校验、诊断、清单和差异 | `build check/diagnose/plan/diff`，`validate` 同 check，`generate` 同 plan。`build supports` 列出可用支撑方块。检查 `valid`、`issues`、实际 `layout` 和 `lanes` |
 | 材料、分层、调音 | `build materials/layers/tune`，可导出 CSV，后两者支持 `--layer Y` |
 | 三维预览、空间试听 | `build preview --out 预览.html`，`build listen --at X,Y,Z --radius 48 --out 试听.wav`，`play`、`spatial` 同 listen。给出 `--out` 时试听只写文件 |

@@ -14,7 +14,7 @@ export function rangeButton(){
     return '';
   }
   const locked=freeProject!==state.p;
-  return btn('rollRange',locked?'原版 25 档':'自由写音',locked?'切换写入音高范围 · 工程播放方案保持':'限制写入音高为当前音色的原版 25 档','roll-range',!!state.trial,!locked);
+  return btn('rollRange',locked?'原版 25 档':'自由写音',locked?'放开写入音高 · 游戏声音不变':'只写原版音域（25 个音）','roll-range',!!state.trial,!locked);
 }
 export function toggleRange(){
  freeProject=freeProject===state.p?undefined:state.p;
@@ -27,7 +27,7 @@ export function writable(k:number){
 }
 export function allowWrite(k:number){
  if(writable(k))return true;
- tip('超出原版音域（25 个音）。点轨头的「原版 25 档」可以放开限制');
+ tip('超出原版音域（25 个音）。要写这个音，在「游戏声音」里选「允许资源包」');
  return false;
 }
 export function tuning(k:number,i:number){

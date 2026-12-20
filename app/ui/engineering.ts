@@ -125,7 +125,7 @@ function template(q: Project, range: [number, number]) {
         <option value="materials">材料表 · .csv</option>
         <option value="tuning">建造与调音 · .csv</option>
       </select>
-      <button id="eng-vanilla" type="button" data-tip="改用游戏自带的声音，听众不用装资源包。点「保存到工程」才会记住">只用原声</button>
+      <button id="eng-vanilla" type="button" data-tip="听众不用装资源包。点「保存到工程」才会记住">只用游戏原声</button>
       <button id="eng-export" class="white">${ic('out')}导出</button>
       <button data-a="dismiss" aria-label="关闭">${ic('close')}</button>
     </div>
@@ -187,7 +187,7 @@ function template(q: Project, range: [number, number]) {
           <output id="eng-clock"></output>
           <input id="eng-time" type="range" aria-label="播放位置">
           <label><input type="checkbox" role="switch" id="eng-follow" checked>跟随</label>
-          <label><input type="checkbox" role="switch" id="eng-space" data-tip="开启时，输出试听会根据音符盒的位置改变左右声道，部分音会随距离变轻。关闭时居中播放。只影响试听。">空间试听</label>
+          <label><input type="checkbox" role="switch" id="eng-space" data-tip="开启时，「游戏里」试听会根据音符盒的位置改变左右声道，部分音会随距离变轻。关闭时居中播放。只影响试听。">空间试听</label>
         </div>
       </div>
       <div class="eng-side">

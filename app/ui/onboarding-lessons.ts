@@ -28,7 +28,7 @@ export type Lesson = { id: string; label: string; group: string; detail: string 
 export const lessons: Lesson[] = [
   { id: 'ref', label: '对照原曲听听像不像', group: '还原一首曲子', detail: '载入原曲，一起听并对齐起点' },
   { id: 'health', label: '找出不像的地方', group: '还原一首曲子', detail: '打开音乐体检，跳到问题处' },
-  { id: 'build', label: '放进游戏', group: '还原一首曲子', detail: '试听游戏效果，导出交付包' },
+  { id: 'build', label: '放进游戏', group: '还原一首曲子', detail: '试听游戏里的效果，导出交付包' },
   { id: 'cli', label: '让 AI 帮我编曲或扒谱', group: '让 AI 帮忙', detail: '看看提示词示例，再选你的 AI 助手' },
   { id: 'voice', label: '换个乐器听听', group: '改得更像', detail: '先试听，再决定是否更换整轨' },
   { id: 'first', label: '补几个音', group: '改得更像', detail: '琴键、落音、播放' },
@@ -37,7 +37,7 @@ export const lessons: Lesson[] = [
   { id: 'mark', label: '给乐段留个标记', group: '整理工程', detail: '在时间尺上标出位置' },
   { id: 'lyrics', label: '让歌词跟着时间走', group: '整理工程', detail: '载入 LRC 并定位到一句' },
   { id: 'quick', label: '随手查常用操作', group: '整理工程', detail: '撤销、保存、框选与快捷键' },
-  { id: 'plain', label: '搭一段无需资源包的线路', group: '游戏里的声音', detail: '试建纯原版，核对音域' },
+  { id: 'plain', label: '搭一段无需资源包的线路', group: '游戏里的声音', detail: '只用游戏原声试建，核对音域' },
 ];
 
 export type Step = {
@@ -72,7 +72,7 @@ const details = (label: string, body: string) =>
 
 export const mixedExplanation = details(
   '游戏原声、借用方块和头颅可以一起用吗？',
-  '<p>可以。创作模式选「自动混合」时，原版音域里的音用游戏原声，超出时借用其他方块，仍不够再放头颅。用到借用方块或头颅时，听众要装配套资源包。</p><p>资源包也能换掉原版方块的声音，方块一样不代表声音一样。这里的切换只是预览，点「保存到工程」才会记住，回到乐谱可以撤销。</p>',
+  '<p>可以。游戏声音选「允许资源包」时，原版音域里的音用游戏原声，超出时借用其他方块，仍不够再放头颅。用到借用方块或头颅时，听众要装配套资源包。</p><p>资源包也能换掉原版方块的声音，方块一样不代表声音一样。这里的切换只是预览，点「保存到工程」才会记住，回到乐谱可以撤销。</p>',
 );
 
 function bands() {
@@ -107,35 +107,35 @@ function issueText(facts: Facts) {
 export const gameSteps: Record<string, Step> = {
   plainChoose: {
     title: '预览无需资源包的线路',
-    copy: '点「纯原版」用游戏自带的声音试建。切换只是预览，不会改谱。',
+    copy: '点「只用游戏原声」试建。切换只是预览，不会改谱。',
     target: targetRange('vanilla'),
     choice: true,
   },
   choose: {
     title: '想在游戏里听什么声音？',
     copy:
-      '先预览再决定。纯原版用游戏自带的声音。音域不够时可以比较资源包扩展音域与头颅独立发声，已有实录则可按需要混用。' +
+      '先预览再决定。「只用游戏原声」不用资源包。音域不够时可以比较资源包扩展音域与头颅独立发声，已有实录则可按需要混用。' +
       mixedExplanation,
     target: ['vanilla', 'extended', 'heads'].map(targetRange).join(','),
     choice: true,
   },
   modernChoose: {
-    title: '用当前的创作模式试建',
+    title: '用当前的游戏声音试建',
     target: '#eng-scheme',
-    copy: '工程已经选好创作模式，可以直接试听，也可以在「创作模式」里试选别的。想看纯原版、资源包扩展音域和头颅的入门示例，选「保持原设置」。切换只是预览，不会改谱。',
+    copy: '工程已经选好游戏声音，可以直接试听，也可以在「游戏声音」里试选别的。切换只是预览，不会改谱。',
   },
   modernPlain: {
     title: '预览无需资源包的线路',
     target: '#eng-scheme',
-    copy: '在「创作模式」里选「纯原版」，或点上方的「只用原声」，只用游戏自带的声音试建。切换只是预览，不会改谱。',
+    copy: '在「游戏声音」里选「只用游戏原声」，或点上方的同名按钮试建。切换只是预览，不会改谱。',
   },
   mixed: {
     title: '试听当前工程的输出',
     target: '#eng-play',
     until: () => present('#eng-play[aria-label=暂停]'),
     copy: (f) =>
-      '<p>点亮起的播放键，听游戏里的效果。自动混合优先用游戏原声，再借用方块，必要时放头颅。自定义可以按音轨或音符指定，每个音落在哪里见「调音」。</p>' +
-      (f.build?.pack ? '<p>这样建需要配套资源包。不想让听众装资源包，点上方的「只用原声」。</p>' : '') +
+      '<p>点亮起的播放键，听游戏里的效果。「允许资源包」时优先用游戏原声，再借用方块，必要时放头颅。每个音落在哪里见「调音」。</p>' +
+      (f.build?.pack ? '<p>这样建需要配套资源包。不想让听众装资源包，点上方的「只用游戏原声」。</p>' : '') +
       issueText(f) +
       mixedExplanation,
   },
@@ -144,7 +144,7 @@ export const gameSteps: Record<string, Step> = {
     target: '#eng-play',
     until: () => present('#eng-play[aria-label=暂停]'),
     copy: (facts) =>
-      '<p>每种原版音色有 25 档。能建造时，点亮起的播放键试听。纯原版交付无需额外声音包。</p>' +
+      '<p>每种乐器有 25 个音高。能建造时，点亮起的播放键试听。只用游戏原声时不用资源包。</p>' +
       issueText(facts) +
       mixedExplanation,
   },
@@ -177,8 +177,8 @@ export const gameSteps: Record<string, Step> = {
       mixedExplanation,
   },
   output: control(
-    '核对输出试听',
-    '「原谱」听当前乐谱和声音片段，「输出试听」模拟游戏里的效果。选「输出试听」后再播放，和游戏里的混音会略有不同。',
+    '核对游戏里的效果',
+    '「乐谱」听当前乐谱和声音片段，「游戏里」模拟游戏里的效果。选「游戏里」后再播放，和游戏里的混音会略有不同。',
     '#eng-listen label:has(input[value=output])',
     () => present('#eng-listen input[value=output]:checked'),
   ),
@@ -273,7 +273,7 @@ export const routes: Record<string, Step[]> = {
       () =>
         '以后从「帮助 → 我想…」单独练习后续操作。' +
         (present('[data-a=playback-plan]')
-          ? '点播放键旁的「创作模式」，可以原地对比原谱和游戏效果。'
+          ? '点播放键旁的「游戏声音」，可以原地对比乐谱和游戏里的效果。'
           : ''),
     ),
   ],
@@ -448,7 +448,7 @@ export const routes: Record<string, Step[]> = {
 };
 export const openStructure = control(
   '打开「放进游戏」',
-  '点右下角的「放进游戏」。引导沿用你打开的工程、创作模式和游戏版本。',
+  '点右下角的「放进游戏」。引导沿用你打开的工程、游戏声音和游戏版本。',
   '#structure-launch [data-a=engineering]',
   () => present('#engineering'),
 );

@@ -76,7 +76,7 @@ for (const restart of [false, true]) {
     assert.equal(rates[0][1], 1);
     assert.equal(rates[1][1], 1);
     assert.ok(Math.abs(rates[2][1] - 2 ** (1 / 12)) < 1e-6);
-    assert.match(await page.innerText('#sample-match'), /变调/);
+    assert.match(await page.innerText('#sample-match'), /录音升 1 个半音/);
     await page.screenshot({ path: join(dir, restart ? 'offline.png' : 'edit.png') });
     await page.keyboard.press('Escape');
     if (!restart) {

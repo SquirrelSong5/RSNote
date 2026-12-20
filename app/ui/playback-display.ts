@@ -5,33 +5,44 @@ import { voices } from '../domain/catalog.js';
 import { btn, ic } from './dom.js';
 import { state } from './session.js';
 
+// 游戏声音：主界面只有前两项，其余三项收在「进阶」。.rsn 和 CLI 仍用这五个值。
 export const schemes: Record<SoundScheme, [string, string]> = {
-  vanilla: ['纯原版', '只用游戏自带的声音，无需资源包。每种乐器能播放 25 个音高。'],
-  auto: ['自动混合', '优先用原声，超出音域时借用其他底座，仍不够再用头颅。'],
-  'no-heads': ['禁用头颅', '保留原声，音域不够时只借底座，音符盒上方留空。'],
-  heads: ['全部头颅', '每个音符盒上放一个头颅，使用资源包播放指定声音。'],
-  custom: ['自定义', '一条音轨可以写主旋律，另一条写伴奏。你可以让它们用不同的方式发声。'],
+  vanilla: ['只用游戏原声', '不用装资源包。每种乐器 25 个音高，超出的音会标出来。'],
+  auto: ['允许资源包', '可以用录音和更宽的音域，导出时一起给资源包。'],
+  'no-heads': ['音符盒上方要留空', '允许资源包，但不放头颅。音域不够时借用其他方块。'],
+  heads: ['每个音都用头颅', '每个音符盒上方放一个头颅，单独指定声音。'],
+  custom: ['按音轨或音符指定', '比如伴奏用游戏原声，主旋律用头颅。'],
 };
+export const legacyScheme = '旧版设置（保持不变）';
+export const advancedSchemes = ['no-heads', 'heads', 'custom'] as const;
+// 主界面的两项：只用游戏原声，或允许资源包（含三个进阶项）。
+export const mainScheme = (scheme?: SoundScheme) => scheme && (scheme === 'vanilla' ? 'vanilla' : 'auto');
 export const routeLabel: Record<SoundRoute, string> = {
   auto: '自动分配', vanilla: '游戏原声', base: '借用方块', head: '头颅',
 };
 export const sourceLabel = { note: '单独设置', track: '跟随音轨', project: '跟随全曲' };
 export const option = (value: string, title: string) => `<option value="${value}">${title}</option>`;
 
-export function schemeOptions(legacy = '保持原设置') {
+export function schemeOptions(legacy = legacyScheme) {
   return option('', legacy) + soundSchemes.map(s => option(s, schemes[s][0])).join('');
 }
 
-export function creationModeOptions() {
-  return soundSchemes.map(s => option(s, schemes[s][0])).join('');
+// 新建工程和「游戏声音」共用的二选一。
+export function soundChoice(name: string, current?: SoundScheme) {
+  const main = mainScheme(current);
+  return `<div class="sound-choice" role="radiogroup" aria-label="游戏声音" id="${name}">${
+    (['vanilla', 'auto'] as const).map(s => `<label><input type="radio" name="${name}" value="${s}"${
+      main === s ? ' checked' : ''}><span><b>${schemes[s][0]}</b><small>${schemes[s][1]}</small></span></label>`).join('')
+  }</div>`;
 }
 
 export function playbackButton() {
   const scheme: SoundScheme | undefined = state.p.buildSoundScheme;
-  const name = scheme ? schemes[scheme][0] : '保持原设置';
+  const name = scheme ? schemes[mainScheme(scheme)][0] : legacyScheme;
+  const full = scheme && scheme !== mainScheme(scheme) ? name + ' · ' + schemes[scheme][0] : name;
   return btn({ 'data-a': 'playback-plan', 'aria-haspopup': 'dialog' },
-    '<span class="mode-label">创作模式</span>' + name + ic('down', 14),
-    '切换创作模式，对比原谱和游戏效果', '', !!state.trial, undefined, '创作模式 · ' + name);
+    '<span class="mode-label">游戏声音</span>' + name + ic('down', 14),
+    '游戏里怎么发声，对比乐谱和游戏里的效果', '', !!state.trial, undefined, '游戏声音 · ' + full);
 }
 
 export function allocationDisplay(event: SoundEvent) {
@@ -52,7 +63,7 @@ export function allocationDisplay(event: SoundEvent) {
 
 export function pitchIssue(issue: CircuitIssue, note?: { i: number; k: number }) {
   if (issue?.code !== 'pitch') return;
-  const solution = '可改用「自动混合」，或在乐谱里调整音高';
+  const solution = '可在「游戏声音」里选「允许资源包」，或在乐谱里调整音高';
   if (!note || !voices[note.i]) return { headline: '这个音超出原版音域', detail: solution };
   const { i, k } = note;
   return {

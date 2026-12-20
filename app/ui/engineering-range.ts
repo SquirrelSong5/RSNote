@@ -46,7 +46,7 @@ export function releaseAvailability(plan: CircuitPlan) {
         (events.some(e => e.event && !e.recording) ? '其他音色沿用原有发声方式。' : ''),
     };
   }
-  const reason = plan.pureVanilla ? '纯原版方案使用原版音色。'
+  const reason = plan.pureVanilla ? '只用游戏原声时用原版音色。'
     : plan.sounds.soundScheme ? '当前范围没有可用的头颅实录。'
     : soundMode === 'legacy' && plan.range === 'heads' ? '采样头颅使用旧式采样或合成音。'
     : soundMode === 'legacy' ? '当前方案使用原版音色或旧式采样。'
@@ -64,10 +64,10 @@ export function rangeBar(q: CircuitProject & { cues?: unknown[]; stage?: unknown
     `<label><input type="radio" name="eng-range" value="${id}" data-tip="${tip}">${title}</label>`;
   return `<div class="eng-sound">
     <div id="eng-range">
-      <label>创作模式<select id="eng-scheme" aria-label="创作模式">${schemeOptions()}</select></label>
+      <label>游戏声音<select id="eng-scheme" aria-label="游戏声音">${schemeOptions('旧版设置')}</select></label>
       ${modeGuideButton('eng-scheme')}
-    <div class="segmented" role="radiogroup" aria-label="保持原设置时的发声方式" id="eng-legacy-range">
-      ${choice('vanilla', '纯原版', '用游戏原版音符盒发声，无需资源包。每种音色只有 25 档调音，超出的音会阻止导出。输出不含工程录音、声音片段和舞台。')}
+    <div class="segmented" role="radiogroup" aria-label="旧版设置的发声方式" id="eng-legacy-range">
+      ${choice('vanilla', '只用游戏原声', '用游戏原版音符盒发声，无需资源包。每种音色只有 25 档调音，超出的音会阻止导出。输出不含工程录音、声音片段和舞台。')}
       ${legacyAssets(q) ? choice('legacy', '工程音色', '沿用工程已有的旧采样和声音片段，有自定义声音时需要资源包。音符盒仍受原版调音和底座数量限制。') : ''}
       ${choice('extended', '资源包扩展音域', '用空闲底座扩展音域，适合音高超出原版调音范围时。需要资源包和 Java 1.16.5 或更新版本。底座不够时会报错，声音可能经过移调或合成。')}
       ${choice('heads', '头颅独立发声', '每次触发用一个头颅发声，占音符盒上方一格。尽量选最近的旧采样，必要时移调，缺采样时用合成音。需要资源包和 Java ' + headSince + ' 或更新版本。')}
@@ -79,8 +79,8 @@ export function rangeBar(q: CircuitProject & { cues?: unknown[]; stage?: unknown
     <label class="eng-hide-heads" hidden><input type="checkbox" role="switch" id="eng-hide-heads" data-tip="在预览和导出的资源包里隐藏头颅。声音不变，头颅仍占音符盒上方一格。交付包内另附可恢复外观的资源包。"><span>隐藏头颅</span></label>
     <button id="eng-closeup" hidden>${ic('zoom')}头颅特写</button>
     <div class="segmented" role="radiogroup" aria-label="试听来源" id="eng-listen">
-      <label><input type="radio" name="eng-listen" value="source" data-tip="听当前范围的原始乐谱和声音片段。按乐谱自己的音色和延音播放，适合和建造后的声音对照。">原谱</label>
-      <label><input type="radio" name="eng-listen" value="output" checked data-tip="按当前建造设置试听，检查音色、补触发和音尾。若建造方案有错误，先看建造提示。试听不会还原游戏内的混音。">输出试听</label>
+      <label><input type="radio" name="eng-listen" value="source" data-tip="听当前范围的乐谱和声音片段，按乐谱自己的音色和延音播放。">乐谱</label>
+      <label><input type="radio" name="eng-listen" value="output" checked data-tip="按当前建造设置听游戏里的效果，检查音色、补敲和音尾。不会还原游戏内的混音。">游戏里</label>
     </div>
     <p id="eng-release-help" aria-live="polite"></p>
   </div>`;

@@ -230,7 +230,7 @@ export function mapSounds(
     if (!own.length) continue;
     const recordings = q.samples?.filter((s) => s.id === voices[i].id);
     if (q.buildRange === 'vanilla' && allSamples?.some((s) => s.id === voices[i].id))
-      report(own[0], 'override', '纯原版不用自定义录音，游戏里的声音会不同', 'warning');
+      report(own[0], 'override', '只用游戏原声时不用自己的录音，游戏里的声音会不同', 'warning');
     else if (recordings?.length) {
       usesRecording = true;
       if (recordings.some((s) => !s.ogg)) report(own[0], 'sample', '自定义录音缺少 OGG 文件');

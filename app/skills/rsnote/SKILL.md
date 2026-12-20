@@ -46,6 +46,17 @@ desktop view 可定位。确需导出未保存内容时用 desktop snapshot --re
 | 最近删除（30 天） | `projects removed`、`projects restore` |
 | 历史版本 | `projects history`，原位修改的 32 步另见 `history`、`undo`、`restore` |
 | 版本号（只给 AI 用） | `revision`，不对用户提 |
+| 游戏声音 · 只用游戏原声 | `--sound-scheme vanilla` |
+| 游戏声音 · 允许资源包（新建默认） | `--sound-scheme auto` |
+| 进阶 · 音符盒上方要留空 | `--sound-scheme no-heads` |
+| 进阶 · 每个音都用头颅 | `--sound-scheme heads` |
+| 进阶 · 按音轨或音符指定 | `--sound-scheme custom`，再用 `--sound-route` |
+| 旧版设置（保持不变） | 没有 `buildSoundScheme`，`--sound-scheme legacy` |
+| 试听乐谱 / 试听游戏里 | `build listen --source score` / `--source output` |
+| 音色 | `track.voice`、`voices` |
+| 建造细节（借用方块、头颅、录音层） | `build sound`、`samples`，只在用户问到建造时提 |
+
+对用户先说左列。「底座」「头颅」「实录层」「槽位」只在用户要建造细节时再讲。
 
 ## 先确认输入和目标
 
@@ -64,7 +75,7 @@ desktop view 可定位。确需导出未保存内容时用 desktop snapshot --re
 
 ## 创作和校验
 
-1. 从空白工程、小样或导入素材开始。新建工程必须指定 --game，先确认用户目标 Java 版本。工程保存游戏版本，未缓存时用合成试听。默认空白有一条轨，按纯原版写音；`--template sample` 的小样和桌面新建工程默认「自动混合」（`buildSoundScheme: auto`）。用 `rsnote voices` 查音色 ID、索引和底座，用 `rsnote schema` 查操作及允许字段。音轨、片段、标记序号从 1 开始，音符字段 i 和触发字段 r 从 0 开始。t 为红石刻（每刻 0.1 秒），note.add 的 midi（0 到 127）和 k（相对乐器调音值）二选一，纯原版要求 k 为 0 到 24，a 为音量 0 到 1。范围含起点不含终点。
+1. 从空白工程、小样或导入素材开始。新建工程必须指定 --game，先确认用户目标 Java 版本。工程保存游戏版本，未缓存时用合成试听。默认空白有一条轨，按纯原版写音；`--template sample` 的小样和桌面新建工程默认游戏声音「允许资源包」（`buildSoundScheme: auto`）。用 `rsnote voices` 查音色 ID、索引和底座，用 `rsnote schema` 查操作及允许字段。音轨、片段、标记序号从 1 开始，音符字段 i 和触发字段 r 从 0 开始。t 为红石刻（每刻 0.1 秒），note.add 的 midi（0 到 127）和 k（相对乐器调音值）二选一，纯原版要求 k 为 0 到 24，a 为音量 0 到 1。范围含起点不含终点。
 2. 用 UTF-8 JSON 数组编排操作，按顺序执行。先加片段再写音，可在同轨逐音指定不同 voice。note.set、note.copy、note.delete 指定 ids 或 start 和 end。shift 移拍，transpose 移调。自然音用 tail 为 null，长音用 kind 为 hold、fade 或 repeat，ticks 为 2 到 6000，轮奏还要指定小于 ticks 的正整数 step。view 的 guide 可选参照轨。轨序或片段变化后重新读取。
 3. 文件编辑先用相同参数和版本号加 --dry-run 预演，确认后去掉 --dry-run 写回。预演不会保存，不能用其返回的版本代替原版本。history 可查最近 32 步，undo 和 redo 可加 --steps，restore --to 可按历史版本恢复。
 4. 试听建议用 propose 生成新 .rsnp，单轨用 --track 加 --shift、--transpose 或 --voice，多轨时间段用 --tracks 1,3 加 --start、--end，逐音修改用 --ops 操作.json（限 note.set、note.add、note.copy、note.delete）。用 play 或 export 加 --proposal 和 --side before|after 对比改前改后。用户决定采用后才用 apply，可用 --only 序号、--tracks 或 --accept-start、--accept-end 部分采纳。过期时重新读谱评估。
@@ -185,7 +196,7 @@ rsnote build export "线路.json" --out "线路.litematic"
 rsnote build bundle "布线.rsn" --out "交付包.zip"
 ```
 
-- 用 `rsnote build --help` 发现工程播放方案，再用 `rsnote build sound "布线.rsn" --json` 查保存的覆盖、实际分配和诊断。用 `build configure --sound-scheme vanilla|auto|no-heads|heads|custom --out 新.rsn` 保存纯原版、自动混合、禁用头颅、全部头颅或自定义。旧工程默认沿用原设置，`--sound-scheme legacy` 回到旧设置。
+- 用 `rsnote build --help` 发现工程播放方案，再用 `rsnote build sound "布线.rsn" --json` 查保存的覆盖、实际分配和诊断。用 `build configure --sound-scheme vanilla|auto|no-heads|heads|custom --out 新.rsn` 保存游戏声音：只用游戏原声、允许资源包，或进阶的音符盒上方要留空、每个音都用头颅、按音轨或音符指定。旧工程默认沿用原设置，`--sound-scheme legacy` 回到旧设置。
 - 拍摄时若要隐藏头颅，确认实际线路含头颅且目标版本支持贴图（1.21.9 起），给 `build pack` 或 `build bundle` 加 `--hide-heads`。主资源包使用透明贴图，头颅仍有碰撞。将交付包中的 `visible-heads.zip` 放在 `resources.zip` 上方可恢复外观。默认显示头颅。
 - 自定义覆盖用 `build configure --track 1 --sound-route base --out 新.rsn` 设整轨，或用 `--notes ID1,ID2 --sound-route head` 设一个或多个音符。ID 取 `inspect 工程.rsn --track 1 --json`。逐音优先于轨道，显式 `auto` 采用自动分配，`clear` 恢复继承。保存前可用 `build sound` 带相同的方案和覆盖选项查看临时结果。
 - 用 `build listen --source score --out 原谱.wav` 检查原谱，用 `--source output --out 输出.wav` 检查实际线路声音。输出试听、diagnose、plan、pack、bundle 和 intro 使用一致的工程方案与临时覆盖。显式旧选项 `--range vanilla|extended|heads` 及 `--sound-mode legacy|recordings|hybrid` 与 `--sound-scheme` 互斥。build pack 只导出配套资源包。片头用 `rsnote build intro "布线.rsn" --out "片头.zip" --json`，回读台号与声音事件。

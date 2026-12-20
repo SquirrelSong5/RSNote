@@ -273,7 +273,7 @@ try {
     const failedSwitch = join(outside, 'failed-switch.rsn');
     cli(['new', '--game', '26.1.2', '--out', failedSwitch]);
     await page.waitForFunction(() => !!document.body.dataset.draftAlert);
-    assert.match(await page.locator('body').getAttribute('data-draft-alert'), /^草稿写入失败，请另存工程/);
+    assert.match(await page.locator('body').getAttribute('data-draft-alert'), /^自动备份失败，请按 Ctrl\+S 保存工程/);
     await opened('CLI 首页打开');
     assert.equal(desktop('status').id, beforeFailure.id);
     assert.ok(existsSync(failedSwitch));

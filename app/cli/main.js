@@ -67,7 +67,7 @@ const help = `RSNote ${manifest.version} · 红石音乐命令行
   rsnote build --help                   布线、校验、材料、分层、调音、空间试听和结构导出
   rsnote build configure 工程.rsn 布线选项 --out 新.rsn [--revision 版本]
   rsnote build sound 工程.rsn --json      查看保存的声音方案、逐轨逐音覆盖和实际分配
-  rsnote build --help                    查看五种方案的设置、覆盖及原谱和输出试听
+  rsnote build --help                    查看游戏声音的设置、覆盖及乐谱和游戏里试听
   rsnote build plan 工程.rsn [布线选项]     生成完整线路，保留可听范围内的延音触发
   rsnote build materials 工程.rsn          查看材料清单
   rsnote build check 工程.rsn [布线选项]   查看 valid、issues 和分线 lanes

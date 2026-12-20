@@ -24,7 +24,7 @@ export async function deliverProject(
   if (hideHeads && (!hasHeadSkin(q.gameVersion) || !plan.blocks.some(b => b.id === 'player_head')))
     throw Error('隐藏头颅需要 Java 1.21.9 或更新版本，且结构中有玩家头颅。');
   if (plan.pureVanilla) {
-    if (performance) throw Error('纯原版交付仅含实体线路，--show 需要扩展底座或头颅');
+    if (performance) throw Error('只用游戏原声时只交付实体线路，--show 需要借用方块或头颅');
     return delivery(plan, q.gameVersion, undefined, zip);
   }
   const used = new Set(plan.blocks
@@ -121,7 +121,7 @@ export async function delivery(
               : '此版本不支持本地头颅贴图，显示默认玩家头颅。',
           ]
         : ['请保持音符盒正上方为空气。']),
-      ...(plan.pureVanilla ? ['纯原版仅交付实体线路，不含自定义音色、人声、音效及舞台事件。'] : []),
+      ...(plan.pureVanilla ? ['只用游戏原声时只交付实体线路，不含自定义音色、人声、音效及舞台事件。'] : []),
       ...(plan.range === 'extended' && overrides.length
         ? [
             '本包会影响世界中使用以下底座音色的所有音符盒：' +

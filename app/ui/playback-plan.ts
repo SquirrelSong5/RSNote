@@ -8,7 +8,7 @@ import { btn, dlg, esc, ic, modal, onModalClose } from './dom.js';
 import { update } from './history.js';
 import { state } from './session.js';
 import { targets } from './selection.js';
-import { allocationDisplay, option, pitchIssue, routeLabel, creationModeOptions, schemeOptions, schemes, sourceLabel } from './playback-display.ts';
+import { advancedSchemes, allocationDisplay, legacyScheme, mainScheme, option, pitchIssue, routeLabel, schemes, soundChoice, sourceLabel } from './playback-display.ts';
 import { locatePlaybackNote } from './playback-locate.ts';
 import { modePreview } from './mode-preview.ts';
 import { bindDisclosures, disclosure, setExpanded } from './disclosure.ts';
@@ -31,13 +31,19 @@ export function playbackPlan(scope?: 'track' | 'selection') {
     `<label>${title}<select id="playback-${kind}" aria-label="${title}">${option('', inherit)}${
       soundRoutes.map(v => option(v, v === 'auto' ? automatic : routeLabel[v])).join('')
     }${option('mixed', '多种发声方式')}</select></label>`;
-  modal('创作模式', `<section class="playback-panel">
-    <div class="mode-choice"><label for="playback-scheme">全曲模式</label><select id="playback-scheme" aria-label="创作模式">${project.buildSoundScheme ? creationModeOptions() : schemeOptions()}</select>
+  const legacy = !project.buildSoundScheme;
+  modal('游戏声音', `<section class="playback-panel">
+    ${soundChoice('playback-main', project.buildSoundScheme)}
+    <p id="playback-legacy" hidden>这个工程用的是旧版设置，声音和以前一样。选上面任一项就改用新设置，可以撤销。</p>
+    ${disclosure('playback-advanced', '进阶', `<div class="mode-choice"><label for="playback-scheme">建造方式</label><select id="playback-scheme">${
+      (legacy ? option('', legacyScheme) : '') +
+      option('vanilla', schemes.vanilla[0]) + option('auto', '自动安排（推荐）') +
+      advancedSchemes.map(s => option(s, schemes[s][0])).join('')}</select>
       ${modeGuideButton('playback-scheme')}</div>
-    <p id="playback-help"></p>
+    <p id="playback-help"></p>`)}
     <div id="playback-audition">
-      ${btn({ id: 'playback-source' }, '试听原谱')}
-      ${btn({ id: 'playback-output' }, '试听游戏效果')}
+      ${btn({ id: 'playback-source' }, '试听乐谱')}
+      ${btn({ id: 'playback-output' }, '试听游戏里')}
     </div>
     <p id="preview-message" role="status"></p>
     <p id="playback-summary" aria-live="polite"></p>
@@ -48,9 +54,9 @@ export function playbackPlan(scope?: 'track' | 'selection') {
           option(String(j), esc('第 ' + (j + 1) + ' 轨 · ' + t.name))).join('')}</select></label>
         <div id="playback-identity"></div>
       </div>
-      ${routeControl('track-route', '这条轨的发声方式', '自动混合（默认）', '自动混合（已指定）')}
+      ${routeControl('track-route', '这条轨的发声方式', '自动安排（默认）', '自动安排（已指定）')}
       <p id="playback-track-hint" aria-live="polite"></p>
-      ${routeControl('note-route', '所选音符', '沿用音轨设置', '自动混合（忽略音轨设置）')}
+      ${routeControl('note-route', '所选音符', '沿用音轨设置', '自动安排（忽略音轨设置）')}
       <p id="playback-inheritance" aria-live="polite"></p>
     </div>
     ${disclosure('playback-details', '每个音的声音', `
@@ -69,6 +75,9 @@ export function playbackPlan(scope?: 'track' | 'selection') {
   const context = controls.querySelector<HTMLElement>('.track-context');
   const choice = context.querySelector('label');
   const scheme = el<HTMLSelectElement>('scheme');
+  const mains = [...panel.querySelectorAll<HTMLInputElement>('input[name=playback-main]')];
+  // 只用游戏原声时没有进阶选项可选，这一项只用来显示当前值。
+  scheme.querySelector<HTMLOptionElement>('option[value=vanilla]').hidden = true;
   const trackPicker = el<HTMLSelectElement>('current-track');
   const trackRoute = el<HTMLSelectElement>('track-route');
   const noteRoute = el<HTMLSelectElement>('note-route');
@@ -119,13 +128,17 @@ export function playbackPlan(scope?: 'track' | 'selection') {
     const map = trackSounds(project);
     const stats = map.stats;
     scheme.value = current ?? '';
+    for (const radio of mains) radio.checked = radio.value === mainScheme(current);
+    el('legacy').hidden = !!current;
     trackPicker.value = String(r);
 
     const hasNotes = project.tracks.some(tr => tr.clips.some(c => c.ns.length));
     const hasAudio = hasNotes || !!project.cues?.length;
-    el('help').textContent = current ? schemes[current][1] : '保持原工程的音域和音色设置。';
+    el('help').textContent = current === 'auto' ? '优先用游戏原声，音域不够时借用其他方块，必要时放头颅。'
+      : current ? schemes[current][1] : '保持原工程的音域和音色设置。';
+    el('advanced-summary').textContent = current && current !== mainScheme(current) ? schemes[current][0] : '';
     el('audition').hidden = !hasAudio;
-    el('summary').textContent = !hasAudio ? current === 'custom' ? '' : '写下第一个音后，就可以对比原谱和游戏效果。'
+    el('summary').textContent = !hasAudio ? current === 'custom' ? '' : '写下第一个音后，就可以对比乐谱和游戏里的效果。'
       : stats ? summary(stats, !!(stats.bases || stats.heads || current !== 'vanilla' && project.cues?.length)) : '';
     const custom = current === 'custom';
     const trackNotes: Row[] = track.clips.flatMap(c => c.ns
@@ -206,11 +219,13 @@ export function playbackPlan(scope?: 'track' | 'selection') {
     el<HTMLButtonElement>('prev').disabled = page === 0;
     el<HTMLButtonElement>('next').disabled = page + 1 >= pages;
   }
-  scheme.onchange = () => {
+  const choose = (value: SoundScheme | null) => {
     setExpanded(el('details'), false);
-    update('更改工程播放方案', () => setSoundScheme(project, (scheme.value || null) as SoundScheme | null));
+    update('更改游戏声音', () => setSoundScheme(project, value));
     draw();
   };
+  scheme.onchange = () => choose((scheme.value || null) as SoundScheme | null);
+  for (const radio of mains) radio.onchange = () => choose(radio.value as SoundScheme);
   trackRoute.onchange = () => {
     update('指定轨道发声方式', () => setSoundRoute(project.tracks[r], (trackRoute.value || null) as SoundRoute | null));
     draw();
@@ -225,7 +240,10 @@ export function playbackPlan(scope?: 'track' | 'selection') {
   el('prev').onclick = () => { page--; draw(); };
   el('next').onclick = () => { page++; draw(); };
   draw();
+  const advanced = (advancedSchemes as readonly string[]).includes(project.buildSoundScheme);
+  setExpanded(el('advanced'), advanced);
   setExpanded(el('details'), !!scope && project.buildSoundScheme !== 'custom');
   (scope === 'track' && !trackRoute.disabled ? trackRoute :
-    scope === 'selection' && !noteRoute.disabled ? noteRoute : scheme).focus();
+    scope === 'selection' && !noteRoute.disabled ? noteRoute
+    : mains.find(m => m.checked) ?? mains[0]).focus();
 }

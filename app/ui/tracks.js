@@ -1,5 +1,6 @@
 import { prepareBases, baseDisplay, bindBases } from './track-bases.ts';
 import { rangeButton } from './roll-pitch.ts';
+import { buildDetailsShown } from './build-details.ts';
 import { eyeButton, trackColor } from './roll-tracks.ts';
 import { trackRows } from './groups.js';
 import { esc, btn, tool, on, ic, $ } from './dom.js';
@@ -32,6 +33,8 @@ export function referenceHead() {
 }
 function trackHead(r) {
   const materials = baseDisplay(r);
+  // 借用方块属于建造细节，默认只留提醒图标。
+  const details = buildDetailsShown();
   const tr = state.p.tracks[r],
     v = tr.i,
     mixed = tr.clips.some((c) => c.ns.some((n) => vis(c, n) && n.i !== v));
@@ -46,13 +49,14 @@ function trackHead(r) {
       : '<span class="index" aria-hidden="true">' + String(r + 1).padStart(2, '0') + '</span>') +
     '<span class="instrument">' +
     instrumentMark(v, 18) +
-    materials.icon +
+    (details ? materials.icon : '') +
     '</span>' +
     trackLabel(tr.name) +
     '<span class="voice"><span>' +
     esc(voiceName(v)) +
     '</span>' +
-    materials.details +
+    (details ? materials.details : '') +
+    materials.warning +
     (mixed ? ' · 混合' : '') +
     '</span></div>' +
     (state.writing ? eyeButton(r) : '') +
@@ -61,7 +65,7 @@ function trackHead(r) {
     btn('options:' + r, ic('more', 16), '音轨选项', 'options') +
     (state.writing ? '<div class="chord-line">' +
       (!state.gallery && state.focus === r ? '<span>'+ic('pen',12)+'写入</span>' : '') +
-      '<output data-chord="'+r+'">—</output>'+(!state.gallery && state.focus === r?rangeButton():'')+'</div>' : '') +
+      '<output data-chord="'+r+'">—</output>'+(!state.gallery && state.focus === r && details?rangeButton():'')+'</div>' : '') +
     '</div>'
   );
 }

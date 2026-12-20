@@ -122,7 +122,7 @@ try {
   await click('#onboarding-offer');
   await stage('0');
   assert.match(await page.locator(guide + ' h2').innerText(), /放进游戏/);
-  assert.match(await page.innerText('#transport [data-a=playback-plan]'), /自动混合/);
+  assert.match(await page.innerText('#transport [data-a=playback-plan]'), /允许资源包/);
   await shot('00-首次引导放进游戏');
   await click(guide + ' [data-guide=close]');
   await page.locator(guide).waitFor({ state: 'hidden' });
@@ -130,21 +130,21 @@ try {
   console.log('新建工程与实际写音');
   await click('#home [data-a=new]');
   await click('#game [data-choice="26.1.2"]');
-  assert.equal(await page.inputValue('#new-mode'), 'auto');
-  assert.equal(await page.locator('#new-mode option').count(), 5);
-  await shot('00-新建创作模式');
-  assert.ok(await page.evaluate(() => Math.abs(document.querySelector('#new-name').getBoundingClientRect().left -
+  // 新建只选游戏声音的两项，进阶项留到「游戏声音」里。
+  assert.equal(await page.locator('input[name=new-mode]:checked').getAttribute('value'), 'auto');
+  assert.deepEqual(await page.locator('#new-mode input').evaluateAll(list =>
+    list.map(input => (input as HTMLInputElement).value)), ['vanilla', 'auto']);
+  await shot('00-新建游戏声音');
+  assert.ok(await page.evaluate(() => Math.abs(document.querySelector('.project-name').getBoundingClientRect().left -
     document.querySelector('#new-mode').getBoundingClientRect().left) < 1));
-  for (const mode of ['heads','vanilla','custom','auto','no-heads']) {
-    await page.selectOption('#new-mode', mode);
-    assert.ok((await page.innerText('#new-mode-hint')).length > 5);
-  }
+  await page.getByRole('radio', { name: /只用游戏原声/ }).check();
+  await page.getByRole('radio', { name: /允许资源包/ }).check();
   await page.locator('#offline').check();
   await click('dialog [type=submit]');
   await page.locator('#grid').waitFor();
   await menu('first');
   await stage('0');
-  assert.match(await page.innerText('#transport [data-a=playback-plan]'), /禁用头颅/);
+  assert.match(await page.innerText('#transport [data-a=playback-plan]'), /允许资源包/);
   await shot('01-真实琴键');
   await page.keyboard.press('Enter');
   await stage('1');
@@ -495,15 +495,15 @@ try {
     await page.keyboard.press('Escape');
     await page.locator('#engineering').waitFor({ state: 'hidden' });
     await click('[data-a=playback-plan]');
-    await page.locator('#playback-scheme').selectOption('auto');
+    await page.getByRole('radio', { name: /允许资源包/ }).check();
     await page.locator('#playback-source').waitFor();
     await page.locator('#playback-output').waitFor();
-    await shot('18-写音创作模式');
+    await shot('18-写音游戏声音');
     for (const side of ['source','output']) {
       await click('#playback-' + side);
       await page.locator('#playback-' + side + '[aria-pressed=true]').waitFor();
       assert.equal(await page.isVisible('#engineering'), false);
-      assert.equal(await page.isVisible('#playback-scheme'), true);
+      assert.equal(await page.isVisible('#playback-main'), true);
     }
     await page.keyboard.press('Escape');
     await page.locator('.playback-panel').waitFor({ state: 'hidden' });
@@ -514,7 +514,7 @@ try {
     assert.equal(await page.locator('#eng-legacy-range').isVisible(), false);
     await click(guide + ' [data-guide=mixed]');
     await stage('mixed');
-    await shot('19-沿用当前自动混合');
+    await shot('19-沿用当前允许资源包');
     assert.match(await page.locator(guide + ' h2').innerText(), /当前工程的输出/);
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');

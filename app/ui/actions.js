@@ -1,6 +1,7 @@
 import {toggleOverview,addMenu,newGroup,addTo,newMark} from './track-controls.ts';
 import { toggleVisibility, toggleFocus, focusLabel } from './roll-tracks.ts';
 import { effectsLaneShown, toggleEffectsLane } from './show-lanes.ts';
+import { buildDetailsShown, toggleBuildDetails } from './build-details.ts';
 import { toggleRange } from './roll-pitch.ts';
 import { fitCommand, healthCommand, selectionMenu } from './adapt-context.ts';
 import { trackMenu, trackMenuKey } from './track-menu.ts';
@@ -103,6 +104,7 @@ function menus(j, el) {
       null,
       ['isolate', focusLabel(), '', !state.writing || state.p.tracks.length < 2 || state.gallery],
       ['fxlane', effectsLaneShown() ? '隐藏特效轨' : '显示特效轨'],
+      ['builddetails', buildDetailsShown() ? '隐藏建造细节' : '显示建造细节'],
       ['collapse', state.collapsed ? '显示参考区与特效' : '折叠参考区与特效'],
       null,
       ['beat', state.beat ? '时间线改用红石刻' : '时间线改用节拍'],
@@ -120,7 +122,7 @@ function menus(j, el) {
       ['about', '关于 RSNote'],
     ],
     [
-      ['playback-plan', '创作模式…', '', !!state.trial],
+      ['playback-plan', '游戏声音…', '', !!state.trial],
       healthCommand,
       null,
       ['instrument:' + state.focus, '更换当前轨音色…'],
@@ -177,6 +179,9 @@ function act(action, el) {
       return toggleFocus();
     case 'fxlane':
       return toggleEffectsLane();
+    case 'builddetails':
+      toggleBuildDetails();
+      break;
     case 'engineering':
       return import('./engineering.ts').then((m) => m.engineering());
     case 'playback-plan':
@@ -219,7 +224,7 @@ function act(action, el) {
       return createProject({ ...blank(), buildSoundScheme: 'auto' });
     case 'sample': {
       const z = clamp(Math.floor((innerWidth - 310) / 120), 7, 24);
-      // Same creation mode as a new project, so the sample never opens on 「保持原设置」.
+      // Same game sound setting as a new project, so the sample never opens on the legacy setting.
       return enter({ ...sampleProject(), gameVersion: '26.1.2', buildSoundScheme: 'auto' }, { z });
     }
     case 'recent':

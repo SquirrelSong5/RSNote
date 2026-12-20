@@ -92,7 +92,7 @@ try {
   const aligned = (a: { y: number }, b: { y: number }) => assert.ok(Math.abs(a.y - b.y) <= 1, `${a.y} vs ${b.y}`);
   await open();
   assert.equal(await release.count(), 0);
-  assert.match(await help.innerText(), /纯原版方案/);
+  assert.match(await help.innerText(), /只用游戏原声时/);
   for (const [mode, wording] of [
     ['vanilla', /无需资源包.*25 档/],
     ['extended', /空闲底座.*资源包.*移调或合成/],
@@ -106,11 +106,11 @@ try {
     assert.equal(await p.locator(label + ' input').getAttribute('aria-describedby'), 'hint');
   }
   await verifyTooltip('#eng-mode', /额外敲击.*每个音符开头敲一次/);
-  await verifyTooltip('#eng-listen label:has([value=source])', /原始乐谱.*自己的音色/);
+  await verifyTooltip('#eng-listen label:has([value=source])', /乐谱.*自己的音色/);
   await p.locator('#eng-listen label:has([value=source])').click();
   assert.equal(await p.locator('#eng-space').isDisabled(), true);
   await tooltip.waitFor({ state: 'hidden' });
-  await verifyTooltip('#eng-listen label:has([value=output])', /当前建造设置.*建造提示/);
+  await verifyTooltip('#eng-listen label:has([value=output])', /当前建造设置.*游戏里/);
   await p.locator('#eng-listen label:has([value=output])').click();
   assert.equal(await p.locator('#eng-space').isEnabled(), true);
   await verifyTooltip('label:has(#eng-space)', /左右声道.*距离变轻.*居中播放/);
@@ -168,7 +168,7 @@ try {
   assert.equal(await release.isChecked(), false);
   await p.keyboard.press('Escape');
   await open();
-  assert.match(await help.innerText(), /纯原版方案/);
+  assert.match(await help.innerText(), /只用游戏原声时/);
   await choose('recording-heads');
   assert.equal(await release.isChecked(), false);
   assert.equal(await p.locator('#eng-issues').getByText(/录音时长与谱面不同/).count(),1);

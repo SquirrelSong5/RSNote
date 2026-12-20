@@ -256,7 +256,9 @@ const headVisibility = `<div class="head-visibility">
   <p>Java 1.21.9 起，在「放进游戏」里打开「隐藏头颅」，导出的资源包就会隐藏头颅。若按默认外观导出，在游戏里把交付包中的 transparent-heads.zip 放到 resources.zip 上方并启用，也能隐藏。</p>
 </div>`;
 export function openTour(container: HTMLElement, selector: string, close: () => void) {
-  const scheme = document.querySelector<HTMLSelectElement>('#' + selector)?.value ?? '';
+  const picker = document.querySelector('#' + selector);
+  const scheme = (picker instanceof HTMLSelectElement ? picker.value
+    : picker?.querySelector<HTMLInputElement>('input:checked')?.value) ?? '';
   const game: string =
     selector === 'new-mode'
       ? document.querySelector<HTMLElement>('#game [aria-pressed=true]')?.dataset.choice

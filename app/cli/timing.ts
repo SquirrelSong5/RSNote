@@ -52,7 +52,7 @@ function scoped(project: any, v: Record<string, string | boolean | undefined>) {
   const range = v.range as string | undefined;
   if (range !== undefined && !(soundRanges as readonly string[]).includes(range))
     throw Error('--range 须为 extended 或 heads');
-  if (range === 'vanilla') throw Error('--range 须为 extended 或 heads，纯原版不使用实录，没有音尾可核对');
+  if (range === 'vanilla') throw Error('--range 须为 extended 或 heads，只用游戏原声时不用录音，没有音尾可核对');
   const start = tick(v.start as string, '--start') ?? 0;
   const end = tick(v.end as string, '--end') ?? Infinity;
   if (end <= start) throw Error('--end 须大于 --start');

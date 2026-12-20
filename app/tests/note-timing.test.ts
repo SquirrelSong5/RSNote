@@ -234,7 +234,7 @@ test('timing CLI inspects, configures, hands off and renders original-speed comp
   await fail(['configure', file, '--release', 'exact', '--revision', 'old', '--dry-run'], /版本已变化/);
   await fail(['handoff', exact, '--out', join(dir, 'timing.json')], /已存在/);
   await fail(['render', file, '--start', '70', '--out', join(dir, 'none.wav')], /没有|触发/);
-  await fail(['inspect', file, '--range', 'vanilla'], /纯原版/);
+  await fail(['inspect', file, '--range', 'vanilla'], /只用游戏原声/);
   assert.equal(existsSync(join(dir, 'none.wav')), false);
   assert.match(await run(['--help']), /rsnote timing render/);
 });

@@ -55,7 +55,8 @@ const help = `rsnote build 子命令 工程.rsn [选项] [--json]
                      score 按原谱试听，即使输出诊断无效也可用。支持 --start/--end 和可选 --track。
 工程布线选项（显式参数优先，其次沿用工程，默认 track、stone、snake）
   --sound-scheme vanilla|auto|no-heads|heads|custom|legacy
-                     纯原版、自动混合、禁用头颅、全部头颅、自定义、保持原设置（旧工程）。
+                     游戏声音：vanilla 只用游戏原声，auto 允许资源包；进阶：no-heads 音符盒上方要留空，
+                     heads 每个音都用头颅，custom 按音轨或音符指定；legacy 旧版设置（保持不变）。
                      configure 保存方案，其他工程命令仅对本次生效。legacy 清除新方案。
   --range vanilla|extended|heads  旧音域选项，显式指定时本次采用旧方案
   --sound-mode legacy|recordings|hybrid  旧采样、精确实录、精确实录且允许扩展底座不足时使用头颅
@@ -411,7 +412,7 @@ export async function run(args: string[]) {
   } else if (cmd === 'bundle') {
     const show = await readShowOutput(v.show, v['allow-functions']);
     if (show !== undefined && p.pureVanilla)
-      throw Error('纯原版交付仅含实体线路，--show 需要扩展底座或头颅');
+      throw Error('只用游戏原声时只交付实体线路，--show 需要借用方块或头颅');
     const performance = show === undefined ? undefined : stagePack(project as StageProject, p.gameVersion, {
       physical: true,
       start: p.origin,

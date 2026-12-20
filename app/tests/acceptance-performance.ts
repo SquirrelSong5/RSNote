@@ -97,7 +97,7 @@ export function verifyPerformance(
   const pureConfig = path('14b-纯原版配置.json');
   writeFileSync(pureConfig, JSON.stringify({ version: 1, seat: '前排' }));
   const pureError = cli(['build', 'bundle', vanillaProject, '--range', 'vanilla', '--show', pureConfig, '--out', pure], true);
-  assert.match(pureError.error, /纯原版.*--show/);
+  assert.match(pureError.error, /只用游戏原声.*--show/);
   assert.ok(!existsSync(pure));
 
   const sourceLyrics = [[0, '晨光落在山谷'], [32, '回声沿着溪流'], [64, '越过第二道岭'], [96, '归途灯火亮起']] as const;

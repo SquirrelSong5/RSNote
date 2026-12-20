@@ -20,7 +20,7 @@ export function modePreview(panel: HTMLElement) {
   function status(playing: boolean) {
     for (const side of ['source', 'output'] as const) {
       const active = playing && side === current;
-      const label = side === 'source' ? '原谱' : '游戏效果';
+      const label = side === 'source' ? '乐谱' : '游戏里';
       button(side).setAttribute('aria-pressed', String(active));
       const text = (active ? '停止' : '试听') + label;
       button(side).setAttribute('aria-label', text);

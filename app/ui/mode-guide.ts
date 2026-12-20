@@ -2,26 +2,29 @@ import { soundSchemes, type SoundScheme } from '../domain/sound-scheme.ts';
 import { ic } from './icons.ts';
 
 export function modeGuideButton(selectId: string) {
-  return `<button type="button" class="mode-guide" data-mode-guide="${selectId}" data-tip="创作模式图解" aria-pressed="false">${ic('info', 15)}模式图解</button>`;
+  return `<button type="button" class="mode-guide" data-mode-guide="${selectId}" data-tip="游戏声音图解" aria-pressed="false">${ic('info', 15)}图解</button>`;
 }
 
 const explanations: Record<SoundScheme, [string, string]> = {
-  vanilla: ['纯原版', '无需资源包。每种乐器有 25 个音高，超出范围或指定了实录时要调整。'],
-  auto: ['自动混合', '拿不准就选它。先用原声，再借空闲底座，底座不够才加头颅。'],
-  'no-heads': ['禁用头颅', '上方要留空时选它。只用原声和空闲底座，底座不够时要调整。'],
-  heads: ['全部头颅', '每个音符盒单独指定声音，不占用其他底座的音色。上方要留一格放头颅。'],
+  vanilla: ['只用游戏原声', '不用装资源包。每种乐器 25 个音高，超出的音要调整。'],
+  auto: ['允许资源包', '拿不准就选它。先用原声，再借空闲方块，不够才加头颅。'],
+  'no-heads': ['音符盒上方要留空', '只用游戏原声和空闲方块，方块不够时要调整。'],
+  heads: ['每个音都用头颅', '每个音符盒单独指定声音，上方要留一格放头颅。'],
   custom: [
-    '自定义',
-    '比如伴奏用原声，主旋律用头颅。单独设置的音符优先，其次看所在音轨，其他音自动混合。',
+    '按音轨或音符指定',
+    '比如伴奏用原声，主旋律用头颅。单独设置的音符优先，其次看所在音轨。',
   ],
 };
 
 export function modeTable(current: string) {
-  return `<div class="mode-table"><b>五种创作模式</b>${soundSchemes
-    .map((id) => {
-      const [name, text] = explanations[id];
-      return `<div${id === current ? ' aria-current="true"' : ''}><b>${name}${id === current ? '<small>当前</small>' : ''}</b><span>${text}</span></div>`;
-    })
+  const row = (id: SoundScheme) => {
+    const [name, text] = explanations[id];
+    return `<div${id === current ? ' aria-current="true"' : ''}><b>${name}${id === current ? '<small>当前</small>' : ''}</b><span>${text}</span></div>`;
+  };
+  const main: SoundScheme[] = ['vanilla', 'auto'];
+  return `<div class="mode-table"><b>游戏声音</b>${main.map(row).join('')}<b>进阶</b>${soundSchemes
+    .filter((id) => !main.includes(id))
+    .map(row)
     .join('')}</div>`;
 }
 

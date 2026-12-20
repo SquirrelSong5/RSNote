@@ -34,14 +34,31 @@ try {
   await page.context().setOffline(true);
   await page.click('#home [data-a=new]');
   await page.click('#game [data-choice="26.1.2"]');
-  await page.selectOption('#new-mode','custom');
+  // 新建只有两项；进阶项在「游戏声音」里。
+  assert.equal(await page.locator('#new-mode input').count(), 2);
+  await page.locator('#offline').check();
+  await page.click('dialog [type=submit]');
+  const entry = page.locator('#transport [data-a=playback-plan]');
+  async function open() {
+    await entry.click();
+    await page.locator('dialog[open] #playback-main').waitFor();
+  }
+  async function scheme(value: string) {
+    const toggle = page.locator('#playback-advanced .disclosure-toggle');
+    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+    await page.selectOption('#playback-scheme', value);
+  }
+  await open();
+  assert.equal(await page.isVisible('#playback-scheme'), false);
+  await scheme('custom');
+  assert.match(await entry.getAttribute('aria-label'), /允许资源包 · 按音轨或音符指定/);
   const guide = page.locator('#hint.mode-tip:popover-open');
-  const help = page.locator('[data-mode-guide=new-mode]');
+  const help = page.locator('[data-mode-guide=playback-scheme]');
   await help.hover();
   await guide.waitFor();
   assert.equal(await guide.locator('.scene article').count(), 3);
   assert.equal(await guide.locator('.mode-table > div').count(), 5);
-  assert.match(await guide.locator('[aria-current]').innerText(), /自定义/);
+  assert.match(await guide.locator('[aria-current]').innerText(), /按音轨或音符指定/);
   await shot('mode-guide-new');
   await page.locator('#hint .scene').hover();
   await page.waitForTimeout(240);
@@ -77,10 +94,11 @@ try {
   assert.equal(await guide.locator('.hot').count(),0);
   assert.ok(await guide.isVisible());
   await page.keyboard.press('Escape');
-  assert.ok(!await guide.isVisible() && await page.isVisible('#new-mode'));
-  await page.locator('#offline').check();
-  await page.click('dialog [type=submit]');
-  await page.click('#transport [data-a=playback-plan]');
+  assert.ok(!await guide.isVisible() && await page.isVisible('#playback-scheme'));
+  await page.keyboard.press('Escape');
+  await page.locator('dialog').waitFor({ state: 'hidden' });
+  await open();
+  await page.locator('#playback-scheme').waitFor();
   assert.match(await page.innerText('#playback-identity'), /音轨名称.*旋律/s);
   assert.match(await page.innerText('#playback-identity'), /乐器.*竖琴/s);
   for (const id of ['current-track','note-route','details','audition'])
@@ -89,6 +107,9 @@ try {
   await page.setViewportSize({width:390,height:670});
   // Let the resize handler dismiss old hints before Tab queues the keyboard preview.
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  // 打开时焦点在「游戏声音」的两项上；进阶展开时，从建造方式 Tab 到图解。
+  assert.equal(await page.evaluate(() => (document.activeElement as HTMLInputElement)?.name), 'playback-main');
+  await page.focus('#playback-scheme');
   await page.keyboard.press('Tab');
   await guide.waitFor();
   assert.ok(await guide.evaluate(el => {
@@ -109,11 +130,6 @@ try {
   await page.keyboard.press('Escape');
   await page.setViewportSize({width:1440,height:900});
   await page.setInputFiles('#file', imported);
-  const entry = page.locator('#transport [data-a=playback-plan]');
-  async function open() {
-    await entry.click();
-    await page.locator('dialog[open] #playback-scheme').waitFor();
-  }
   await page.click('[data-a=brush]');
   await page.locator('#brush-menu .brush-option').nth(1).locator('.tone').hover();
   await page.waitForTimeout(200);
@@ -139,8 +155,10 @@ try {
   await page.keyboard.press('Escape');
   await entry.focus();
   await page.keyboard.press('Enter');
-  await page.locator('#playback-scheme').waitFor();
+  await page.locator('#playback-main').waitFor();
   assert.equal(await page.inputValue('#playback-scheme'), 'auto');
+  assert.equal(await page.isChecked('#playback-main input[value=auto]'), true);
+  assert.equal(await page.isVisible('#playback-scheme'), false);
   assert.match(await page.innerText('#playback-summary'), /游戏原声 15、借用方块 2、头颅 1。要配套资源包/);
   assert.equal(await page.locator('#playback-issues .disclosure-toggle svg').count(), 1);
   await page.locator('#playback-issues .disclosure-toggle').press('Enter');
@@ -165,9 +183,10 @@ try {
   };
   await page.evaluate(() => document.documentElement.dataset.theme = 'light');
   await shot('writing-light-desktop');
+  await page.click('#playback-advanced .disclosure-toggle');
   await page.click('[data-mode-guide=playback-scheme]');
   await guide.waitFor();
-  assert.match(await guide.locator('[aria-current]').innerText(), /自动混合/);
+  assert.match(await guide.locator('[aria-current]').innerText(), /允许资源包/);
   await shot('mode-guide-light');
   await page.keyboard.press('Tab');
   assert.ok(await guide.locator('.tour-close:focus').count());
@@ -218,8 +237,8 @@ try {
       return (await import(path)).state.selected.length === 1;
     }));
   await open();
-  await page.selectOption('#playback-scheme', 'custom');
-  assert.equal(await page.locator('#playback-track-route option:checked').textContent(), '自动混合（默认）');
+  await scheme('custom');
+  assert.equal(await page.locator('#playback-track-route option:checked').textContent(), '自动安排（默认）');
   assert.equal(await page.locator('#playback-note-route option:checked').textContent(), '沿用音轨设置');
   await shot('custom-selected');
   await page.click('#playback-details .disclosure-toggle');
@@ -291,7 +310,7 @@ try {
   assert.equal(await page.isDisabled('#eng-play'), false);
   assert.equal(await page.isChecked('#eng-listen input[value=source]'), true);
   assert.match(await page.innerText('#eng-empty'), /D♯6 超出竖琴的原版音域（/);
-  assert.match(await page.innerText('#eng-issues'), /D♯6 超出竖琴的原版音域[\s\S]*自动混合/);
+  assert.match(await page.innerText('#eng-issues'), /D♯6 超出竖琴的原版音域[\s\S]*允许资源包/);
   assert.doesNotMatch(await page.innerText('#eng-issues'), /更改目标版本/);
   await page.click('#eng-play');
   await page.locator('#eng-play[aria-label=暂停]').waitFor();
@@ -317,7 +336,8 @@ try {
   });
   await open();
   assert.equal(await page.inputValue('#playback-scheme'), 'vanilla');
-  await page.selectOption('#playback-scheme', 'custom');
+  assert.equal(await page.isChecked('#playback-main input[value=vanilla]'), true);
+  await scheme('custom');
   assert.equal((await song()).tracks[0].clips[0].ns.filter(n => n.soundRoute === 'head').length, 2);
   await close();
   const draftId = (await song()).id;
@@ -337,6 +357,10 @@ try {
   await page.waitForFunction(() => document.title.startsWith('未配置方案的旧工程'));
   await open();
   assert.equal(await page.inputValue('#playback-scheme'), '');
+  assert.equal(await page.isVisible('#playback-legacy'), true);
+  assert.equal(await page.locator('#playback-main input:checked').count(), 0);
+  assert.match(await entry.innerText(), /旧版设置/);
+  await shot('legacy-upgrade');
   assert.equal((await song()).buildSoundScheme, undefined);
   await close();
   await page.click('[data-a=engineering]');
@@ -349,7 +373,7 @@ try {
   await page.setInputFiles('#file', multi);
   await page.waitForFunction(() => document.title.startsWith('分轨设置'));
   await open();
-  await page.selectOption('#playback-scheme', 'custom');
+  await scheme('custom');
   await page.selectOption('#playback-current-track', '1');
   assert.match(await page.innerText('#playback-identity'), /乐器/);
   await page.selectOption('#playback-track-route', 'head');

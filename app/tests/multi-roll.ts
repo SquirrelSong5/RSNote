@@ -187,6 +187,12 @@ try{
    await p.locator('.pkey.native-key').evaluateAll(els=>els.map(el=>Number(el.getAttribute('data-midi')))),
    Array.from({length:25},(_,j)=>midi(24-j,vanilla.tracks[r].i)));
  await checkKeys(0);
+ // 借用方块列表和「原版 25 档」默认收起，提醒图标照常显示。
+ assert.equal(await p.locator('#trackList .base-list').count(),0);
+ assert.equal(await p.locator('[data-a=rollRange]').count(),0);
+ assert.ok(await p.locator('#trackList [data-r="0"] [data-base-warning]').count());
+ await shot('07-build-details-off');
+ await click('menu:2');await click('builddetails');
  const lead=p.locator('#trackList [data-r="0"] .base-list');
  await lead.hover();
  await p.waitForSelector('#hint');

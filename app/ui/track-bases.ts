@@ -121,7 +121,8 @@ export function baseDisplay(r:number){
  const material=single?'':blocks+more;
  return {
   icon:single?`<span class="base-icon" data-tip="${esc(detail)}">${blocks}</span>`:'',
-  details:`<small class="base-list" ${info}>${material}${label}${suffix}</small>${warning}`
+  details:`<small class="base-list" ${info}>${material}${label}${suffix}</small>`,
+  warning
  };
 }
 export function bindBases(){

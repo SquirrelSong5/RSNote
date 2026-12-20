@@ -1,5 +1,4 @@
-import { modeGuideButton } from './mode-guide.ts';
-import { creationModeOptions, schemes } from './playback-display.ts';
+import { soundChoice } from './playback-display.ts';
 import { downloadAssets, progressText } from './asset-download.ts';
 import { $, modal, esc } from './dom.js';
 import { choices } from './choices.js';
@@ -11,12 +10,7 @@ export function versionDialog(project, confirm, creating = true) {
     creating ? '新建工程' : '工程游戏版本',
     `
     ${creating ? '<label class="project-name">工程名称<input id="new-name" maxlength="80" value="' + esc(project.name) + '" required></label>' : ''}
-    ${creating ? `<div class="create-mode">
-      <label for="new-mode">创作模式</label>
-      <div class="mode-picker"><select id="new-mode" aria-describedby="new-mode-hint">${creationModeOptions()}</select>
-        ${modeGuideButton('new-mode')}</div>
-      <p id="new-mode-hint"></p>
-    </div>` : ''}
+    ${creating ? `<fieldset class="create-mode"><legend>游戏声音</legend>${soundChoice('new-mode', project.buildSoundScheme ?? 'auto')}</fieldset>` : ''}
     <div class="version-tools">
       <b>Minecraft Java 版 <span class="required">必选</span></b>
       <input type="search" placeholder="搜索版本" id="query" aria-label="搜索游戏版本">
@@ -28,13 +22,6 @@ export function versionDialog(project, confirm, creating = true) {
     apply,
     creating ? '创建工程' : '应用版本',
   );
-  const creationMode = $('#new-mode');
-  if (creating) {
-    creationMode.value = project.buildSoundScheme ?? 'auto';
-    const describe = () => { $('#new-mode-hint').textContent = schemes[creationMode.value][1]; };
-    creationMode.onchange = describe;
-    describe();
-  }
   const status = $('#asset-status'),
     load = $('#online'),
     query = $('#query'),
@@ -146,7 +133,7 @@ export function versionDialog(project, confirm, creating = true) {
         job.subscribe((progress) => (status.textContent = progressText(progress)));
         await job.done;
       }
-      await confirm(version, name, creationMode?.value);
+      await confirm(version, name, $('input[name=new-mode]:checked')?.value);
       return true;
     } catch (err) {
       update();
