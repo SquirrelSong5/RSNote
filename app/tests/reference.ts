@@ -119,6 +119,9 @@ try {
   // A recording without a score hands over to an AI assistant.
   await page.waitForSelector('dialog[open] #transcribe-card');
   assert.match(await page.innerText('#transcribe-prompt pre'), /「山谷」.*红石音乐.*副歌/);
+  // An example, not an order: same wording as the install panel.
+  assert.match(await page.innerText('#transcribe-card'), /提示词示例\s*比如，你可以这样跟 AI 说/);
+  assert.doesNotMatch(await page.innerText('#transcribe-card'), /发给 AI/);
   assert.equal(await page.inputValue('#transcribe-target'), 'agents');
   await page.waitForSelector('dialog[open] [type=submit]:has-text("安装扒谱指引")');
   await page.click(submit);

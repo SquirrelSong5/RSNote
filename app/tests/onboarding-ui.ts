@@ -237,6 +237,9 @@ try {
     ['music.litematic', 'resources.zip', 'structure.nbt', '使用说明.txt'].sort(),
   );
   assert.match(await page.locator(guide).innerText(), /structure\.nbt.*resources\.zip/s);
+  // The save folder reads as a place; the path is in the tooltip.
+  assert.doesNotMatch(await page.locator(guide).innerText(), /generated\//);
+  assert.equal(await page.locator(guide + ' .save-folder').getAttribute('data-tip'), '存档里的 generated/rsnote/structure');
   await shot('07-实际交付文件');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#engineering').isVisible(), true);

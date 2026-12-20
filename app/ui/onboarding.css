@@ -52,3 +52,5 @@
 @media(max-width:740px){
   #onboarding-panel .guide-directory {grid-template-columns:1fr}
 }
+/* The save folder reads as a place; the exact path is in the tooltip. */
+.save-folder {text-decoration:underline dotted;text-underline-offset:3px;cursor:help}

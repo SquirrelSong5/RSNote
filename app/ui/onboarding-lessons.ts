@@ -216,16 +216,17 @@ export const gameSteps: Record<string, Step> = {
 export function deliveryHelp(receipt?: Receipt) {
   const files = receipt?.files ?? [];
   const has = (name: string) => !receipt || files.includes(name);
+  // Players see a place in their save; the exact folder is on hover and focus.
   const folder = receipt?.version
     ? Number(receipt.version.split('.')[0]) >= 26
-      ? 'structure'
-      : 'structures'
-    : 'structure（26.1 起）或 structures（较早版本）';
+      ? 'generated/rsnote/structure'
+      : 'generated/rsnote/structures'
+    : 'generated/rsnote/structure（26.1 起）或 generated/rsnote/structures（较早版本）';
   const list = [
     has('structure.nbt')
-      ? '<li><code>structure.nbt</code> 放入存档的 <code>generated/rsnote/' +
+      ? '<li>把 <code>structure.nbt</code> 放进<span class="save-folder" tabindex="0" data-tip="存档里的 ' +
         folder +
-        '</code>，在结构方块用 <code>rsnote:structure</code> 加载并放置。</li>'
+        '">存档文件夹里的结构目录</span>，再用结构方块加载 <code>rsnote:structure</code> 并放置。</li>'
       : '',
     has('structure.zip')
       ? '<li>解压 <code>structure.zip</code>，按 <code>offsets.csv</code> 把每片结构放到对应偏移位置。</li>'

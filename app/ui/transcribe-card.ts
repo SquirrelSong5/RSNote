@@ -17,7 +17,8 @@ export function transcribeCard() {
     '让 AI 扒谱',
     `<section id="transcribe-card">
       <p>还没有乐谱。RSNote 不能直接听写录音，可以请 AI 助手帮你扒谱。</p>
-      <div class="skill-caption">复制这句话发给 AI 助手</div>
+      <div class="skill-caption">提示词示例</div>
+      <p class="transcribe-lead">比如，你可以这样跟 AI 说：</p>
       <div id="transcribe-prompt"></div>
       <div class="transcribe-target">
         <label for="transcribe-target">你的 AI 助手</label>

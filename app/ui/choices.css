@@ -421,3 +421,8 @@ dialog:has(#transcribe-card) {
   padding-top: 12px;
   border-top: 1px solid var(--edge);
 }
+.transcribe-lead {
+  margin: 0 0 6px;
+  color: var(--subtle);
+  font-size: 12px;
+}

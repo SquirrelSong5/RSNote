@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { launchElectron } from './headless.ts';
 import { sampleProject } from '../domain/sample.js';
-import { triggers } from '../domain/score.js';
+import { blank, clip, note, triggers } from '../domain/score.js';
 import { writeMidi } from '../domain/codecs.js';
 
 type Page = Awaited<ReturnType<Awaited<ReturnType<typeof launchElectron>>['firstWindow']>>;
@@ -41,6 +41,9 @@ function wave(seconds: number) {
 const project = sampleProject();
 const midi = Buffer.from(writeMidi(Array.from(triggers(project, {})), project));
 const song = { name: '晴天.mid', type: 'audio/midi', data: midi.toString('base64') };
+const short = { ...blank(), name: '小星星' };
+short.tracks[0].clips.push(clip(0, 40, [note(0, 0, 12), note(10, 0, 12), note(20, 0, 19), note(30, 0, 19)]));
+const tiny = { name: '小星星.mid', type: 'audio/midi', data: Buffer.from(writeMidi(Array.from(triggers(short, {})), short)).toString('base64') };
 const audio = { name: '晴天.wav', type: 'audio/wav', data: wave(12).toString('base64') };
 
 async function drop(page: Page, ...files: (typeof song)[]) {
@@ -113,6 +116,35 @@ try {
     await page.waitForTimeout(1200);
     await page.screenshot({ path: join(out, '03-structure-advanced.png') });
   }
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog[open]', { state: 'hidden' });
+
+  // 3b. 一首短曲放得进一个结构方块：导出后的三步说明，悬停存档目录看具体路径。
+  await page.click('[data-a="menu:0"]');
+  await page.click('#popup [data-a=home]');
+  await page.waitForSelector('#home:not([hidden])');
+  await drop(page, tiny);
+  if (await page.isVisible('#game [data-choice="26.1.2"]')) await page.click('#game [data-choice="26.1.2"]');
+  if (await page.isVisible('#offline')) await page.check('#offline');
+  await page.click('dialog [type=submit]');
+  await page.waitForSelector('#project:has-text("小星星")');
+  await page.waitForTimeout(600);
+  await page.click('#structure-launch [data-a=engineering]');
+  await page.waitForSelector('#engineering');
+  await page.waitForTimeout(800);
+  if (await page.locator('#eng-delivered').count()) {
+    // 上一步打开过「进阶」，会被记住；这里收回首屏。
+    if ((await page.getAttribute('#eng-more', 'aria-expanded')) === 'true') await page.click('#eng-more');
+    await app.evaluate(({ dialog }, target) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
+    }, join(dir, '小星星-交付包.zip'));
+    await page.click('#eng-export');
+    await page.waitForSelector('#eng-delivered:not([hidden])', { timeout: 30000 });
+    await page.locator('#eng-delivered .save-folder').hover();
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: join(out, '03-structure-delivered.png') });
+  }
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.waitForSelector('dialog[open]', { state: 'hidden' });
 
