@@ -40,7 +40,8 @@
 | 新建、打开、另存、恢复 | `new --game 26.1.2`，小样加 `--template sample`。用 `inspect` 读取，写工程用 `--out 新.rsn`。原位修改用 `--in-place --revision`，可用 `history` 查看 32 步历史，`undo`、`redo` 多步切换，`restore` 按版本恢复 |
 | 最近工程 | `projects list [--search 关键词]` 按名称或路径筛选，`projects add 文件.rsn` 登记已有文件，`projects forget 文件ID --confirm` 仅移除记录 |
 | 历史版本 | `projects history 文件.rsn` 列出，`--entry 编号 --out 新.rsn` 另存为新文件 |
-| 放进游戏 | 右下角「放进游戏」打开结构编辑器，默认导出交付包，对应 `build bundle --out 交付.zip`。顶部「只用游戏原声」对应本次生效的 `build bundle --sound-scheme vanilla`，「保存到工程」对应 `build configure --sound-scheme vanilla --out 新.rsn`。桌面新建和小样默认游戏声音「允许资源包」，即 `buildSoundScheme: auto` |
+| 放进游戏 | 右下角「放进游戏」先显示首屏：游戏版本、「有 N 个音需要资源包」一句、「只用游戏原声」和「导出交付包」，对应 `build diagnose` 的资源包判断与 `build bundle --out 交付.zip`。布线、宽度、布局库、三维预览、演出、材料与调音收在「进阶」里，对应原有的 `build configure/tune/materials`、`layout` 与 `show` 命令，界面不新增工程能力。顶部「只用游戏原声」对应本次生效的 `build bundle --sound-scheme vanilla`，「保存到工程」对应 `build configure --sound-scheme vanilla --out 新.rsn`。桌面新建和小样默认游戏声音「允许资源包」，即 `buildSoundScheme: auto` |
+| 导入确认卡 | 首页「还原一首曲子」把文件、工程名、游戏声音、游戏版本和可选的音轨调整放在一张卡上，对应 `import 曲子.mid --audio 原曲.mp3 --game 版本 --out 新.rsn`。没选过版本时必须选一个，选过后记住上次的版本。只导入录音时卡片之后出现「让 AI 扒谱」：可复制的提示词、助手选择和「安装扒谱指引」，对应 `skill status/install --name rsnote-transcribe`，AI 用 `desktop status` 找到当前工程 |
 | 新手引导 | `desktop guide` 查看任务与进度，指定课程打开引导。引导复用 `edit`、`import`、`adapt health`、`inspect`、`propose`、`play` 及 `build diagnose/tune/listen/bundle` 所覆盖的现有能力 |
 | 完整音高和线路音域 | `import --fit preserve` 默认保留音高，`note.add` 支持 `midi`。用 `build diagnose` 或 `build configure` 搭配 `--range` 检查或保存 `vanilla`、`extended`、`heads` 方案，`build tune` 查底座和调音，`build listen --out 试听.wav` 试听，`build pack` 或 `build bundle` 导出配套资源 |
 | 本机布局库 | `layout library list/show/save/save-as/replace/rename/delete/import/export/map`，跨歌先核对轨序和余轨，`layout preview/apply/clear` 预览、写入独立快照、恢复内置 |

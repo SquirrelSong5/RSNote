@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launchElectron } from './headless.ts';
+import { launchElectron, structureAdvanced } from './headless.ts';
 
 const sha = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
 
@@ -64,6 +64,7 @@ export async function uiCompare({
   const errors: string[] = [];
   let step = '启动';
   const page = await electron.firstWindow();
+  await structureAdvanced(page);
   try {
     page.setDefaultTimeout(15000);
     page.on('pageerror', (e) => errors.push(e.message));
@@ -210,6 +211,7 @@ export async function uiProposal({
   const original = key(project);
   const electron = await launchElectron({ profile: home, source: app });
   const page = await electron.firstWindow();
+  await structureAdvanced(page);
   const errors: string[] = [];
   let step = '打开工程';
   try {

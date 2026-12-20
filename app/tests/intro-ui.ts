@@ -1,4 +1,4 @@
-﻿import { launchElectron } from './headless.ts';
+﻿import { launchElectron, structureAdvanced } from './headless.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -23,6 +23,7 @@ await new Drafts(join(profile, 'drafts')).write(doc);
 const app = await launchElectron({ profile });
 try {
   const p = await app.firstWindow();
+  await structureAdvanced(p);
   p.setDefaultTimeout(8000);
   const errors: string[] = [];
   p.on('pageerror', (e) => {

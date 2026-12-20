@@ -189,7 +189,7 @@ try {
   await page.locator('#file').setInputFiles(originalPath);
   await page.locator('#grid').waitFor();
   assert.equal(await page.locator(guide).isVisible(), false);
-  await menu('build');
+  await menu('sounds');
   await stage('0');
   await shot('03-浅色工作台入口');
   await click('#structure-launch [data-a=engineering]');
@@ -442,7 +442,7 @@ try {
   await click('#studio header .theme-switch');
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   await page.setViewportSize({ width: 390, height: 730 });
-  await menu('build');
+  await menu('sounds');
   await click('#structure-launch [data-a=engineering]');
   await stage('choose');
   await click('#eng-range label:has(input[value=extended])');
@@ -507,7 +507,7 @@ try {
     }
     await page.keyboard.press('Escape');
     await page.locator('.playback-panel').waitFor({ state: 'hidden' });
-    await menu('build');
+    await menu('sounds');
     await click('#structure-launch [data-a=engineering]');
     await stage('choose');
     assert.equal(await page.locator('#eng-scheme').inputValue(), 'auto');
@@ -519,6 +519,56 @@ try {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
   }
+  console.log('主线：导入一首曲子与放进游戏');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Without a remembered version the card makes people choose one.
+  await page.evaluate(() => localStorage.removeItem('rsnote-game-version'));
+  await menu('import');
+  await stage('0');
+  await click(guide + ' [data-guide=sample-import]');
+  await page.locator('dialog[open] #score-import').waitFor({ timeout: 30000 });
+  await stage('1');
+  assert.equal(await page.innerText('#version-current'), '还没选');
+  assert.equal(await page.isDisabled('dialog [type=submit]'), true);
+  assert.equal(await page.isVisible('#version-panel #game'), true);
+  assert.equal(await page.isVisible('#mapping'), false);
+  await shot('20-导入确认卡选版本');
+  await click('#game [data-choice="26.1.2"]');
+  await stage('2');
+  assert.equal(await page.innerText('#version-current'), 'Java 26.1.2');
+  assert.equal(await page.isVisible('#version-panel'), false);
+  assert.equal(await page.innerText('#dialog-title'), '还原「山谷来信」');
+  await shot('21-导入确认卡');
+  await click(guide + ' [data-guide=close]');
+  if (await page.isVisible('#offline')) await page.locator('#offline').check();
+  await click('dialog [type=submit]');
+  await page.locator('#project:has-text("山谷来信")').waitFor({ timeout: 30000 });
+  await menu('build');
+  await stage('0');
+  await click('#structure-launch [data-a=engineering]');
+  await stage('1');
+  assert.equal(await page.isVisible('#engineering.simple'), true);
+  for (const hidden of ['#eng-format', '#eng-layout', '#eng-library', '#eng-width', '#eng-canvas', '[data-panel=notes]'])
+    assert.equal(await page.isVisible(hidden), false, hidden);
+  assert.match(await page.innerText('#eng-pack-note'), /游戏原声|资源包/);
+  assert.equal(await page.innerText('#eng-export'), '导出交付包');
+  await shot('22-放进游戏首屏');
+  await click(guide + ' [data-guide=skip]');
+  await stage('2');
+  const restored = join(profile, '山谷来信-交付包.zip');
+  await app.evaluate(({ dialog }, target) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
+  }, restored);
+  await click('#eng-export');
+  await stage('3');
+  // The sample is larger than one structure block, so it ships as pieces.
+  const restoredNames = Object.keys(unzipSync(readFileSync(restored)));
+  assert.ok(restoredNames.some((name) => /^structure\.(nbt|zip)$/.test(name)), restoredNames.join());
+  assert.match(await page.innerText('#eng-delivered'), /structure\.(nbt|zip)/);
+  await shot('23-放进游戏导出后');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('#engineering').waitFor({ state: 'hidden' });
   assert.equal(readFileSync(originalPath, 'utf8'), original);
   assert.deepEqual(errors, []);
   writeFileSync(
@@ -534,7 +584,7 @@ try {
     ),
   );
   console.log(
-    'PASS: 12 项真实课程，写音、播放和撤销，重开及已有工程，三方案、阻断、三份真实 ZIP、窄窗、跳过恢复及偏好。',
+    'PASS: 14 项真实课程，导入确认卡与放进游戏首屏，写音、播放和撤销，重开及已有工程，三方案、阻断、三份真实 ZIP、窄窗、跳过恢复及偏好。',
   );
 } catch (error) {
   const page = await app.firstWindow();

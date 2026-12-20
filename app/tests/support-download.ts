@@ -1,5 +1,5 @@
 ﻿// Run after npm run compile. Only fetch is simulated in the disposable main process.
-import { launchElectron } from './headless.ts';
+import { launchElectron, structureAdvanced } from './headless.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -64,6 +64,7 @@ try {
     { manifest, meta: meta.toString(), jar: jar.toString('base64') },
   );
   const page = await app.firstWindow();
+  await structureAdvanced(page);
   page.setDefaultTimeout(8000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));

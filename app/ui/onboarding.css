@@ -15,9 +15,10 @@
 #onboarding-panel .guide-meta {display:flex;justify-content:space-between;color:var(--lo);font-size:12px;gap:9px}
 #onboarding-panel .guide-status {margin-top:7px;color:var(--lo)}
 #onboarding-panel details {margin:4px 0;color:var(--lo)}
-#onboarding-panel summary {display:flex;align-items:center;gap:5px;cursor:pointer;list-style:none}
-#onboarding-panel summary::-webkit-details-marker {display:none}
-#onboarding-panel details[open]>summary svg {transform:rotate(180deg)}
+/* Also the placement steps shown in 放进游戏 after a bundle export. */
+:is(#onboarding-panel, #eng-delivered) summary {display:flex;align-items:center;gap:5px;cursor:pointer;list-style:none}
+:is(#onboarding-panel, #eng-delivered) summary::-webkit-details-marker {display:none}
+:is(#onboarding-panel, #eng-delivered) details[open]>summary svg {transform:rotate(180deg)}
 #onboarding-panel details p {margin-top:5px}
 #onboarding-panel .guide-bands {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0}
 #onboarding-panel .guide-bands div {display:flex;align-items:center;gap:8px;padding:6px;border:1px solid var(--edge);border-radius:var(--radius-control);background:var(--panel)}

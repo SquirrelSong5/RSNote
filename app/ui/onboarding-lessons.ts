@@ -26,9 +26,10 @@ export type Facts = {
 export type Lesson = { id: string; label: string; group: string; detail: string };
 // Main-line lessons come first; ids stay the same so saved progress keeps working.
 export const lessons: Lesson[] = [
+  { id: 'import', label: '导入一首曲子', group: '还原一首曲子', detail: '用示例曲子走一遍导入确认卡' },
   { id: 'ref', label: '对照原曲听听像不像', group: '还原一首曲子', detail: '载入原曲，一起听并对齐起点' },
   { id: 'health', label: '找出不像的地方', group: '还原一首曲子', detail: '打开音乐体检，跳到问题处' },
-  { id: 'build', label: '放进游戏', group: '还原一首曲子', detail: '试听游戏里的效果，导出交付包' },
+  { id: 'build', label: '放进游戏', group: '还原一首曲子', detail: '看看要不要资源包，导出交付包' },
   { id: 'cli', label: '让 AI 帮我编曲或扒谱', group: '让 AI 帮忙', detail: '看看提示词示例，再选你的 AI 助手' },
   { id: 'voice', label: '换个乐器听听', group: '改得更像', detail: '先试听，再决定是否更换整轨' },
   { id: 'first', label: '补几个音', group: '改得更像', detail: '琴键、落音、播放' },
@@ -38,6 +39,7 @@ export const lessons: Lesson[] = [
   { id: 'lyrics', label: '让歌词跟着时间走', group: '整理工程', detail: '载入 LRC 并定位到一句' },
   { id: 'quick', label: '随手查常用操作', group: '整理工程', detail: '撤销、保存、框选与快捷键' },
   { id: 'plain', label: '搭一段无需资源包的线路', group: '游戏里的声音', detail: '只用游戏原声试建，核对音域' },
+  { id: 'sounds', label: '比较资源包和头颅', group: '游戏里的声音', detail: '预览原声、借用方块和头颅的区别' },
 ];
 
 export type Step = {
@@ -51,6 +53,10 @@ export type Step = {
   format?: boolean;
   choice?: boolean;
   compare?: 'extended' | 'heads';
+  // Read-only step: the guide shows 下一步 instead of 跳过.
+  next?: boolean;
+  // Extra guide button, handled in onboarding.ts.
+  extra?: [id: string, label: string];
 };
 export const present = (selector: string) => !!document.querySelector(selector);
 const control = (
@@ -446,9 +452,50 @@ export const routes: Record<string, Step[]> = {
     ),
   ],
 };
+// Main line, lesson 1: the import card with the built-in sample score and recording.
+const importSteps: Step[] = [
+  {
+    title: '用示例曲子试试',
+    copy: '点下面的按钮，用示例《山谷来信》的乐谱和录音打开导入确认卡。你的工程不会被改动。',
+    extra: ['sample-import', '打开示例曲子'],
+    until: () => present(dialog + '#score-import'),
+  },
+  control(
+    '选你玩的游戏版本',
+    '版本决定音符盒能用哪些声音和方块，选你存档用的那个。以后可以在「文件 → 游戏版本」改。',
+    dialog + '.version-pick, ' + dialog + '#version-panel:not([hidden]) #game',
+    () => /^Java /.test(document.querySelector('#version-current')?.textContent ?? ''),
+  ),
+  done(
+    '点「开始还原」就建好了',
+    '<p>新工程会用这份乐谱和录音，原来的工程不受影响。</p><p>想跳过某条音轨、换八度或乐器，展开「调整音轨、八度和乐器」。</p>',
+  ),
+];
+// Main line, lesson 4: the folded 放进游戏 panel.
+const buildSteps = (open: Step): Step[] => [
+  open,
+  {
+    title: '看看要不要资源包',
+    target: '#eng-pack-note',
+    next: true,
+    copy: (f) =>
+      f.build?.pack
+        ? '<p>这一句告诉你有几个音要靠资源包。玩家没装资源包，这些音在游戏里不会响。</p><p>不想让玩家装资源包，点上方的「只用游戏原声」。</p>'
+        : '<p>这一句告诉你要不要资源包。现在全部用游戏原声，玩家直接就能听。</p>',
+  },
+  control(
+    '导出交付包',
+    '点「导出交付包」，选一个保存位置。可以取消，停在这一步。',
+    '#eng-export',
+    (f, b) => !!f.receipt && f.receipt !== b.receipt,
+  ),
+  done('把交付包放进存档', (facts) => deliveryHelp(facts.receipt)),
+];
 export const openStructure = control(
   '打开「放进游戏」',
   '点右下角的「放进游戏」。引导沿用你打开的工程、游戏声音和游戏版本。',
   '#structure-launch [data-a=engineering]',
   () => present('#engineering'),
 );
+routes.import = importSteps;
+routes.build = buildSteps(openStructure);

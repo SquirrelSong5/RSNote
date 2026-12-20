@@ -1,26 +1,51 @@
 import { soundChoice } from './playback-display.ts';
 import { downloadAssets, progressText } from './asset-download.ts';
-import { $, modal, esc } from './dom.js';
+import { $, modal, esc, ic } from './dom.js';
 import { choices } from './choices.js';
 import { supportError } from '../domain/support.ts';
 import releases from '../domain/releases.json' with { type: 'json' };
 
-export function versionDialog(project, confirm, creating = true) {
+const lastVersionKey = 'rsnote-game-version';
+// The version people picked last time. Without one, they choose it themselves.
+function rememberedVersion() {
+  try {
+    return localStorage.getItem(lastVersionKey) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+function rememberVersion(version) {
+  try {
+    localStorage.setItem(lastVersionKey, version);
+  } catch {}
+}
+
+// card: the import confirmation shares this form. It keeps the chosen version visible
+// in one row and folds the full version list until it is needed.
+export function versionDialog(project, confirm, creating = true, card = undefined) {
   modal(
-    creating ? '新建工程' : '工程游戏版本',
-    `
+    card?.title ?? (creating ? '新建工程' : '工程游戏版本'),
+    `${card?.intro ?? ''}
     ${creating ? '<label class="project-name">工程名称<input id="new-name" maxlength="80" value="' + esc(project.name) + '" required></label>' : ''}
     ${creating ? `<fieldset class="create-mode"><legend>游戏声音</legend>${soundChoice('new-mode', project.buildSoundScheme ?? 'auto')}</fieldset>` : ''}
+    ${card ? `<div class="version-pick">
+      <span id="version-label">游戏版本</span>
+      <button type="button" id="version-toggle" class="light" aria-labelledby="version-label version-current" aria-expanded="false" aria-controls="version-panel"><span id="version-current"></span>${ic('down', 14)}</button>
+      <small id="version-ready"></small>
+    </div>` : ''}
+    <div id="version-panel">
     <div class="version-tools">
-      <b>Minecraft Java 版 <span class="required">必选</span></b>
+      ${card ? '' : '<b>Minecraft Java 版 <span class="required">必选</span></b>'}
       <input type="search" placeholder="搜索版本" id="query" aria-label="搜索游戏版本">
       <button type="button" id="online" class="light">刷新列表</button>
     </div>
     <div class="choices" id="game" role="group" aria-label="游戏版本"></div>
+    </div>
     <label id="offline-row" hidden><input type="checkbox" role="switch" id="offline">暂不下载，使用合成音色试听</label>
+    ${card?.advanced ?? ''}
     <p id="asset-status" role="status">请选择目标游戏版本。以后打开此工程时，将自动使用对应的音色和方块。</p>`,
     apply,
-    creating ? '创建工程' : '应用版本',
+    card?.ok ?? (creating ? '创建工程' : '应用版本'),
   );
   const status = $('#asset-status'),
     load = $('#online'),
@@ -30,19 +55,61 @@ export function versionDialog(project, confirm, creating = true) {
   const dialog = $('dialog'),
     ok = $('dialog [type=submit]'),
     body = $('dialog .dbody');
-  let version = project.gameVersion,
+  let version = project.gameVersion ?? (creating ? rememberedVersion() : undefined),
     current,
     list = releases,
     loading = false;
   ok.disabled = true;
-  const action = creating ? '创建工程' : '应用版本';
+  const action = card?.ok ?? (creating ? '创建工程' : '应用版本');
+  const panel = $('#version-panel'),
+    toggle = $('#version-toggle');
+  const fold = (open) => {
+    if (!card) return;
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  if (card) {
+    // Nothing chosen yet: the list stays open until the person picks a version.
+    fold(!version);
+    toggle.onclick = () => {
+      fold(panel.hidden);
+      if (!panel.hidden) query.focus();
+    };
+  }
   function update() {
-    const valid = !!current && list.some((v) => v === version && v.includes(query.value.trim()));
+    // The search only narrows the open list. A folded card keeps the chosen version.
+    const valid =
+      !!current && list.includes(version) && (!!panel.hidden || version?.includes(query.value.trim()));
     const cached = current?.cached.includes(version) || (version === '26.1.2' && current?.local);
-    ok.disabled = loading || !valid;
+    const blocked = valid ? (card?.blocked?.() ?? '') : '';
+    ok.disabled = loading || !valid || !!blocked;
     $('#offline-row').hidden = !valid || cached;
     const download = valid && !cached && !offline.checked;
-    ok.textContent = download ? (creating ? '下载并创建' : '下载并应用') : action;
+    ok.textContent = download ? (creating ? '下载并' + (card ? '开始' : '创建') : '下载并应用') : action;
+    if (card) {
+      $('#version-current').textContent = version ? 'Java ' + version : '还没选';
+      $('#version-ready').textContent = !version
+        ? '选一个你玩的版本'
+        : !current
+          ? ''
+          : cached
+            ? '声音和贴图已下载'
+            : offline.checked
+              ? '先用合成音色试听'
+              : '开始时下载声音和贴图';
+    }
+    if (blocked) {
+      status.textContent = blocked;
+      return;
+    }
+    // The card's version row already says whether a download is needed.
+    if (card) {
+      status.textContent = !valid
+        ? ''
+        : (version.startsWith('1.') ? '旧版本缺少的音色使用合成试听。' : '') +
+          (download ? '约 30–55 MB，只缓存声音和贴图。' : '');
+      return;
+    }
     status.textContent = !valid
       ? '请选择目标游戏版本。版本会随工程一起保存。'
       : 'Java ' +
@@ -70,6 +137,11 @@ export function versionDialog(project, confirm, creating = true) {
       version,
       (id) => {
         version = id;
+        // The card folds the list again; the chosen version stays in its row.
+        if (card) {
+          fold(false);
+          toggle.focus();
+        }
         update();
       },
     );
@@ -112,6 +184,7 @@ export function versionDialog(project, confirm, creating = true) {
       load.disabled = false;
     }
   };
+  return { update };
   async function apply() {
     if (ok.disabled) return false;
     const name = creating ? $('#new-name').value.trim() : project.name;
@@ -133,6 +206,7 @@ export function versionDialog(project, confirm, creating = true) {
         job.subscribe((progress) => (status.textContent = progressText(progress)));
         await job.done;
       }
+      rememberVersion(version);
       await confirm(version, name, $('input[name=new-mode]:checked')?.value);
       return true;
     } catch (err) {

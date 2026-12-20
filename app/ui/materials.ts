@@ -69,7 +69,7 @@ function choose(groups: Map<Kind, File[]>, open: Open) {
   });
 }
 
-export async function importMaterials(files: File[], open: Open) {
+export async function importMaterials(files: File[], open: Open, fresh = false) {
   const groups = new Map<Kind, File[]>();
   for (const f of files) {
     const k = kind(f);
@@ -91,7 +91,7 @@ export async function importMaterials(files: File[], open: Open) {
   try {
     const ref = audio ? await readAudio(audio) : undefined;
     const buffer = ref ? await ctx.decodeAudioData(bytes(ref.data).buffer) : undefined;
-    scoreDialog({ score, rows, ref, buffer, lyrics, lrc });
+    scoreDialog({ score, rows, ref, buffer, lyrics, lrc }, fresh);
   } finally {
     if (audio) $('#toast').hidden = true;
   }

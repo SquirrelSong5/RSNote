@@ -502,7 +502,8 @@ dialog:has(#engineering) {
   padding: 0;
 }
 @media (max-width: 840px) {
-  #engineering {
+  #engineering,
+  #eng-advanced {
     display: block;
     overflow: auto;
   }
@@ -633,4 +634,73 @@ dialog:has(#engineering) {
 }
 #engineering .eng-error {
   color: light-dark(#b83120, #ff8e7e);
+}
+/* Folded first screen: version, the sound-pack sentence, 只用原声 and the bundle export. */
+#eng-advanced {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+#engineering {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.eng-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: var(--rule);
+}
+.eng-summary p {
+  margin: 0;
+}
+#engineering #eng-problems {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: light-dark(#975205, #efbd6c);
+}
+#engineering #eng-problems[hidden],
+#eng-delivered[hidden] {
+  display: none;
+}
+#eng-summary-msg:empty {
+  display: none;
+}
+#eng-delivered {
+  color: var(--dim);
+  font-size: 13px;
+}
+#eng-delivered ol {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+#engineering .eng-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 4px 0;
+  color: var(--dim);
+}
+#engineering .eng-more svg {
+  transform: rotate(-90deg);
+  transition: transform 160ms;
+}
+#engineering .eng-more[aria-expanded='true'] svg {
+  transform: none;
+}
+dialog:has(#engineering.simple) {
+  width: min(96vw, 640px);
+}
+#engineering.simple {
+  height: auto;
+}
+#engineering.simple :is(#eng-advanced, #eng-format) {
+  display: none;
+}
+#engineering:not(.simple) :is(#eng-summary-msg, #eng-delivered) {
+  display: none;
 }

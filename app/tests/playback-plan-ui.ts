@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
-import { launchElectron } from './headless.ts';
+import { launchElectron, structureAdvanced } from './headless.ts';
 import { track } from '../domain/score.js';
 import { threeRouteProject } from './playback-circuit-fixture.ts';
 
@@ -25,6 +25,7 @@ writeFileSync(join(profile, 'preferences.json'), JSON.stringify({ directory: pro
 const app = await launchElectron({ profile });
 try {
   const page = await app.firstWindow();
+  await structureAdvanced(page);
   page.setDefaultTimeout(7000);
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));

@@ -1,4 +1,4 @@
-import { launchElectron } from './headless.ts';
+import { launchElectron, structureAdvanced } from './headless.ts';
 import { resolve, join } from 'node:path';
 import { mkdtempSync, cpSync, mkdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -17,6 +17,7 @@ const app = await launchElectron({
 });
 try {
   const page = await app.firstWindow();
+  await structureAdvanced(page);
   const errors: string[] = [];
   page.setDefaultTimeout(8000);
   page.on('pageerror', (e) => errors.push(e.message));

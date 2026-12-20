@@ -1,6 +1,6 @@
 // npm run compile && node tests/timing-ui.ts
 // Hidden Electron, isolated profile and synthetic recordings. Checks sound hints and exact release.
-import { launchElectron } from './headless.ts';
+import { launchElectron, structureAdvanced } from './headless.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -34,6 +34,7 @@ await new Drafts(join(profile, 'drafts')).write({ format: 'RSNote-prototype-1', 
 const app = await launchElectron({ profile });
 try {
   const p = await app.firstWindow();
+  await structureAdvanced(p);
   await p.context().setOffline(true);
   p.setDefaultTimeout(8000);
   const errors: string[] = [];

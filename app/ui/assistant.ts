@@ -9,6 +9,22 @@ const example = `rsnote doctor
 rsnote new --game 26.1.2 --template sample --out demo.rsn
 rsnote play demo.rsn`;
 
+type SkillStatus = 'installed' | 'missing' | 'outdated' | 'conflict';
+// One wording for the full panel and the transcription card.
+export function skillResult(status: SkillStatus, action: 'install' | 'status', label = 'Skill') {
+  const name = /^[A-Za-z]/.test(label) ? ' ' + label : label;
+  return {
+    status: {
+      installed: action === 'install' ? '已装好，重新打开 AI 助手后生效' : '已是最新',
+      missing: '还没装',
+      outdated: '这里的版本比软件里的旧，可以更新',
+      conflict: '这里有另一个版本，没有覆盖。要更新请先备份再移走',
+    }[status],
+    button: { installed: '已安装', missing: '安装' + name, outdated: '更新' + name, conflict: '已保留本地版' }[status],
+    done: status === 'installed' || status === 'conflict',
+  };
+}
+
 export function assistantDialog() {
   modal(
     '命令行与 Skill',
@@ -106,19 +122,12 @@ export function assistantDialog() {
     try {
       const result = await window.desktop.skill(selected, action, skill());
       if (token !== request) return;
-      const prefix = {
-        installed: action === 'install' ? '已装好，重新打开 AI 助手后生效' : '已是最新',
-        missing: '还没装',
-        outdated: '这里的版本比软件里的旧，可以更新',
-        conflict: '这里有另一个版本，没有覆盖。要更新请先备份再移走',
-      };
+      const shown = skillResult(result.status, action);
       // The folder is for people who look for it; everyone else only needs the result.
-      status.textContent = prefix[result.status];
+      status.textContent = shown.status;
       status.title = result.path;
-      button.disabled = result.status === 'installed' || result.status === 'conflict';
-      button.textContent = { installed: '已安装', missing: '安装 Skill', outdated: '更新 Skill', conflict: '已保留本地版' }[
-        result.status
-      ];
+      button.disabled = shown.done;
+      button.textContent = shown.button;
       markInstalled(skillTargets[selected].root, result.status);
     } catch (err) {
       if (token === request) status.textContent = err.message;

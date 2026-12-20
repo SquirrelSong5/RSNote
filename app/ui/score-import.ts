@@ -1,9 +1,10 @@
 import { importTrack, type ScoreTrack } from '../domain/adapt.ts';
 import { partKey, scoreTempo, type Part } from '../domain/materials.ts';
-import { blank, fmt, midi, oct, voice } from '../domain/score.js';
+import { blank, clock, fmt, midi, oct, voice } from '../domain/score.js';
 import { voiceName } from './instruments.js';
 import { decodeRef, pause, preview } from './audio.js';
 import { $, dlg, esc, ic, modal, onModalClose } from './dom.js';
+import { bindDisclosures, disclosure } from './disclosure.ts';
 import { update } from './history.js';
 import { previewBar, previewPlayer } from './import-preview.ts';
 import { createProject } from './projects.js';
@@ -44,31 +45,21 @@ function stats(row: Part, track: ScoreTrack, forced: number) {
     ' ms'
   );
 }
-export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials) {
-  const p = state.p;
+export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials, fresh = false) {
+  // fresh: always restore into a new project, even when one is open (used by the guide).
+  const p = fresh ? undefined : state.p;
   const existing = new Set<string>((p?.tracks ?? []).map(partKey));
   const options = voice
     .map((_, i) => `<option value="${i}">${esc(voiceName(i))}</option>`)
     .join('');
-  const files = `<b>${ic('file')}${esc(score.name)}</b>
-    ${
-      ref
-        ? `<b>${ic('wave')}${p?.ref ? '替换 ' + esc(p.ref.name) + ' → ' : ''}${esc(ref.name)} · ${fmt(buffer.duration * 10)}${ref.proxy ? ' · 24 kHz 单声道副本' : ''}</b>
-      <div class="btn-row"><label>原曲偏移<input id="material-shift" type="number" value="0" required min="-360000" max="360000">刻</label><small>负值提前，正值延后 · 每刻 0.1 秒</small></div>`
-        : ''
-    }
-    ${
-      lyrics
-        ? `<b>${ic('file')}${p?.lyrics.length ? '替换现有歌词 → ' : ''}${esc(lrc.name)} · ${lyrics.length} 句</b>
+  const shiftRow = ref
+    ? `<div class="btn-row"><label>原曲偏移<input id="material-shift" type="number" value="0" required min="-360000" max="360000">刻</label><small>负值提前，正值延后 · 每刻 0.1 秒</small></div>`
+    : '';
+  const lyricRows = lyrics
+    ? `<b>${ic('file')}${p?.lyrics.length ? '替换现有歌词 → ' : ''}${esc(lrc.name)} · ${lyrics.length} 句</b>
       <div id="material-line"></div>`
-        : ''
-    }`;
-  modal(
-    '导入素材',
-    `<section id="score-import">
-    ${files}
-    ${previewBar(!!buffer)}
-    <div class="btn-row">
+    : '';
+  const tracks = `<div class="btn-row">
       <label class="choice-row"><input type="checkbox" id="material-all" aria-label="全选音轨"><strong></strong></label>
       <div class="segmented" role="group" aria-label="音域适配">
         <label><input type="radio" checked name="fit" id="full-import">保留原音高</label>
@@ -84,11 +75,50 @@ export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials
       <select aria-label="音轨 ${j + 1} 配器"><option value="-1">沿用映射 · ${esc(voiceName(row.ns[0].i))}</option>${options}</select>
     </div>`,
       )
-      .join('')}</div>
+      .join('')}</div>`;
+  const title = score.name.replace(/\.[^.]*$/, '');
+  let card: { update(): void } | undefined;
+  let items: { toggle: HTMLInputElement; track: ScoreTrack; map(): ScoreTrack }[];
+  if (p)
+    modal(
+      '导入素材',
+      `<section id="score-import">
+    <b>${ic('file')}${esc(score.name)}</b>
+    ${ref ? `<b>${ic('wave')}${p.ref ? '替换 ' + esc(p.ref.name) + ' → ' : ''}${esc(ref.name)} · ${fmt(buffer.duration * 10)}${ref.proxy ? ' · 24 kHz 单声道副本' : ''}</b>${shiftRow}` : ''}
+    ${lyricRows}
+    ${previewBar(!!buffer)}
+    ${tracks}
     <p role="status"></p></section>`,
-    apply,
-    p ? '导入当前工程' : '下一步',
-  );
+      apply,
+      '导入当前工程',
+    );
+  else
+    // One card: files, a version that stays visible, and the optional track details folded.
+    card = createProject(
+      { ...blank(), name: title, buildSoundScheme: 'auto' },
+      {
+        title: '还原「' + title + '」',
+        ok: '开始还原',
+        intro: `<section id="score-import">
+      <b>${ic('file')}${esc(score.name)}<small>${rows.length} 条轨</small></b>
+      ${ref ? `<b>${ic('wave')}${esc(ref.name)}<small>原曲 · ${clock(buffer.duration * 10)}${ref.proxy ? ' · 试听用副本' : ''}</small></b>` : ''}
+      ${lyricRows}
+      ${previewBar(!!buffer)}
+    </section>`,
+        advanced: `<section id="import-adjust">${disclosure('import-more', '调整音轨、八度和乐器', shiftRow + tracks)}</section>`,
+        blocked: () => (items && !selected().length ? '请至少选一条音轨。' : ''),
+        project: () => {
+          const project = { ...blank(), ...changes(), name: title };
+          project.bpm = scoreTempo(selected()[0]) ?? project.bpm;
+          return project;
+        },
+        check: checkImport,
+      },
+    );
+  if (card) {
+    bindDisclosures($('#import-adjust'));
+    $('#import-more-summary').textContent = '（可选）';
+  }
   const all = $('#material-all') as HTMLInputElement;
   const offset = $('#material-shift') as HTMLInputElement;
   const submit = dlg.querySelector('button[type=submit]') as HTMLButtonElement;
@@ -96,7 +126,7 @@ export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials
   // The shared dialog normally retains its last form. Release the staged buffer on cancellation.
   const form = submit.form;
   onModalClose(() => form.remove());
-  const items = Array.from(document.querySelectorAll<HTMLElement>('#mapping>div'), (d, j) => {
+  items = Array.from(document.querySelectorAll<HTMLElement>('#mapping>div'), (d, j) => {
     const toggle = d.querySelector('input'),
       select = d.querySelector('select');
     function map() {
@@ -124,6 +154,8 @@ export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials
     all.checked = tracks.length === items.length;
     all.indeterminate = !!tracks.length && !all.checked;
     all.nextElementSibling.textContent = '全选 · ' + tracks.length + ' / ' + items.length + ' 轨';
+    listen(tracks, shift());
+    if (card) return card.update();
     submit.disabled = !tracks.length && (!p || (!ref && !lyrics));
     const message = submit.disabled
       ? '请至少选择一轨。'
@@ -137,7 +169,6 @@ export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials
           (lyrics ? ' · 导入歌词' : '')
         : '将新建工程 · ' + tracks.length + ' 轨';
     $('#score-import [role=status]').textContent = message;
-    listen(tracks, shift());
   }
   all.onchange = () => {
     for (const { toggle } of items) toggle.checked = all.checked;
@@ -150,22 +181,18 @@ export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials
   if (offset) offset.oninput = refresh;
   refresh();
 
-  async function apply() {
-    if (submit.disabled || state.p !== p || state.trial) return false;
-    const tracks = selected();
-    const changes = {
-      tracks: [...(p?.tracks ?? []), ...tracks],
+  function changes() {
+    return {
+      tracks: [...(p?.tracks ?? []), ...selected()],
       ...(ref && { ref, shift: shift() }),
       ...(lyrics && { lyrics }),
     };
-    if (!p) {
-      const project = { ...blank(), ...changes, name: score.name.replace(/\.[^.]*$/, '') };
-      project.bpm = scoreTempo(tracks[0]) ?? project.bpm;
-      checkImport(project);
-      createProject(project);
-      return;
-    }
-    checkImport({ ...p, ...changes });
+  }
+  async function apply() {
+    if (submit.disabled || state.p !== p || state.trial) return false;
+    const tracks = selected();
+    const next = changes();
+    checkImport({ ...p, ...next });
     const first = p.tracks.length;
     if (ref) {
       // Already decoded in isolation. No asynchronous work remains before the history update.
@@ -173,7 +200,7 @@ export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials
       await decodeRef(ref, buffer);
     }
     update('导入素材', () => {
-      Object.assign(p, changes);
+      Object.assign(p, next);
       if (tracks.length) chooseTrack(first);
       if (ref) state.mode = tracks.length ? 'mix' : 'ref';
       if (ref || lyrics) state.collapsed = false;

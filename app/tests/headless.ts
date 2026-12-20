@@ -203,3 +203,12 @@ export async function launchElectron({
     throw error;
   }
 }
+
+// 「放进游戏」默认只显示首屏。检查布线、预览、材料或调音的测试显式打开「进阶」，
+// 与用户点过一次「进阶」后的状态相同。
+export async function structureAdvanced(page: Page) {
+  const open = () => localStorage.setItem('rsnote-structure-advanced', 'on');
+  await page.addInitScript(open);
+  // A blank page has no storage yet; the init script covers its first load.
+  await page.evaluate(open).catch(() => {});
+}

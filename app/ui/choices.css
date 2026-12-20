@@ -387,3 +387,37 @@ select option:focus-visible {
 #offline-row {
   margin: 14px 0 0;
 }
+/* Recording-only import: hand the request to an AI assistant. */
+dialog:has(#transcribe-card) {
+  --dialog-width: min(620px, 96vw);
+  width: min(620px, 96vw);
+}
+#transcribe-card > p {
+  margin: 0 0 4px;
+}
+.transcribe-target,
+.transcribe-score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.transcribe-target label {
+  font-weight: 600;
+}
+.transcribe-target select {
+  width: 210px;
+}
+#transcribe-icon {
+  display: inline-flex;
+  font-size: 18px;
+}
+#transcribe-status,
+.transcribe-score > span {
+  color: var(--subtle);
+  font-size: 12px;
+}
+.transcribe-score {
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}

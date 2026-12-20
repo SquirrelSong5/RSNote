@@ -28,6 +28,7 @@ import releases from '../domain/releases.json' with { type: 'json' };
 import { D } from './media.js';
 import { output } from './projects.js';
 import { guideConstruction, guideExport } from './onboarding.ts';
+import { deliveryHelp } from './onboarding-lessons.ts';
 import { player } from './engineering-player.ts';
 import { mountShow, showButton, showTools } from './engineering-show.ts';
 import { showPreviewEnd } from '../domain/show.ts';
@@ -104,8 +105,19 @@ function versionLabel(q: Project) {
           : '原版采样')
   );
 }
+// The full editor opens folded: version, the sound-pack sentence, 只用游戏原声 and the bundle export.
+// Routing, width, layouts, the show preview, materials and tuning live under 进阶.
+// Remembered per viewer: people who opened 进阶 once get it back next time.
+const advancedKey = 'rsnote-structure-advanced';
+let advanced = (() => {
+  try {
+    return localStorage.getItem(advancedKey) === 'on';
+  } catch {
+    return false;
+  }
+})();
 function template(q: Project, range: [number, number]) {
-  return `<section id="engineering" aria-label="放进游戏">
+  return `<section id="engineering" aria-label="放进游戏"${advanced ? '' : ' class="simple"'}>
     <div class="eng-head">
       <b>放进游戏</b><span class="eng-title">${esc(q.name)}</span>
       <span class="fill"></span>
@@ -126,9 +138,17 @@ function template(q: Project, range: [number, number]) {
         <option value="tuning">建造与调音 · .csv</option>
       </select>
       <button id="eng-vanilla" type="button" data-tip="听众不用装资源包。点「保存到工程」才会记住">只用游戏原声</button>
-      <button id="eng-export" class="white">${ic('out')}导出</button>
+      <button id="eng-export" class="white">${ic('out')}<span>${advanced ? '导出' : '导出交付包'}</span></button>
       <button data-a="dismiss" aria-label="关闭">${ic('close')}</button>
     </div>
+    <div class="eng-summary">
+      <p id="eng-pack-note" role="status"></p>
+      <p id="eng-problems" hidden><span></span><button type="button" id="eng-problems-open" class="light">去看看</button></p>
+      <div id="eng-delivered" hidden></div>
+      <p id="eng-summary-msg" role="status"></p>
+      <button type="button" id="eng-more" class="eng-more" aria-expanded="${advanced}" aria-controls="eng-advanced">${ic('down', 14)}进阶：布线、宽度、三维预览、演出、材料与调音</button>
+    </div>
+    <div id="eng-advanced">
     <div class="eng-bar">
       ${showButton()}
       <select id="eng-scope" aria-label="建造范围"><option value="all">全曲 · 可听轨</option>
@@ -207,6 +227,7 @@ function template(q: Project, range: [number, number]) {
         <div id="eng-pages"></div>
         <div id="eng-msg" role="status"></div>
       </div>
+    </div>
     </div>
   </section>`;
 }
@@ -301,9 +322,29 @@ export function engineering() {
     el('play').dataset.tip = (on ? '暂停' : '播放') + ' · 空格';
     el('play').setAttribute('aria-label', on ? '暂停' : '播放');
   }
+  const simple = () => root.classList.contains('simple');
+  // One live region at a time: the first screen's, or the list's under 进阶.
   function message(text: string) {
-    el('msg').textContent = text;
+    el(simple() ? 'summary-msg' : 'msg').textContent = text;
+    el(simple() ? 'msg' : 'summary-msg').textContent = '';
   }
+  function fold(open: boolean) {
+    advanced = open;
+    try {
+      localStorage.setItem(advancedKey, open ? 'on' : 'off');
+    } catch {}
+    root.classList.toggle('simple', !open);
+    el('more').setAttribute('aria-expanded', String(open));
+    el('export').querySelector('span').textContent = open ? '导出' : '导出交付包';
+    el('delivered').hidden = open || !el('delivered').childElementCount;
+    // The scene had no size while folded. Frame it once it is laid out.
+    if (open) requestAnimationFrame(() => root.isConnected && plan && layer(true));
+  }
+  el('more').onclick = () => fold(!advanced);
+  el('problems-open').onclick = () => {
+    fold(true);
+    requestAnimationFrame(() => el('issues').focus({ preventScroll: false }));
+  };
   function display(t: number) {
     tick = t;
     show.draw();
@@ -383,6 +424,7 @@ export function engineering() {
     if (
       e.code === 'Space' &&
       !e.repeat &&
+      !simple() &&
       !el('play').disabled &&
       !(e.target as Element).closest('input,select,button,summary')
     ) {
@@ -885,6 +927,12 @@ export function engineering() {
     target.dataset.tip = draftVersion === q.gameVersion ? versionLabel(q) : '预览 Java ' + draftVersion;
     const summary = rangeOutput(plan,preview,opts.end);
     needsPack = summary.pack;
+    const packNotes = summary.affected.size;
+    el('pack-note').textContent = !needsPack
+      ? '全部用游戏原声，玩家不用装资源包。'
+      : packNotes
+        ? '有 ' + packNotes.toLocaleString() + ' 个音需要资源包，玩家装上才能听全。'
+        : '声音片段需要资源包，玩家装上才能听全。';
     const pack = el('format').querySelector<HTMLOptionElement>('option[value=pack]');
     pack.hidden = draftScheme ? !needsPack : plan.range === 'vanilla' || (opts.soundMode !== 'legacy' && !needsPack);
     if (pack.hidden && el('format').value === 'pack') el('format').value='bundle';
@@ -921,6 +969,12 @@ export function engineering() {
     const bad = plan.issues.find((b) => b.level === 'error');
     el('home').disabled = !notes.length || !!bad;
     el('export').disabled = result.disabled = el('home').disabled || plan.sounds.issues.some(i=>i.code==='target');
+    const blocking = plan.issues.filter((b) => b.level === 'error').length || plan.sounds.issues.filter((i) => i.code === 'target').length;
+    el('problems').hidden = !el('export').disabled;
+    el('problems').querySelector('span').textContent = blocking
+      ? blocking + ' 个问题会影响导出'
+      : '还没有能放进游戏的音符';
+    el('problems-open').hidden = !blocking;
     original.disabled = !source.length && !clips().length;
     if(result.disabled || (preferSource && !original.disabled)) original.checked = true;
     else result.checked = true;
@@ -986,7 +1040,7 @@ export function engineering() {
   };
   el('export').onclick = async () => {
     audio.stop();
-    const format = el('format').value,
+    const format = simple() ? 'bundle' : el('format').value,
       current = plan,
       project = {...q, gameVersion:current.gameVersion, buildSoundScheme:current.sounds.soundScheme},
       button = el('export');
@@ -1051,8 +1105,12 @@ export function engineering() {
       }
       if (dlg.open && root.isConnected && plan === current) {
         const saved = await output(name, data);
-        if (saved && format === 'bundle' && deliveryFiles.length)
+        if (saved && format === 'bundle' && deliveryFiles.length) {
           guideExport({ version: current.gameVersion, files: deliveryFiles });
+          // The folded panel turns into the three placement steps.
+          el('delivered').innerHTML = '<b>放进存档</b>' + deliveryHelp({ version: current.gameVersion, files: deliveryFiles });
+          el('delivered').hidden = !simple();
+        }
         message(
           saved
             ? '已导出 ' +
@@ -1084,5 +1142,6 @@ export function engineering() {
   rebuild();
   const pending = activeDownload(q.gameVersion);
   if (pending) void followDownload(q.gameVersion, pending);
-  el('canvas').focus();
+  if (simple()) el('export').focus();
+  else el('canvas').focus();
 }

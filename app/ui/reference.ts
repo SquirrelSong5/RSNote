@@ -2,7 +2,7 @@ import { readLyrics } from '../domain/codecs.js';
 import { blank } from '../domain/score.js';
 import { validate } from '../domain/validate.js';
 import { compactAudio, ctx, decodeRef, pause } from './audio.js';
-import { $, btn, dlg, ic, modal, tip } from './dom.js';
+import { $, btn, dlg, esc, ic, modal, tip } from './dom.js';
 import { update } from './history.js';
 import { createProject } from './projects.js';
 import { state } from './session.js';
@@ -89,8 +89,21 @@ async function applyReference({ audio, lrc }: Selection, progress: (text: string
     q.name = (audio ?? lrc).name.replace(/\.[^.]*$/, '');
     if (ref) q.ref = ref;
     if (lyrics) q.lyrics = lyrics;
+    q.buildSoundScheme = 'auto';
     checkImport(q);
-    createProject(q);
+    createProject(q, {
+      title: '还原「' + q.name + '」',
+      ok: '建好工程',
+      intro:
+        '<section id="score-import">' +
+        (audio ? '<b>' + ic('wave') + esc(audio.name) + '<small>原曲</small></b>' : '') +
+        (lrc ? '<b>' + ic('file') + esc(lrc.name) + '<small>歌词 · ' + lyrics.length + ' 句</small></b>' : '') +
+        (audio
+          ? '<p>还没有乐谱。RSNote 不能直接听写录音，建好工程后可以请 AI 助手帮你扒谱。</p>'
+          : '') +
+        '</section>',
+      after: audio ? () => void import('./transcribe-card.ts').then((m) => m.transcribeCard()) : undefined,
+    });
     return;
   }
   const changes = { ...(ref && { ref, shift: 0 }), ...(lyrics && { lyrics }) };

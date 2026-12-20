@@ -14,8 +14,19 @@ import { D } from './media.js';
 import { guideProject } from './onboarding.ts';
 import { hideRecovery, showRecovery } from './project-history.ts';
 import { uid, clamp, all } from '../domain/score.js';
-export function createProject(q) {
-  versionDialog(q, (gameVersion, name, buildSoundScheme) => enter({ ...q, name, gameVersion, buildSoundScheme }));
+// card: the import confirmation (see versionDialog). card.after runs once the project is open.
+export function createProject(q, card = undefined) {
+  return versionDialog(
+    q,
+    async (gameVersion, name, buildSoundScheme) => {
+      const project = { ...(card?.project?.() ?? q), name, gameVersion, buildSoundScheme };
+      card?.check?.(project);
+      await enter(project);
+      if (state.p === project) card?.after?.();
+    },
+    true,
+    card,
+  );
 }
 async function enter(q, view = {}, dirty = false, versionFile = '') {
   stopShowcase();

@@ -8,7 +8,7 @@ import { voices } from '../domain/catalog.js';
 import { Drafts } from '../native/storage.js';
 import { makeSample } from '../native/samples.ts';
 import { pcm } from '../cli/audio.js';
-import { launchElectron } from './headless.ts';
+import { launchElectron, structureAdvanced } from './headless.ts';
 
 mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/sample-overview-'));
@@ -32,6 +32,7 @@ await new Drafts(join(dir, 'drafts')).write({ format: 'RSNote-prototype-1', sche
 const app = await launchElectron({ profile: dir });
 try {
   const page = await app.firstWindow();
+  await structureAdvanced(page);
   await page.context().setOffline(true);
   page.setDefaultTimeout(9000);
   const errors: string[] = [];

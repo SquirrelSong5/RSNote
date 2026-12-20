@@ -10,7 +10,7 @@ import { encodeMono } from '../native/samples.ts';
 import { Drafts } from '../native/storage.js';
 import { compile } from '../scripts/compile.ts';
 import { icons } from '../ui/icons.ts';
-import { launchElectron } from './headless.ts';
+import { launchElectron, structureAdvanced } from './headless.ts';
 
 mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/recording-editor-'));
@@ -56,6 +56,7 @@ await new Drafts(join(profile, 'drafts')).write({
 const app = await launchElectron({ source: dir, profile });
 try {
   const page = await app.firstWindow();
+  await structureAdvanced(page);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('dialog', async dialog => { errors.push(dialog.message()); await dialog.dismiss(); });

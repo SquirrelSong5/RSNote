@@ -104,8 +104,9 @@ function facts(): Facts {
     receipt: currentReceipt,
   };
 }
+// The game-sound lesson walks the full editor. 放进游戏 itself is an ordinary route.
 function isBuild() {
-  return current?.lesson === 'build' || current?.lesson === 'plain';
+  return current?.lesson === 'plain' || current?.lesson === 'sounds';
 }
 function step(): Step {
   if (isBuild()) return current.game ? gameSteps[current.game] : openStructure;
@@ -202,6 +203,9 @@ function go(location: Location, remember = true) {
   if (remember && current) history.push(current);
   current = { ...location, project: state.p?.id };
   generation++;
+  // 放进游戏 teaches the first screen, so fold 进阶 when it is open.
+  if (current.lesson === 'build' && (current.index === 1 || current.index === 2))
+    $<HTMLButtonElement>('#eng-more[aria-expanded=true]')?.click();
   before = facts();
   if (step()?.done) finishCourse();
   else checkpoint();
@@ -222,7 +226,14 @@ function begin(id: string, resume?: Location) {
   history = [];
   const first = {
     lesson: id,
-    index: id === 'first' && scoreHasNotes() ? 2 : id === 'ref' && state.p.ref ? 2 : 0,
+    index:
+      id === 'first' && scoreHasNotes()
+        ? 2
+        : id === 'ref' && state.p.ref
+          ? 2
+          : id === 'build' && present('#engineering')
+            ? 1
+            : 0,
   };
   // Only restore a step whose real control still exists. Closed temporary menus reopen from their entry.
   if (resume?.project === state.p.id && !resume.game) {
@@ -241,6 +252,8 @@ function activateGame(value: string) {
   go({ ...current, game: value });
 }
 function afterOpen() {
+  // The sound choices sit under 进阶 in the folded editor.
+  $<HTMLButtonElement>('#eng-more[aria-expanded=false]')?.click();
   go({ ...current, game: current.lesson === 'plain' ? 'plainChoose' : 'choose' });
 }
 function advance() {
@@ -317,6 +330,15 @@ function actualStep(item: Step): Step {
       title: '先切回写音',
       copy: '写音工具栏提供当前音色。',
       target: '#transport [data-a=write]',
+    };
+  if (current.lesson === 'build' && item.target === '#eng-export' && $<HTMLButtonElement>('#eng-export')?.disabled)
+    return {
+      ...item,
+      title: '现在还不能导出',
+      target: '#eng-problems',
+      until: undefined,
+      click: false,
+      copy: '<p>点「去看看」，进阶里列着每个问题，带定位的条目能带你回到乐谱。</p>',
     };
   const savedScheme = $<HTMLSelectElement>('#eng-scheme')?.value;
   if (current.game === 'choose' && savedScheme) return gameSteps.modernChoose;
@@ -617,8 +639,13 @@ function produce(item: Step, haveAnchors: boolean) {
     copy +
     noControl +
     '</div>' +
-    (shortcut || compare || currentPlan
-      ? '<div class="guide-extra">' + shortcut + compare + currentPlan + '</div>'
+    (shortcut || compare || currentPlan || item.extra
+      ? '<div class="guide-extra">' +
+        shortcut +
+        compare +
+        currentPlan +
+        (item.extra ? keyButton(item.extra[0], esc(item.extra[1]), 'white') : '') +
+        '</div>'
       : '') +
     '<div class="guide-actions">' +
     (history.length ? keyButton('back', '返回') : '') +
@@ -626,7 +653,7 @@ function produce(item: Step, haveAnchors: boolean) {
       ? next
         ? keyButton('lesson:' + next.id, '继续学')
         : ''
-      : keyButton('skip', '跳过')) +
+      : keyButton('skip', item.next ? '下一步' : '跳过', item.next ? 'white' : '')) +
     keyButton('directory', '任务目录') +
     '<span class="guide-fill"></span>' +
     keyButton('close', lesson.id === 'cli' && item.done && activeDialog() ? '返回安装页' : '退出 <kbd>Esc</kbd>') +
@@ -701,7 +728,8 @@ function paint() {
   panel.dataset.mode = mode;
   panel.classList.toggle(
     'guide-wide',
-    mode === 'course' && (current.game === 'extended' || current.game === 'done'),
+    mode === 'course' &&
+      (current.game === 'extended' || current.game === 'done' || (current.lesson === 'build' && !!step()?.done)),
   );
   layer.dataset.lesson = mode === 'course' ? current.lesson : '';
   layer.dataset.step = mode === 'course' ? (current.game ?? String(current.index)) : mode;
@@ -737,6 +765,11 @@ function schedule() {
     if (mode === 'course') {
       if (isBuild() && current.game && !step().done && !present('#engineering')) {
         go({ ...current, game: undefined }, false);
+        return;
+      }
+      // Closing 放进游戏 midway goes back to opening it.
+      if (current.lesson === 'build' && current.index > 0 && !step()?.done && !present('#engineering')) {
+        go({ ...current, index: 0 }, false);
         return;
       }
       const item = actualStep(step());
@@ -803,6 +836,10 @@ layer.addEventListener('click', (e) => {
     const cell = practiceCell();
     if (cell) writeAt(cell.t, cell.k, cell.voice);
     schedule();
+    return;
+  }
+  if (id === 'sample-import') {
+    void sampleImport();
     return;
   }
   if (id === 'heads' || id === 'extended') activateGame(id);
@@ -946,3 +983,31 @@ new MutationObserver((records) => {
 new ResizeObserver(schedule).observe(panel);
 window.addEventListener('resize', schedule);
 document.addEventListener('scroll', schedule, true);
+
+// The import lesson uses the built-in sample: its score as MIDI and a rendered recording.
+// It always opens the card for a new project, so the open one is never changed.
+let preparingSample = false;
+async function sampleImport() {
+  if (preparingSample || present('dialog[open]')) return;
+  preparingSample = true;
+  try {
+    const [{ sampleProject, sampleTitle }, { triggers }, { writeMidi }, { wav }, { importMaterials }] =
+      await Promise.all([
+        import('../domain/sample.js'),
+        import('../domain/score.js'),
+        import('../domain/codecs.js'),
+        import('./audio.js'),
+        import('./materials.ts'),
+      ]);
+    const project = sampleProject();
+    const ns = Array.from(triggers(project, {}));
+    const end = Math.max(...ns.map((n) => n.t)) + 20;
+    const score = new File([writeMidi(ns, project)], sampleTitle + '.mid');
+    const recording = new File([await wav(ns, end)], sampleTitle + '.wav', { type: 'audio/wav' });
+    await importMaterials([score, recording], async () => {}, true);
+  } catch (err) {
+    alert('无法打开示例曲子。' + err.message);
+  } finally {
+    preparingSample = false;
+  }
+}

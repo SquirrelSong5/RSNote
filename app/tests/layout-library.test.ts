@@ -160,7 +160,7 @@ test(
   async (t) => {
     const { cli, path } = isolated(t);
     const { build } = await import('esbuild');
-    const { launchBrowser } = await import('./headless.ts');
+    const { launchBrowser, structureAdvanced } = await import('./headless.ts');
     const bundle = await build({
       stdin: {
         contents: `
@@ -180,7 +180,7 @@ test(
             builder.onLoad({ filter: /[\\/](workspace|media|projects|timeline)\.js$/ }, () => ({
               contents: `
             export const render=()=>{}, head=render, autosave=render, viewWidth=render,
-              revealTrack=render, prepareMedia=render, chooseTrack=render,
+              revealTrack=render, prepareMedia=render, createProject=render, chooseTrack=render,
               changeView=render, D={};
             const outsideNotationShell = () => { throw Error('Unexpected notation call in layout library test'); };
             export const drumKey=outsideNotationShell, renderViewport=outsideNotationShell,
@@ -196,6 +196,7 @@ test(
     const browser = await launchBrowser();
     try {
       const page = await browser.newPage({ viewport: { width: 1020, height: 720 } });
+      await structureAdvanced(page);
       page.setDefaultTimeout(4000);
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));

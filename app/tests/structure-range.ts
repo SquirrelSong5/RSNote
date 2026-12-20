@@ -1,5 +1,5 @@
 // npm run compile && node tests/structure-range.ts
-import { launchElectron } from './headless.ts'
+import { launchElectron, structureAdvanced } from './headless.ts'
 import assert from 'node:assert/strict'
 import {mkdtempSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
@@ -21,6 +21,7 @@ await new Drafts(join(profile,'drafts')).write({format:'RSNote-prototype-1',sche
 const app=await launchElectron({profile})
 try {
 const p=await app.firstWindow()
+await structureAdvanced(p)
 p.setDefaultTimeout(5000)
 const errors:string[]=[]
 p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})

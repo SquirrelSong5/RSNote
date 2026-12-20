@@ -1,5 +1,6 @@
 dialog:has(#score-import) {
   width: min(695px, 96vw);
+  --dialog-width: min(695px, 96vw);
 }
 #score-import,
 #material-choice {
@@ -12,16 +13,16 @@ dialog:has(#score-import) {
   margin: 8px 0;
   font-weight: 550;
 }
-#score-import .btn-row {
+:is(#score-import, #import-adjust) .btn-row {
   justify-content: space-between;
   gap: 8px;
 }
-#score-import p,
+:is(#score-import, #import-adjust) p,
 #material-line {
   margin: 7px 0;
   font-size: 12px;
 }
-#score-import small,
+:is(#score-import, #import-adjust) small,
 #material-line,
 #material-clock {
   color: var(--subtle);
@@ -40,7 +41,7 @@ dialog:has(#score-import) {
   margin-bottom: 12px;
   border-bottom: 1px solid var(--edge);
 }
-#score-import label.choice-row {
+:is(#score-import, #import-adjust) label.choice-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
@@ -48,10 +49,10 @@ dialog:has(#score-import) {
   margin: 0;
   min-width: 0;
 }
-#score-import label.choice-row:hover {
+:is(#score-import, #import-adjust) label.choice-row:hover {
   background-color: var(--well);
 }
-#score-import #mapping > div {
+#mapping > div {
   grid-template-columns: minmax(0, 1fr) minmax(140px, 33%);
   gap: 8px;
 }
@@ -69,11 +70,11 @@ dialog:has(#score-import) {
   grid-template-columns: 115px minmax(0, 1fr);
 }
 @media (max-width: 520px) {
-  #score-import #mapping > div,
+  #mapping > div,
   #material-choice label {
     grid-template-columns: minmax(0, 1fr);
   }
-  #score-import #mapping > div {
+  #mapping > div {
     padding: 8px 0;
   }
 }
@@ -87,7 +88,35 @@ dialog:has(#score-import) {
   margin-top: 10px;
   overflow: hidden;
 }
-#score-import label.choice-row:has(input:indeterminate) {
+:is(#score-import, #import-adjust) label.choice-row:has(input:indeterminate) {
   border-width: 1px;
   border-color: var(--subtle);
+}
+#score-import > b small {
+  font-weight: 400;
+  margin-left: 4px;
+}
+#import-adjust {
+  margin-top: 14px;
+}
+.version-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+.version-pick #version-toggle {
+  height: 32px;
+  gap: 8px;
+  padding: 0 12px;
+  font: 14px var(--mono);
+}
+.version-pick small {
+  color: var(--subtle);
+  font-weight: 400;
+  font-size: 12px;
+}
+.version-pick + #version-panel .version-tools {
+  margin-top: 12px;
 }

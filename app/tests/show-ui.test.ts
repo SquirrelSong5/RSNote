@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
-import { launchBrowser } from './headless.ts';
+import { launchBrowser, structureAdvanced } from './headless.ts';
 import { selectIcons } from './select-icons.ts';
 import { rehearsal } from './show-fixture.ts';
 import { run as showCommand } from '../cli/show.ts';
@@ -35,7 +35,7 @@ test(
             builder.onLoad({ filter: /[\\/](workspace|media|projects|timeline)\.js$/ }, () => ({
               contents: `
  export const render=()=>{},head=render,autosave=render,viewWidth=render,
- revealTrack=render,prepareMedia=render,chooseTrack=render,changeView=render,D={},output=render
+ revealTrack=render,prepareMedia=render,createProject=render,chooseTrack=render,changeView=render,D={},output=render
  const outsideNotationShell = () => { throw Error('Unexpected notation call in show test'); };
  export const drumKey=outsideNotationShell, renderViewport=outsideNotationShell,
    gridX=outsideNotationShell, x=outsideNotationShell, scrollTime=outsideNotationShell,
@@ -49,6 +49,7 @@ test(
     const browser = await launchBrowser();
     try {
       const page = await browser.newPage({ viewport: { width: 1340, height: 832 } });
+      await structureAdvanced(page);
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       page.setDefaultTimeout(6000);

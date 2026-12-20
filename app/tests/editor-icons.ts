@@ -1,4 +1,4 @@
-import { launchElectron } from './headless.ts';
+import { launchElectron, structureAdvanced } from './headless.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -11,6 +11,7 @@ writeFileSync(join(dir, 'preferences.json'), JSON.stringify({ directory: dir, au
 const app = await launchElectron({ profile: dir });
 try {
   const p = await app.firstWindow();
+  await structureAdvanced(p);
   p.setDefaultTimeout(9000);
   const errors: string[] = [];
   p.on('pageerror', (e) => errors.push(e.message));
