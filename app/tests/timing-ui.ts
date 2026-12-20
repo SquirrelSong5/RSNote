@@ -179,7 +179,7 @@ try {
   await choose('recordings');
   await tooltip.waitFor({ state: 'hidden' });
   assert.equal(await release.count(), 0);
-  assert.match(await help.innerText(), /仅底座方案共用声音事件，实录保留自然尾音/);
+  assert.match(await help.innerText(), /「录音 · 借用方块」共用声音事件，录音保留自然尾音/);
   await capture('bases-narrow-dark', 650, 'dark');
   await choose('recording-heads');
   assert.equal(await release.isChecked(), true);

@@ -61,7 +61,7 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
     disclosure(key, title, content).replace('aria-expanded="false"', 'aria-expanded="' + !!open[key] + '"')
       .replace('class="control-fold" inert', open[key] ? 'class="control-fold"' : 'class="control-fold" inert');
   modal(
-    '修改方块声音与资源包 · ' + project.name,
+    '录音详情 · ' + project.name,
     `
  <section id="samples">
   <div class="sample-tools btn-row"><strong>${list.length ? slots + ' 种乐器换了声音' : '全部是游戏原声'}</strong>
@@ -69,7 +69,7 @@ export function samplesDialog(index = curr().i, notice = '', selected?: number |
   </div>
   <div role="status" id="sample-status">${esc(notice)}</div>
   <div class="sample-main">
-   <nav aria-label="原版音符盒槽位">${voices
+   <nav aria-label="原版乐器位">${voices
      .map((v, i) => {
        const count = list.filter((s) => s.id === v.id).length;
        return btn(

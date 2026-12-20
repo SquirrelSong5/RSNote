@@ -192,7 +192,7 @@ try{
  assert.equal(await p.locator('[data-a=rollRange]').count(),0);
  assert.ok(await p.locator('#trackList [data-r="0"] [data-base-warning]').count());
  await shot('07-build-details-off');
- await click('menu:2');await click('builddetails');
+ await click('menu:2');await click('builddetails');await p.locator('#trackList .base-list').first().waitFor();
  const lead=p.locator('#trackList [data-r="0"] .base-list');
  await lead.hover();
  await p.waitForSelector('#hint');

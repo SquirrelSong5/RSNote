@@ -40,7 +40,7 @@
 | 新建、打开、另存、恢复 | `new --game 26.1.2`，小样加 `--template sample`。用 `inspect` 读取，写工程用 `--out 新.rsn`。原位修改用 `--in-place --revision`，可用 `history` 查看 32 步历史，`undo`、`redo` 多步切换，`restore` 按版本恢复 |
 | 最近工程 | `projects list [--search 关键词]` 按名称或路径筛选，`projects add 文件.rsn` 登记已有文件，`projects forget 文件ID --confirm` 仅移除记录 |
 | 历史版本 | `projects history 文件.rsn` 列出，`--entry 编号 --out 新.rsn` 另存为新文件 |
-| 放进游戏 | 右下角「放进游戏」先显示首屏：游戏版本、「有 N 个音需要资源包」一句、「只用游戏原声」和「导出交付包」，对应 `build diagnose` 的资源包判断与 `build bundle --out 交付.zip`。布线、宽度、布局库、三维预览、演出、材料与调音收在「进阶」里，对应原有的 `build configure/tune/materials`、`layout` 与 `show` 命令，界面不新增工程能力。顶部「只用游戏原声」对应本次生效的 `build bundle --sound-scheme vanilla`，「保存到工程」对应 `build configure --sound-scheme vanilla --out 新.rsn`。桌面新建和小样默认游戏声音「允许资源包」，即 `buildSoundScheme: auto` |
+| 放进游戏 | 右下角「放进游戏」先显示首屏：游戏版本、「有 N 个音需要资源包」一句、「只用游戏原声」和「导出到游戏」，对应 `build diagnose` 的资源包判断与 `build bundle --out 交付.zip`。布线、宽度、布局库、三维预览、演出、材料与调音收在「进阶」里，对应原有的 `build configure/tune/materials`、`layout` 与 `show` 命令，界面不新增工程能力。顶部「只用游戏原声」对应本次生效的 `build bundle --sound-scheme vanilla`，「保存到工程」对应 `build configure --sound-scheme vanilla --out 新.rsn`。桌面新建和小样默认游戏声音「允许资源包」，即 `buildSoundScheme: auto` |
 | 导入确认卡 | 首页「还原一首曲子」把文件、工程名、游戏声音、游戏版本和可选的音轨调整放在一张卡上，对应 `import 曲子.mid --audio 原曲.mp3 --game 版本 --out 新.rsn`。没选过版本时必须选一个，选过后记住上次的版本。只导入录音时卡片之后出现「让 AI 扒谱」：可复制的提示词、助手选择和「安装扒谱指引」，对应 `skill status/install --name rsnote-transcribe`，AI 用 `desktop status` 找到当前工程 |
 | 新手引导 | `desktop guide` 查看任务与进度，指定课程打开引导。引导复用 `edit`、`import`、`adapt health`、`inspect`、`propose`、`play` 及 `build diagnose/tune/listen/bundle` 所覆盖的现有能力 |
 | 完整音高和线路音域 | `import --fit preserve` 默认保留音高，`note.add` 支持 `midi`。用 `build diagnose` 或 `build configure` 搭配 `--range` 检查或保存 `vanilla`、`extended`、`heads` 方案，`build tune` 查底座和调音，`build listen --out 试听.wav` 试听，`build pack` 或 `build bundle` 导出配套资源 |
@@ -85,6 +85,7 @@
 | 自由方块与离线世界副本 | `structure schema/inspect/edit/export/world-read/world-write`。CLI 探针覆盖从空白开始、相对坐标、移动清除、带类型 NBT、跨负坐标区块、世界覆盖预览与指纹、授权、写入回读及原世界逐区文件不变。独立 CLI 复用同一探针；源码 CLI 另跑蓝图、实录时序和布局库复用。见[自由结构](命令行.md#自由结构与离线世界副本) |
 | 保存工程布线选项 | `build configure 工程.rsn --routing group --support bricks --layout snake --width 48 --out 新.rsn`，至少一项，可指定 `--revision` |
 | 工程播放方案和覆盖 | `build sound` 返回保存的方案与覆盖、实际分配及诊断。用 `build configure --sound-scheme` 保存方案，`--track` 和 `--notes` 指定目标，`--sound-route` 设置或清除覆盖。工程建造命令可临时覆盖，原谱和输出用 `build listen --source score\|output --out`。时序命令接受临时方案。 |
+| 一步换成录音乐器 | 「整轨换音色」的「录音乐器」「用自己的录音…」对应 `samples add 工程.rsn --track 轨号 (--public 音色ID \| --file 单音.wav) --out 新.rsn`，自动挑不影响其他轨的乐器位并整轨移过去；「录音详情…」对应 `samples` 的其他子命令。 |
 | 游戏声音与原地试听 | 新建工程和工具栏的「游戏声音」（只用游戏原声 / 允许资源包，进阶三项）对应 `build configure --sound-scheme vanilla\|auto\|no-heads\|heads\|custom`，「试听乐谱 / 试听游戏里」对应 `build listen --source score\|output`。「视图 → 显示建造细节」只切换轨头的借用方块列表，建造细节用 `build sound` 读取。 轨头、音符与多选菜单的焦点和定位、滚动到诊断位置、即时扬声器切换是桌面操作。当前窗口的历史可用 `desktop undo/redo`。CLI 用音符 ID 与轨号定址，诊断返回位置，试听可写 WAV，配置副本可回退到原文件，原位批量 edit 可用 undo。 |
 | 校验、诊断、清单和差异 | `build check/diagnose/plan/diff`，`validate` 同 check，`generate` 同 plan。`build supports` 列出可用支撑方块。检查 `valid`、`issues`、实际 `layout` 和 `lanes` |
 | 材料、分层、调音 | `build materials/layers/tune`，可导出 CSV，后两者支持 `--layer Y` |
@@ -106,4 +107,4 @@
 - 用 TypeScript 语法树读取 `cli/workflow.js` 与各子命令模块的命令表，`cli/main.js` 新增模块未登记命令表即失败。每个子命令和选项都要出现在对应 `--help`，子命令还要写进本文或[命令行](命令行.md)。
 - 用 esbuild 依赖图对比界面与桌面主进程引用的 `domain/`、`native/` 导出。界面新用到而 CLI 未引用的导出，必须接入 CLI 或在 `uiOnly` 写明理由，已接入的旧理由也须删除。`preload.cjs` 的每个 IPC 通道同样须对应 CLI 或注明仅桌面。
 - 在临时 HOME、配置目录和 `RSNOTE_PROFILE` 中无头、静音地运行子命令，并回读写入结果和错误定位。`RSNOTE_AUDIO_SINK` 让 `play` 写文件。离线回归无法成功执行的入口列在 `unprobed`，附替代验证。有正式原档时，将 `RSNOTE_CLI_META_ARCHIVE` 设为 Meta Piano 原版 WAV ZIP 的绝对路径，补跑四档原音查询、取包、离线导入、试听和超限拒绝。默认也会执行参数、原档和输出保护探针。运行记录写入 `app/test-output/cli-coverage/report.json`。
-- 实录缺样汇总见 tests/cli-coverage.test.ts 的采样映射与区间核对。tests/desktop-session.ts 覆盖从其他工程导入原曲新建、首次写入叠听、手动选原曲及桌面缺样回执。
+- 实录缺样汇总见 tests/cli-coverage.test.ts 的采样映射与区间核对。tests/desktop-session.ts 覆盖从其他工程导入原曲新建、首次写入一起听、手动选原曲及桌面缺样回执。

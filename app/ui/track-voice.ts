@@ -2,6 +2,7 @@ import { midi, voice } from '../domain/score.js';
 import { update } from './history.js';
 import { state } from './session.js';
 import { voiceName } from './instruments.js';
+import { retargetTrack } from '../domain/voice-slots.ts';
 
 type Note = { k: number; i: number };
 const transposedKey = (n: Note, i: number) => midi(n.k, n.i) - midi(0, i);
@@ -27,10 +28,8 @@ export function changeTrackVoice(index: number, i: number, keep: boolean) {
   }
   if (track.i === i && notes.every((n) => n.i === i)) return true;
   update('整轨换音色 · ' + voiceName(i), () => {
-    for (const n of notes) {
-      if (!keep) n.k = transposedKey(n, i);
-      n.i = i;
-    }
+    if (!keep) return retargetTrack(track, i, voice[track.i]);
+    for (const n of notes) n.i = i;
     if (track.name === voice[track.i]) track.name = voice[i];
     track.i = i;
   });

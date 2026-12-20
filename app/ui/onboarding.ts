@@ -614,7 +614,7 @@ function produce(item: Step, haveAnchors: boolean) {
   const compare = item.compare
     ? keyButton(
         item.compare,
-        item.compare === 'heads' ? '对比头颅独立发声' : '对比资源包扩展音域',
+        item.compare === 'heads' ? '对比「用头颅」' : '对比「借用方块」',
         'guide-link',
       )
     : '';

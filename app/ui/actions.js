@@ -1,7 +1,7 @@
 import {toggleOverview,addMenu,newGroup,addTo,newMark} from './track-controls.ts';
 import { toggleVisibility, toggleFocus, focusLabel } from './roll-tracks.ts';
 import { effectsLaneShown, toggleEffectsLane } from './show-lanes.ts';
-import { buildDetailsShown, toggleBuildDetails } from './build-details.ts';
+import { buildDetailsReady, buildDetailsShown, toggleBuildDetails } from './build-details.ts';
 import { toggleRange } from './roll-pitch.ts';
 import { fitCommand, healthCommand, selectionMenu } from './adapt-context.ts';
 import { trackMenu, trackMenuKey } from './track-menu.ts';
@@ -126,7 +126,7 @@ function menus(j, el) {
       healthCommand,
       null,
       ['instrument:' + state.focus, '更换当前轨音色…'],
-      ['samples', '修改方块声音与资源包…'],
+      ['samples', '录音详情…'],
       null,
       ['reference', '原曲与歌词…', '', !state.p.ref],
       ['stems', '分离原曲声部…', '', !state.p.ref],
@@ -180,8 +180,7 @@ function act(action, el) {
     case 'fxlane':
       return toggleEffectsLane();
     case 'builddetails':
-      toggleBuildDetails();
-      break;
+      return toggleBuildDetails().then(render, (e) => tip(e.message));
     case 'engineering':
       return import('./engineering.ts').then((m) => m.engineering());
     case 'playback-plan':
@@ -615,5 +614,8 @@ document.ondrop = (e) => {
 };
 setupOnboarding(act);
 home();
+buildDetailsReady.then(() => {
+  if (state.p && !$('#studio').hidden) render();
+});
 
 export { act };

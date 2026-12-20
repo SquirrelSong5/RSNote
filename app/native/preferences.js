@@ -19,11 +19,13 @@ export class Preferences {
           ? saved.directory
           : documents,
       auto: saved?.auto !== false,
+      buildDetails: saved?.buildDetails === true,
     };
   }
   async change(patch) {
     const next = { ...this.settings, ...patch };
-    if (!isAbsolute(next.directory) || typeof next.auto !== 'boolean') throw Error('设置无效');
+    if (!isAbsolute(next.directory) || typeof next.auto !== 'boolean' || typeof next.buildDetails !== 'boolean')
+      throw Error('设置无效');
     await atomic(this.path, JSON.stringify(next));
     this.settings = next;
   }

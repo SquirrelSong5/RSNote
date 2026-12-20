@@ -54,6 +54,11 @@ desktop view 可定位。确需导出未保存内容时用 desktop snapshot --re
 | 旧版设置（保持不变） | 没有 `buildSoundScheme`，`--sound-scheme legacy` |
 | 试听乐谱 / 试听游戏里 | `build listen --source score` / `--source output` |
 | 音色 | `track.voice`、`voices` |
+| 把这条轨换成钢琴录音 / 用自己的录音 | `samples add 工程.rsn --track 轨号 --public piano` 或 `--file 单音.wav`，自动挑乐器位，不改别的轨 |
+| 录音详情 | `samples list/usage/preview/remove` 等 |
+| 我的编曲 / 原曲 / 一起听 | `export --mix score` / `--mix ref` / `--mix mix` |
+| 放进游戏（导出） | `build bundle` |
+| 显示建造细节 | `desktop settings` 的 `buildDetails` |
 | 建造细节（借用方块、头颅、录音层） | `build sound`、`samples`，只在用户问到建造时提 |
 
 对用户先说左列。「底座」「头颅」「实录层」「槽位」只在用户要建造细节时再讲。

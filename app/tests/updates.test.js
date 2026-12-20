@@ -80,7 +80,10 @@ test('preferences and local file locations survive restart without embedding pat
   writeFileSync(file, '');
   await a.remember(id, file);
   const b = new Preferences(dir, tmpdir());
-  assert.deepEqual(b.settings, { directory: dir, auto: false });
+  assert.deepEqual(b.settings, { directory: dir, auto: false, buildDetails: false });
+  await b.change({ buildDetails: true });
+  assert.equal(new Preferences(dir, tmpdir()).settings.buildDetails, true);
+  await assert.rejects(() => b.change({ buildDetails: 'yes' }));
   assert.equal(await b.locate(id), file);
   assert.equal(await b.locate('../invalid'), undefined);
   await assert.rejects(() => b.change({ auto: 'false' }));

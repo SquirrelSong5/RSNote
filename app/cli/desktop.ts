@@ -13,7 +13,8 @@ rsnote desktop view --revision 版本 --ops 视图.json  切换视图、选择�
 rsnote desktop edit --revision 版本 --ops 编辑.json  对当前乐谱执行编曲操作，保留桌面撤销
 rsnote desktop undo|redo --revision 版本  当前窗口撤销或重做
 rsnote desktop settings [--ops 偏好.json] 读取或更改设置
-  {"theme":"dark","autoDraft":true,"autoUpdate":false,"marks":true,"follow":false}
+  {"theme":"dark","autoDraft":true,"autoUpdate":false,"marks":true,"follow":false,"buildDetails":false}
+  buildDetails 对应「视图 → 显示建造细节」，记在用户设置里，所有工程通用。
   另可指定 directory 绝对目录，或 null 恢复默认。更新安装仍需本人在桌面确认。
 rsnote desktop shortcuts | guide [--lesson 课程ID]   查看快捷键或引导进度，指定课程时打开
 --ops - 从标准输入读取 JSON。需要同一用户配置的运行中桌面端。写入时先读 status，再传 --revision。`;

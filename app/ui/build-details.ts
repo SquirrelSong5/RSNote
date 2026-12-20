@@ -1,23 +1,31 @@
 // 视图 → 显示建造细节：轨头的借用方块列表和「原版 25 档」开关默认收起。
-// 只是本机的查看偏好，不写进工程。
-const key = 'rsnote.buildDetails';
-let shown = (() => {
-  try {
-    return localStorage.getItem(key) === '1';
-  } catch {
-    return false;
-  }
-})();
+// 记在用户设置（配置目录的 preferences.json）里，所有工程通用，不写进工程。
+let shown = false;
 
 export function buildDetailsShown() {
   return shown;
 }
 
-export function toggleBuildDetails() {
-  shown = !shown;
+export async function setBuildDetails(value: boolean) {
+  const previous = shown;
+  shown = value;
   try {
-    localStorage.setItem(key, shown ? '1' : '0');
-  } catch {
-    /* 存不了时只在本次生效。 */
+    await window.desktop.preferences('configure', { buildDetails: value });
+  } catch (error) {
+    shown = previous;
+    throw error;
   }
 }
+
+export function toggleBuildDetails() {
+  return setBuildDetails(!shown);
+}
+
+// 启动时读一次设置；读到后重画一次，让轨头跟上。
+export const buildDetailsReady = (async () => {
+  try {
+    shown = (await window.desktop?.preferences('get'))?.buildDetails === true;
+  } catch {
+    shown = false;
+  }
+})();

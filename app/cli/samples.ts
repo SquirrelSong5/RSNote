@@ -17,7 +17,7 @@ import { publicSounds, sourceLimit, mergeSamples, sampleInfo, validateSamples } 
 import type { Sample } from '../domain/samples.ts';
 import { packVersion } from '../native/minecraft.js';
 import { defaultVelocity, uid, vis } from '../domain/score.js';
-import { slotSample, slotUsage } from '../domain/voice-slots.ts';
+import { recordingSlot, retargetTrack, slotSample, slotUsage, trackRoots } from '../domain/voice-slots.ts';
 import type { ScoreTrack } from '../domain/adapt.ts';
 import { render, play } from './audio.js';
 import { voices } from '../domain/catalog.js';
@@ -29,6 +29,8 @@ rsnote samples cache --public 音色ID [--roots 60-72] [--public-articulation �
 rsnote samples gaps [民族音色ID]
 rsnote samples fetch 民族音色ID [--from 源档目录] --out 实录.zip
 rsnote samples prepare-meta-piano --root MIDI [--from 原版WAV.zip] --out 立式钢琴.zip
+rsnote samples add 工程.rsn --track 2 (--public 音色ID | --file 单音.wav [--root MIDI]) --out 新.rsn
+                   一步换成录音乐器：自动挑一个没被别的轨占用的原版乐器位，整轨移过去，音高不变
 rsnote samples add 工程.rsn --voice harp --public 音色ID [--roots 60-72] [--public-articulation 奏法] [--public-velocity 0.8] --out 新.rsn
 rsnote samples add 工程.rsn --voice harp (--file 单音.wav [--root MIDI] [--license 授权说明] | --public piano) [--name 名称] [--replace] --out 新.rsn
 rsnote samples rename 工程.rsn --voice harp --name 名称 --out 新.rsn
@@ -53,7 +55,7 @@ const options = {
   'prepare-meta-piano': ['root', 'from', 'out'],
   list: [],
   usage: ['voice'],
-  add: [...save, 'voice', 'name', 'file', ...publicSelection, 'replace', 'license', 'root'],
+  add: [...save, 'voice', 'track', 'name', 'file', ...publicSelection, 'replace', 'license', 'root'],
   map: [...save, 'file', 'replace'],
   remove: [...save, 'voice', 'root', 'sample-key'],
   rename: [...save, 'voice', 'name'],
@@ -98,6 +100,7 @@ type Options = Partial<
     | 'midi'
     | 'voice'
     | 'world'
+    | 'track'
     | 'file'
     | 'from'
     | 'name'
@@ -177,6 +180,22 @@ export async function run(args: string[]) {
     }
     if (!/\.zip$/i.test(v.out ?? '')) throw Error('请指定 .zip 文件');
     return writeNew(v.out, await gamePack(p, ver), false);
+  }
+  // --track：和桌面「选音色」里的录音乐器一样，一步挑好乐器位。
+  let moved: { track: number; voice: string } | undefined;
+  if (v.track !== undefined) {
+    if (op !== 'add' || v.voice !== undefined) throw Error('--track 只用于 samples add，且不能和 --voice 同时用');
+    const r = Number(v.track) - 1;
+    if (!Number.isInteger(r) || !p.tracks[r]) throw Error('--track 须为有效的轨号（从 1 起）');
+    const slot = recordingSlot(p, r);
+    if (slot === undefined) throw Error('原版乐器位都被别的轨占用了，请用 --voice 指定要替换的乐器');
+    if (v.public && v.roots === undefined && publicSounds.find((s) => s.key === v.public)?.revision)
+      selection.roots = trackRoots(p.tracks[r]);
+    if (v.root === undefined && v.file) v.root = '60';
+    v.voice = voices[slot].id;
+    v.replace = true;
+    moved = { track: r + 1, voice: v.voice };
+    retargetTrack(p.tracks[r], slot);
   }
   const id = v.voice,
     i = voices.findIndex((s) => s.id === id),
@@ -300,6 +319,7 @@ export async function run(args: string[]) {
     revision: p.revision,
     ...warnings,
     ...writeDiagnostics(p),
+    ...(moved ? { moved } : {}),
     samples: sampleInfo(p.samples),
   };
 }

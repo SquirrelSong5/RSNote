@@ -89,7 +89,7 @@ function render(reset = false) {
     btn('redo', ic('redo'), '重做 · Ctrl Shift Z', '', !state.future.length || !!state.trial);
   showSaveStatus();
   $('#structure-launch').innerHTML =
-    btn('engineering', '放进游戏', '预览结构，导出交付包', 'light', !!state.trial);
+    btn('engineering', '放进游戏', '预览结构，导出到游戏', 'light', !!state.trial);
   prepareZoom();
   $('#transport').innerHTML = tools();
   $('#zoom').dataset.tip = '拖动调整时间刻度 · Alt + 滚轮缩放';

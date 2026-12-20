@@ -5,6 +5,7 @@ import { state as s } from './session.js';
 import { dlg } from './dom.js';
 import { playing, decodeRef, loadBank } from './audio.js';
 import { draftEnabled, envelope, setAutoDraft } from './projects.js';
+import { buildDetailsShown, setBuildDetails } from './build-details.ts';
 import { render, chooseTrack, revealTrack } from './workspace.js';
 import { prepareZoom, changeZoom } from './time-zoom.ts';
 import { applyTheme } from './theme.js';
@@ -46,7 +47,7 @@ function keys(o: Record<string, unknown>, allowed: string[], flags: string[] = [
   }
 }
 async function preferences(o) {
-  keys(o, ['directory', 'theme'], ['autoUpdate', 'autoDraft', 'marks', 'follow']);
+  keys(o, ['directory', 'theme'], ['autoUpdate', 'autoDraft', 'marks', 'follow', 'buildDetails']);
   if ('theme' in o && !['dark', 'light'].includes(o.theme))
     throw Error('theme 仅支持 dark 或 light');
   if (o.follow && !s.p) throw Error('请先打开工程');
@@ -60,6 +61,7 @@ async function preferences(o) {
     applyTheme(o.theme);
   }
   if (o.autoDraft !== undefined) setAutoDraft(o.autoDraft);
+  if (o.buildDetails !== undefined) await setBuildDetails(o.buildDetails);
   const prefs = await window.desktop.preferences('get');
   return {
     directory: prefs.directory,
@@ -67,6 +69,7 @@ async function preferences(o) {
     update: prefs.update.phase,
     theme: document.documentElement.dataset.theme,
     autoDraft: draftEnabled(),
+    buildDetails: buildDetailsShown(),
     ...displaySettings(o),
   };
 }

@@ -690,6 +690,14 @@ test('逐条实际运行全部 CLI 子命令并回读结果', { timeout: 900000 
       f('sa.rsn'),
     );
     assert.equal(run(['samples', 'list', f('sa.rsn')]).length, 1);
+    // 一步换成录音乐器：b.rsn 只有一条轨，本轨的乐器位没人共用，就地换掉，音高不变。
+    const before = run(['inspect', f('b.rsn'), '--track', '1']).notes.map((n: { midi: number }) => n.midi);
+    const moved = run(['samples', 'add', 'b.rsn', '--track', '1', '--file', 'tone.wav', '--out', 'strack.rsn']);
+    assert.deepEqual(moved.moved, { track: 1, voice: moved.samples[0].id });
+    assert.equal(moved.samples[0].root, 60);
+    assert.deepEqual(run(['inspect', f('strack.rsn'), '--track', '1']).notes.map((n: { midi: number }) => n.midi), before);
+    run(['samples', 'add', 'b.rsn', '--track', '9', '--file', 'tone.wav', '--out', 'sx.rsn'], /有效的轨号/);
+    run(['samples', 'add', 'b.rsn', '--track', '1', '--voice', 'harp', '--file', 'tone.wav', '--out', 'sx.rsn'], /不能和 --voice/);
     run(['samples', 'rename', f('sa.rsn'), '--voice', 'harp', '--name', '琴', '--out', f('sb.rsn')]);
     const pv = run(['samples', 'preview', f('sb.rsn'), '--voice', 'harp', '--midi', '62', '--out', f('sp.wav')]);
     assert.equal(pv.shift, 2);

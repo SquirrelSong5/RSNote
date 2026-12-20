@@ -31,7 +31,7 @@ const pages: {
       ['换成金块', 'gold_block', '金块', '钟琴 C7', '右键 18 次', 'bell', 96],
     ],
     legend: 'C7 超出竖琴音域',
-    foot: 'Java 26.1 起有 20 种底座音色，之前有 16 种。换成金块就能弹到 C7，但听到的是钟琴。想保留竖琴声，可以试试「资源包扩展音域」。',
+    foot: 'Java 26.1 起有 20 种底座音色，之前有 16 种。换成金块就能弹到 C7，但听到的是钟琴。想保留竖琴声，可以试试「借用方块」。',
     demo: '听原版竖琴',
     melody: [60, 64, 67, 72, 76, 78],
   },
@@ -63,7 +63,7 @@ const pages: {
   },
 ];
 
-const names = ['原版音符盒', '资源包扩展音域', '头颅独立发声'];
+const names = ['游戏原声', '借用方块', '用头颅'];
 function range(current: number) {
   let white = 0,
     html = '',
@@ -253,7 +253,7 @@ function card([label, block, name, result, adjust, , , head]: Card, special: boo
 const headVisibility = `<div class="head-visibility">
   <label><input type="checkbox" role="switch" aria-describedby="tour-visibility">隐藏头颅</label>
   <p id="tour-visibility">此开关只影响图解。隐藏后声音不变，头颅仍占上方一格。</p>
-  <p>Java 1.21.9 起，在「放进游戏」里打开「隐藏头颅」，导出的资源包就会隐藏头颅。若按默认外观导出，在游戏里把交付包中的 transparent-heads.zip 放到 resources.zip 上方并启用，也能隐藏。</p>
+  <p>Java 1.21.9 起，在「放进游戏」里打开「隐藏头颅」，导出的资源包就会隐藏头颅。若按默认外观导出，在游戏里把导出压缩包中的 transparent-heads.zip 放到 resources.zip 上方并启用，也能隐藏。</p>
 </div>`;
 export function openTour(container: HTMLElement, selector: string, close: () => void) {
   const picker = document.querySelector('#' + selector);

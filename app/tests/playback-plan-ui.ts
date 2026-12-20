@@ -69,12 +69,12 @@ try {
   assert.equal(await guide.locator('.key').count(),88);
   assert.equal(await guide.locator('.blue').count(),25);
   await shot('tour-vanilla');
-  await guide.getByText('资源包扩展音域',{exact:true}).click();
+  await guide.getByText('借用方块',{exact:true}).click();
   assert.equal(await guide.locator('.cube.glowstone').count(),2);
   await guide.locator('.listen').nth(2).click();
   await guide.locator('.hot[data-key="96"]').waitFor();
   await shot('tour-extended');
-  await guide.getByText('头颅独立发声',{exact:true}).click();
+  await guide.getByText('用头颅',{exact:true}).click();
   assert.equal(await guide.locator('.cube.dirt').count(),3);
   assert.equal(await guide.locator('.cube.head').count(),3);
   assert.equal(await guide.locator('.hot').count(),0);
@@ -121,7 +121,7 @@ try {
   }));
   await shot('mode-guide-narrow');
   await page.keyboard.press('Enter');
-  await guide.getByText('头颅独立发声',{exact:true}).click();
+  await guide.getByText('用头颅',{exact:true}).click();
   await hideHeads.check();
   assert.equal(await faces.count(), 0);
   assert.ok(await guide.evaluate(el => el.scrollWidth <= el.clientWidth));

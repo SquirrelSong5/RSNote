@@ -554,7 +554,7 @@ try {
   for (const hidden of ['#eng-format', '#eng-layout', '#eng-library', '#eng-width', '#eng-canvas', '[data-panel=notes]'])
     assert.equal(await page.isVisible(hidden), false, hidden);
   assert.match(await page.innerText('#eng-pack-note'), /游戏原声|资源包/);
-  assert.equal(await page.innerText('#eng-export'), '导出交付包');
+  assert.equal(await page.innerText('#eng-export'), '导出到游戏');
   await shot('22-放进游戏首屏');
   await click(guide + ' [data-guide=skip]');
   await stage('2');

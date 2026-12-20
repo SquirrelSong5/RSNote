@@ -126,7 +126,7 @@ function template(q: Project, range: [number, number]) {
         ${releases.map(v=>'<option value="'+esc(v)+'">Java '+esc(v)+'</option>').join('')}
       </select>
       <select id="eng-format" aria-label="导出格式">
-        <option value="bundle" selected>交付包 · 结构与演出</option>
+        <option value="bundle" selected>放进游戏 · 结构和资源包</option>
         <option value="litematic">投影 · .litematic</option>
         <option value="pack" hidden>音色资源包 · .zip</option>
         <option value="intro">片头音色展示区 · .zip</option>
@@ -138,7 +138,7 @@ function template(q: Project, range: [number, number]) {
         <option value="tuning">建造与调音 · .csv</option>
       </select>
       <button id="eng-vanilla" type="button" data-tip="听众不用装资源包。点「保存到工程」才会记住">只用游戏原声</button>
-      <button id="eng-export" class="white">${ic('out')}<span>${advanced ? '导出' : '导出交付包'}</span></button>
+      <button id="eng-export" class="white">${ic('out')}<span>${advanced ? '导出' : '导出到游戏'}</span></button>
       <button data-a="dismiss" aria-label="关闭">${ic('close')}</button>
     </div>
     <div class="eng-summary">
@@ -335,7 +335,7 @@ export function engineering() {
     } catch {}
     root.classList.toggle('simple', !open);
     el('more').setAttribute('aria-expanded', String(open));
-    el('export').querySelector('span').textContent = open ? '导出' : '导出交付包';
+    el('export').querySelector('span').textContent = open ? '导出' : '导出到游戏';
     el('delivered').hidden = open || !el('delivered').childElementCount;
     // The scene had no size while folded. Frame it once it is laid out.
     if (open) requestAnimationFrame(() => root.isConnected && plan && layer(true));
@@ -1060,7 +1060,7 @@ export function engineering() {
           message((await output(name, data)) ? intro.message : '已取消片头导出');
         return;
       } else if (format === 'bundle') {
-        name += '-交付包.zip';
+        name += '-放进游戏.zip';
         data = await deliverProject(
           current,
           project,
@@ -1117,7 +1117,7 @@ export function engineering() {
                 name +
                 ((needsPack || (!current.pureVanilla && legacyAssets(q))) &&
                 ['schem', 'mcfunction', 'nbt', 'litematic'].includes(format)
-                  ? ' · 要同时导出音色、人声和演出，请选交付包。'
+                  ? ' · 要同时导出音色、人声和演出，请选「放进游戏」。'
                   : '')
             : '已取消导出',
         );

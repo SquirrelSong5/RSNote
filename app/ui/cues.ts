@@ -25,7 +25,7 @@ export function cuesDialog(i = NaN, initial: Cue['kind'] = 'vocal') {
  <label>起点（红石刻）<input id="cue-t" type="number" required min="0" max="359999" value="${item?.t ?? Math.floor(state.cursor)}"></label>
  <label>音量（%）<input id="cue-volume" type="number" min="1" max="100" required value="${Math.round(100 * (item?.volume ?? 1))}"></label>
  ${item ? `<div class="btn-row">${btn({ id: 'cue-hear' }, '试听片段')}${btn({ id: 'cue-remove' }, '删除片段')}</div>` : ''}
- <p>在音轨上拖动对齐，点击片段编辑。混合演出请到「放进游戏」导出交付包，包含资源包和命令方块启动说明。</p>
+ <p>在音轨上拖动对齐，点击片段编辑。混合演出请到「放进游戏」导出，包含资源包和命令方块启动说明。</p>
  <output role="status"></output></section>`,
     async (f) => {
       const v = {

@@ -90,7 +90,7 @@ try{
  await p.waitForSelector('#grid');
  await p.waitForSelector('#toast',{state:'hidden'});
  assert.equal(await first.locator('.base-list').count(),0);
- await click('menu:2');await click('builddetails');
+ await click('menu:2');await click('builddetails');await first.locator('.base-list').waitFor();
  const before=expected(project);
  console.log({before});
  assert.equal(before.length,4);

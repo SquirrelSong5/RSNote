@@ -29,7 +29,7 @@ export const lessons: Lesson[] = [
   { id: 'import', label: '导入一首曲子', group: '还原一首曲子', detail: '用示例曲子走一遍导入确认卡' },
   { id: 'ref', label: '对照原曲听听像不像', group: '还原一首曲子', detail: '载入原曲，一起听并对齐起点' },
   { id: 'health', label: '找出不像的地方', group: '还原一首曲子', detail: '打开音乐体检，跳到问题处' },
-  { id: 'build', label: '放进游戏', group: '还原一首曲子', detail: '看看要不要资源包，导出交付包' },
+  { id: 'build', label: '放进游戏', group: '还原一首曲子', detail: '看看要不要资源包，导出到游戏' },
   { id: 'cli', label: '让 AI 帮我编曲或扒谱', group: '让 AI 帮忙', detail: '看看提示词示例，再选你的 AI 助手' },
   { id: 'voice', label: '换个乐器听听', group: '改得更像', detail: '先试听，再决定是否更换整轨' },
   { id: 'first', label: '补几个音', group: '改得更像', detail: '琴键、落音、播放' },
@@ -83,7 +83,7 @@ export const mixedExplanation = details(
 
 function bands() {
   return (
-    '<div class="guide-bands" aria-label="资源包扩展音域示例">' +
+    '<div class="guide-bands" aria-label="借用方块示例">' +
     [
       { pitch: 'C4', base: '泥土', clicks: 6, drawing: blockDrawing('dirt', '泥土') },
       { pitch: 'C7', base: '荧石', clicks: 24, drawing: blockDrawing('glowstone', '荧石') },
@@ -120,7 +120,7 @@ export const gameSteps: Record<string, Step> = {
   choose: {
     title: '想在游戏里听什么声音？',
     copy:
-      '先预览再决定。「只用游戏原声」不用资源包。音域不够时可以比较资源包扩展音域与头颅独立发声，已有实录则可按需要混用。' +
+      '先预览再决定。「只用游戏原声」不用资源包。音域不够时可以比较「借用方块」与「用头颅」，已有实录则可按需要混用。' +
       mixedExplanation,
     target: ['vanilla', 'extended', 'heads'].map(targetRange).join(','),
     choice: true,
@@ -194,8 +194,8 @@ export const gameSteps: Record<string, Step> = {
     '#engineering [data-panel=notes]',
   ),
   format: {
-    title: '选「交付包」',
-    copy: '交付包会把结构和使用说明放在一起，需要资源包时一并附上。在格式菜单里选「交付包」。',
+    title: '选「放进游戏」',
+    copy: '「放进游戏」会把结构和使用说明放在一起，需要资源包时一并附上。在格式菜单里选它。',
     target: '#eng-format',
     format: true,
   },
@@ -237,8 +237,8 @@ export function deliveryHelp(receipt?: Receipt) {
   ].join('');
   return (
     (receipt
-      ? '<p><b>此交付包的文件</b>　' + esc(files.join('、')) + '</p>'
-      : '<p>解压交付包，根据里面实际提供的文件操作。</p>') +
+      ? '<p><b>导出的文件</b>　' + esc(files.join('、')) + '</p>'
+      : '<p>解压导出的压缩包，根据里面实际提供的文件操作。</p>') +
     '<ol>' +
     list +
     '<li>按 <code>使用说明.txt</code> 的相对坐标找启动按钮，确保线路在模拟距离内。</li></ol>' +
@@ -379,8 +379,8 @@ export const routes: Record<string, Step[]> = {
       () => closed(),
     ),
     control(
-      '叠听对齐结果',
-      '点「叠听」同时听编曲和原曲。原曲是编辑参考，实体线路演奏写入的音符。',
+      '一起听对齐结果',
+      '点「一起听」同时听编曲和原曲。原曲是编辑参考，实体线路演奏写入的音符。',
       transport + '[data-a="mode:mix"]',
       (f) => f.mode === 'mix',
     ),
@@ -485,12 +485,12 @@ const buildSteps = (open: Step): Step[] => [
         : '<p>这一句告诉你要不要资源包。现在全部用游戏原声，玩家直接就能听。</p>',
   },
   control(
-    '导出交付包',
-    '点「导出交付包」，选一个保存位置。可以取消，停在这一步。',
+    '导出到游戏',
+    '点「导出到游戏」，选一个保存位置。可以取消，停在这一步。',
     '#eng-export',
     (f, b) => !!f.receipt && f.receipt !== b.receipt,
   ),
-  done('把交付包放进存档', (facts) => deliveryHelp(facts.receipt)),
+  done('把导出的文件放进存档', (facts) => deliveryHelp(facts.receipt)),
 ];
 export const openStructure = control(
   '打开「放进游戏」',

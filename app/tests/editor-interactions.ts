@@ -382,6 +382,7 @@ try {
     assert.equal(await second.locator('.voice small').count(), 0);
     await click('menu:2');
     await click('builddetails');
+    await second.locator('.voice small').waitFor();
     for (const part of ['.voice span', '.voice small', '.instrumentMark', '.cube']) {
       await firstName.click();
       assert.equal((await inspect()).focus, 0);
@@ -394,6 +395,7 @@ try {
     }
     await click('menu:2');
     await click('builddetails');
+    await second.locator('.voice small').waitFor({ state: 'detached' });
     await firstName.click();
     await second.locator('.instrument').click({ button: 'right' });
     assert.ok(await change.isVisible());
