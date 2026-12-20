@@ -4,6 +4,9 @@ import { stat } from 'node:fs/promises';
 import { atomic } from './storage.js';
 import { validId } from '../domain/validate.js';
 
+// 音轨栏宽度：正整数像素，null 表示默认宽度。
+const railWidth = (value) => value === null || (Number.isInteger(value) && value > 0 && value <= 10000);
+
 export class Preferences {
   constructor(profile, documents) {
     this.path = join(profile, 'preferences.json');
@@ -19,12 +22,18 @@ export class Preferences {
           ? saved.directory
           : documents,
       auto: saved?.auto !== false,
-      buildDetails: saved?.buildDetails === true,
+      buildDetails: saved?.buildDetails !== false,
+      railWidth: railWidth(saved?.railWidth) ? saved.railWidth : null,
     };
   }
   async change(patch) {
     const next = { ...this.settings, ...patch };
-    if (!isAbsolute(next.directory) || typeof next.auto !== 'boolean' || typeof next.buildDetails !== 'boolean')
+    if (
+      !isAbsolute(next.directory) ||
+      typeof next.auto !== 'boolean' ||
+      typeof next.buildDetails !== 'boolean' ||
+      !railWidth(next.railWidth)
+    )
       throw Error('设置无效');
     await atomic(this.path, JSON.stringify(next));
     this.settings = next;

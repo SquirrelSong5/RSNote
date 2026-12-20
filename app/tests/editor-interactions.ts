@@ -378,10 +378,11 @@ try {
       false,
     );
     assert.equal(await second.getAttribute('tabindex'),'0');
-    // 借用方块列表在「显示建造细节」下才出现。
-    assert.equal(await second.locator('.voice small').count(), 0);
-    await click('menu:2');
-    await click('builddetails');
+    // 借用方块列表默认显示（视图 → 显示建造细节）；上一轮末尾关掉了，这一轮再打开。
+    if (view === 'arrange') {
+      await click('menu:2');
+      await click('builddetails');
+    }
     await second.locator('.voice small').waitFor();
     for (const part of ['.voice span', '.voice small', '.instrumentMark', '.cube']) {
       await firstName.click();

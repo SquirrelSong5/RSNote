@@ -2,6 +2,7 @@ import {toggleOverview,addMenu,newGroup,addTo,newMark} from './track-controls.ts
 import { toggleVisibility, toggleFocus, focusLabel } from './roll-tracks.ts';
 import { effectsLaneShown, toggleEffectsLane } from './show-lanes.ts';
 import { buildDetailsReady, buildDetailsShown, toggleBuildDetails } from './build-details.ts';
+import { applyRailWidth, mountRailResize, railWidthReady } from './rail-width.ts';
 import { toggleRange } from './roll-pitch.ts';
 import { fitCommand, healthCommand, selectionMenu } from './adapt-context.ts';
 import { trackMenu, trackMenuKey } from './track-menu.ts';
@@ -605,7 +606,15 @@ document.addEventListener('keydown', (e) => {
     act(action);
   }
 });
-window.onresize = () => ($('#studio').hidden ? drawLandscape() : render());
+const redrawStudio = () => {
+  if (state.p && !$('#studio').hidden) render();
+};
+window.onresize = () => {
+  applyRailWidth();
+  if ($('#studio').hidden) drawLandscape();
+  else render();
+};
+mountRailResize(redrawStudio);
 
 document.ondragover = (e) => e.preventDefault();
 document.ondrop = (e) => {
@@ -614,8 +623,7 @@ document.ondrop = (e) => {
 };
 setupOnboarding(act);
 home();
-buildDetailsReady.then(() => {
-  if (state.p && !$('#studio').hidden) render();
-});
+buildDetailsReady.then(redrawStudio);
+railWidthReady.then(redrawStudio);
 
 export { act };

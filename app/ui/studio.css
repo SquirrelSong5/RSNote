@@ -1233,3 +1233,33 @@ footer.trial b {
     padding-inline: 6px;
   }
 }
+/* 轨头右边缘：拖动调整宽度。悬停或拖动时显示一条中性灰细线。 */
+#workspace {
+  position: relative;
+}
+#rail-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--rail) - 3px);
+  width: 6px;
+  z-index: 6;
+  cursor: col-resize;
+  touch-action: none;
+}
+#rail-resize::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+}
+#rail-resize:hover::after,
+#rail-resize.dragging::after,
+#rail-resize:focus-visible::after {
+  background: light-dark(#9a9a9a, #6a6a6a);
+}
+#rail-resize:focus-visible {
+  outline: none;
+}

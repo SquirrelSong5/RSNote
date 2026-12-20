@@ -94,6 +94,8 @@ try {
     autoUpdate: false,
     marks: false,
     follow: true,
+    buildDetails: false,
+    railWidth: 360,
     directory,
   };
   const settings = cli(['desktop', 'settings', '--ops', '-'], preferences);
@@ -108,9 +110,14 @@ try {
       );
   };
   await switches(false, true);
-  cli(['desktop', 'settings', '--ops', '-'], { marks: true, follow: false, directory: null });
+  // 音轨栏宽度写进 --rail，所有依赖它的区域跟着变。
+  assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--rail')), '360px');
+  assert.match(reject(['settings', '--ops', '-'], { railWidth: 1.5 }), /railWidth/);
+  cli(['desktop', 'settings', '--ops', '-'], { marks: true, follow: false, buildDetails: true, railWidth: null, directory: null });
   await switches(true, false);
   assert.notEqual(desktop('settings').directory, directory);
+  assert.equal(desktop('settings').railWidth, null);
+  assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--rail')), '');
   assert.match(reject(['view', '--ops', '-'], {}), /revision/);
   const region = { track: 1, start: 0, end: 20 };
   const view = apply('view', current.revision, {

@@ -93,12 +93,12 @@ try {
   await page.keyboard.press('Control+z');
   assert.equal((await song()).samples?.length ?? 0, 0);
 
-  // 显示建造细节记进用户设置，不写进工程。
-  assert.equal(await page.locator('#trackList .base-list').count(), 0);
+  // 建造细节默认显示。关掉后记进用户设置，不写进工程。
+  await page.locator('#trackList .base-list').first().waitFor();
   await page.click('[data-a="menu:2"]');
   await page.click('#popup [data-a=builddetails]');
-  await page.locator('#trackList .base-list').first().waitFor();
-  assert.equal(JSON.parse(readFileSync(join(profile, 'preferences.json'), 'utf8')).buildDetails, true);
+  await page.locator('#trackList .base-list').first().waitFor({ state: 'detached' });
+  assert.equal(JSON.parse(readFileSync(join(profile, 'preferences.json'), 'utf8')).buildDetails, false);
   assert.equal('buildDetails' in ((await song()) as object), false);
 
   // 试听按钮的三角是公共 SVG 图标，不是字符。
@@ -118,7 +118,8 @@ try {
   page.setDefaultTimeout(8000);
   await page.locator('#entries [data-a=open]').waitFor();
   await page.setInputFiles('#file', file);
-  await page.locator('#trackList .base-list').first().waitFor();
+  await page.locator('#trackList .voice').first().waitFor();
+  assert.equal(await page.locator('#trackList .base-list').count(), 0, '存过的「收起」重开后照旧');
   console.log('recorded voice ui ok');
 } finally {
   await again.close();

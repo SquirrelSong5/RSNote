@@ -86,7 +86,7 @@
 | 保存工程布线选项 | `build configure 工程.rsn --routing group --support bricks --layout snake --width 48 --out 新.rsn`，至少一项，可指定 `--revision` |
 | 工程播放方案和覆盖 | `build sound` 返回保存的方案与覆盖、实际分配及诊断。用 `build configure --sound-scheme` 保存方案，`--track` 和 `--notes` 指定目标，`--sound-route` 设置或清除覆盖。工程建造命令可临时覆盖，原谱和输出用 `build listen --source score\|output --out`。时序命令接受临时方案。 |
 | 一步换成录音乐器 | 「整轨换音色」的「录音乐器」「用自己的录音…」对应 `samples add 工程.rsn --track 轨号 (--public 音色ID \| --file 单音.wav) --out 新.rsn`，自动挑不影响其他轨的乐器位并整轨移过去；「录音详情…」对应 `samples` 的其他子命令。 |
-| 游戏声音与原地试听 | 新建工程和工具栏的「游戏声音」（只用游戏原声 / 允许资源包，进阶三项）对应 `build configure --sound-scheme vanilla\|auto\|no-heads\|heads\|custom`，「试听乐谱 / 试听游戏里」对应 `build listen --source score\|output`。「视图 → 显示建造细节」只切换轨头的借用方块列表，建造细节用 `build sound` 读取。 轨头、音符与多选菜单的焦点和定位、滚动到诊断位置、即时扬声器切换是桌面操作。当前窗口的历史可用 `desktop undo/redo`。CLI 用音符 ID 与轨号定址，诊断返回位置，试听可写 WAV，配置副本可回退到原文件，原位批量 edit 可用 undo。 |
+| 游戏声音与原地试听 | 新建工程和工具栏的「游戏声音」（只用游戏原声 / 允许资源包，进阶三项）对应 `build configure --sound-scheme vanilla\|auto\|no-heads\|heads\|custom`，「试听乐谱 / 试听游戏里」对应 `build listen --source score\|output`。「视图 → 显示建造细节」（默认打开）只切换轨头的借用方块列表，开关对应 `desktop settings` 的 `buildDetails`，建造细节用 `build sound` 读取。拖动轨头右边缘调整宽度对应 `desktop settings` 的 `railWidth`。 轨头、音符与多选菜单的焦点和定位、滚动到诊断位置、即时扬声器切换是桌面操作。当前窗口的历史可用 `desktop undo/redo`。CLI 用音符 ID 与轨号定址，诊断返回位置，试听可写 WAV，配置副本可回退到原文件，原位批量 edit 可用 undo。 |
 | 校验、诊断、清单和差异 | `build check/diagnose/plan/diff`，`validate` 同 check，`generate` 同 plan。`build supports` 列出可用支撑方块。检查 `valid`、`issues`、实际 `layout` 和 `lanes` |
 | 材料、分层、调音 | `build materials/layers/tune`，可导出 CSV，后两者支持 `--layer Y` |
 | 三维预览、空间试听 | `build preview --out 预览.html`，`build listen --at X,Y,Z --radius 48 --out 试听.wav`，`play`、`spatial` 同 listen。给出 `--out` 时试听只写文件 |
