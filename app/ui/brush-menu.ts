@@ -2,7 +2,7 @@ import { voices } from '../domain/catalog.js';
 import { voice } from '../domain/score.js';
 import { publicSounds, validateSamples, type Sample } from '../domain/samples.ts';
 import { recommendedPublicSound } from '../domain/sample-catalog.ts';
-import { recordingSlot, retargetTrack, trackRoots } from '../domain/voice-slots.ts';
+import { recordingSlot, retargetTrack, trackNotes, trackRoots } from '../domain/voice-slots.ts';
 import { preview, replaceBank } from './audio.js';
 import { btn, dlg, esc, ic, modal, on, tip } from './dom.js';
 import { optionTags } from './choices.js';
@@ -141,7 +141,7 @@ export function brushMenu() {
       const item = publicSounds.find((s) => s.key === menu.querySelector<HTMLSelectElement>('#recorded-voice').value);
       const track = state.p.tracks[index];
       return void useRecording(item.title, (id) => window.desktop.sample('instrument', {
-        id, key: item.key, ...(item.revision ? { roots: trackRoots(track) } : {}),
+        id, key: item.key, ...(item.revision ? { roots: trackRoots(track), notes: trackNotes(track) } : {}),
       }));
     }
     if (button.dataset.preview != null) return void preview(Number(button.dataset.preview));

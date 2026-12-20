@@ -76,8 +76,8 @@ export async function importData(
   const audio = music ? v.audio : /\.lrc$/i.test(file) ? undefined : file;
   if (!music && [v.audio, v.parts, v.track, v.voice, v.fit].some((x) => x !== undefined))
     throw Error('只有乐谱可指定 --audio、选轨、配器或适配');
-  if (audio !== undefined && !/\.(wav|mp3|ogg|flac)$/i.test(audio))
-    throw Error('原曲支持 WAV、MP3、Ogg Vorbis、FLAC');
+  if (audio !== undefined && !/\.(wav|mp3|ogg|opus|flac)$/i.test(audio))
+    throw Error('原曲支持 WAV、MP3、Ogg Vorbis、Opus、FLAC');
   if (v.lyrics !== undefined && (!/\.lrc$/i.test(v.lyrics) || (!music && !audio)))
     throw Error('--lyrics 需要搭配乐谱或原曲，指定一份 .lrc 文件');
   if (v.shift !== undefined && (!audio || !/^-?\d+$/.test(v.shift) || Math.abs(+v.shift) > 360000))

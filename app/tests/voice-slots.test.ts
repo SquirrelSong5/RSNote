@@ -31,6 +31,7 @@ test('整轨移到别的乐器位，音高不变，默认轨名跟着换', () =>
   assert.equal(t.i, 5);
   assert.deepEqual(t.clips[0].ns.map((n) => midi(n.k, n.i)), before);
   assert.notEqual(t.name, '竖琴');
-  assert.equal(trackRoots(t), before[0] - 2 + '-' + (before[2] + 2));
-  assert.equal(trackRoots(track(0)), '48-72');
+  // 只取写到的键，不再补两侧的范围。
+  assert.equal(trackRoots(t), before.join(','));
+  assert.equal(trackRoots(track(0)), '55-72');
 });

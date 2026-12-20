@@ -35,7 +35,7 @@ const help = `RSNote ${manifest.version} · 红石音乐命令行
   rsnote edit 工程.rsn --ops 操作.json (--in-place --revision 版本 | --out 新.rsn | --dry-run)   （--ops - 从标准输入读取）
   rsnote schema                         列出全部编曲操作与示例
   rsnote import 原曲.mp3 [--lyrics 歌词.lrc] [--shift 刻] (--game 26.1.2 或 --into 工程.rsn) --out 新.rsn
-                原曲也支持 WAV、Ogg Vorbis、FLAC。--shift 负值提前，正值推迟原曲
+                原曲也支持 WAV、Ogg Vorbis、Opus、FLAC。--shift 负值提前，正值推迟原曲
   rsnote import 歌词.lrc (--game 26.1.2 或 --into 工程.rsn) --out 新.rsn
   rsnote import MIDI或NBS (--game 26.1.2 或 --into 工程.rsn) [--audio 原曲.wav [--shift 刻]] [--lyrics 歌词.lrc]
                 [--track N] [--voice ID] [--fit preserve|phrase|note] --out 新.rsn

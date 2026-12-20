@@ -1,3 +1,4 @@
+import type { PublicSelection } from '../domain/recorded-public-sound.ts';
 import { writeDiagnostics } from '../domain/write-diagnostics.ts';
 import { parseRoot, sampleRoot, sampleKey } from '../domain/multisample.ts';
 import { recordingTail, recordingWarnings, selectRecording, validArticulation } from '../domain/recording-layers.ts';
@@ -17,7 +18,7 @@ import { publicSounds, sourceLimit, mergeSamples, sampleInfo, validateSamples } 
 import type { Sample } from '../domain/samples.ts';
 import { packVersion } from '../native/minecraft.js';
 import { defaultVelocity, uid, vis } from '../domain/score.js';
-import { recordingSlot, retargetTrack, slotSample, slotUsage, trackRoots } from '../domain/voice-slots.ts';
+import { recordingSlot, retargetTrack, slotSample, slotUsage, trackNotes, trackRoots } from '../domain/voice-slots.ts';
 import type { ScoreTrack } from '../domain/adapt.ts';
 import { render, play } from './audio.js';
 import { voices } from '../domain/catalog.js';
@@ -27,13 +28,13 @@ const recommended = recommendedPublicSound;
 const help = `rsnote samples catalog | list 工程.rsn
 rsnote samples usage 工程.rsn [--voice ID]    换声影响，含默认写入该槽的空轨和被裁剪隐藏的音符
 rsnote samples status
-rsnote samples cache --public 音色ID [--roots 60-72] [--public-articulation 奏法] [--public-velocity 0.8]
+rsnote samples cache --public 音色ID [--roots 60-72|48,52,55-60] [--public-articulation 奏法] [--public-velocity 0.8]
 rsnote samples gaps [民族音色ID]
 rsnote samples fetch 民族音色ID [--from 源档目录] --out 实录.zip
 rsnote samples prepare-meta-piano --root MIDI [--from 原版WAV.zip] --out 立式钢琴.zip
 rsnote samples add 工程.rsn --track 2 (--public 音色ID | --file 单音.wav [--root MIDI]) --out 新.rsn
                    一步换成录音乐器：自动挑一个没被别的轨占用的原版乐器位，整轨移过去，音高不变
-rsnote samples add 工程.rsn --voice harp --public 音色ID [--roots 60-72] [--public-articulation 奏法] [--public-velocity 0.8] --out 新.rsn
+rsnote samples add 工程.rsn --voice harp --public 音色ID [--roots 60-72|48,52,55-60] [--public-articulation 奏法] [--public-velocity 0.8] --out 新.rsn
 rsnote samples add 工程.rsn --voice harp (--file 单音.wav|.opus [--root MIDI] [--license 授权说明] | --public piano) [--name 名称] [--replace] --out 新.rsn
 rsnote samples rename 工程.rsn --voice harp --name 名称 --out 新.rsn
 rsnote samples map 工程.rsn --file 录音映射.json [--replace] --out 新.rsn
@@ -44,7 +45,8 @@ rsnote samples pack 工程.rsn --out 音色.zip
 rsnote samples import 工程.rsn --file 音色.zip [--replace] --out 新.rsn
 rsnote samples install 工程.rsn --world 存档目录
 用 --json 查目录、缺口或取包校验结果。民族音色 ID 为 folk-erhu、folk-dizi、folk-guzheng、folk-pipa。
-推荐钢琴是 ${recommended.key}（${recommended.title.replace(/（推荐）$/, '')}，${recommended.license}）：88 键逐键 Opus 原录音，每键四档力度，按 --roots 取键。
+推荐钢琴是 ${recommended.key}（${recommended.title.replace(/（推荐）$/, '')}，${recommended.license}）：88 键逐键 Opus 原录音，每键四档力度。
+不给 --roots 时只取这个乐器位（或 --track 那条轨）已写到的键，空的取 55-72；键多到放不下时只留写到的力度层。
 Iowa 三角钢琴 recorded-iowa-steinway-b 可选，直接从学院官网下载，只有「可用于任何项目」的声明，不在 RSNote 商业授权范围内。旧版 tonejs 钢琴 piano 仍可选。
 prepare-meta-piano 另取原版 WAV：每键四档，任一原 WAV 超过 4 MiB 时该键报错。用 samples import 离线导入生成的 ZIP。
 同一音符盒槽位会全局换声。编辑可用 --dry-run 或 --in-place --revision 版本。仅 install 写入存档，不覆盖已有 resources.zip。`;
@@ -154,7 +156,7 @@ export async function run(args: string[]) {
     if (v.from === '') throw Error('--from 需要源档目录');
     return folk.fetchArchive({ key, from: v.from, out: v.out });
   }
-  const selection = {
+  const selection: PublicSelection = {
     roots: v.roots,
     articulation: v['public-articulation'],
     velocity: v['public-velocity'] === undefined ? undefined :
@@ -194,7 +196,7 @@ export async function run(args: string[]) {
     const slot = recordingSlot(p, r);
     if (slot === undefined) throw Error('原版乐器位都被别的轨占用了，请用 --voice 指定要替换的乐器');
     if (v.public && v.roots === undefined && publicSounds.find((s) => s.key === v.public)?.revision)
-      selection.roots = trackRoots(p.tracks[r]);
+      Object.assign(selection, { roots: trackRoots(p.tracks[r]), notes: trackNotes(p.tracks[r]) });
     if (v.root === undefined && v.file) v.root = '60';
     v.voice = voices[slot].id;
     v.replace = true;
@@ -256,6 +258,11 @@ export async function run(args: string[]) {
     if (v.public) {
       const item = publicSounds.find((s) => s.key === v.public);
       if (!item) throw Error('公共音色不存在');
+      if (item.revision && v.roots === undefined && !moved) {
+        // 没给 --roots：只取已经写在这个乐器位上的键，和桌面「用在这条轨」一样。
+        const slot = { i, name: '', clips: p.tracks.flatMap((t) => t.clips.map((c) => ({ ns: c.ns.filter((n) => n.i === i) }))) };
+        Object.assign(selection, { roots: trackRoots(slot), notes: trackNotes(slot) });
+      }
       const zones = selectedRecordings(item, selection);
       const keys = new Set(zones?.map((zone) => sampleKey({ ...zone, id })));
       if (!v.replace && list.some((s) => s.id === id &&

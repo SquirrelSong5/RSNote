@@ -1,3 +1,4 @@
+import { formatRoots } from './recorded-public-sound.ts';
 import { voices } from './catalog.js';
 import releases from './releases.json' with { type: 'json' };
 import { midi } from './pitch.ts';
@@ -55,9 +56,15 @@ export function retargetTrack(track: Retarget, i: number, defaultName = voices[t
   track.i = i;
 }
 
-// 录音乐器的音域：按这条轨的音高取，空轨取 C4 上下一个八度。
+// 录音乐器的音域：只取这条轨实际写到的键。空轨取 G3–C5，四档力度合计仍在工程上限内。
+// 逐键录音不变调，没写到的键不打进工程，工程才放得下整套钢琴的常用音。
 export function trackRoots(track: Retarget) {
   const keys = track.clips.flatMap((c) => c.ns.map((n) => midi(n.k, n.i)));
-  if (!keys.length) return '48-72';
-  return Math.max(0, Math.min(...keys) - 2) + '-' + Math.min(127, Math.max(...keys) + 2);
+  if (!keys.length) return '55-72';
+  return formatRoots(keys);
+}
+
+/** [MIDI, 力度] pairs of a track, for fitting recording layers to the notes. */
+export function trackNotes(track: { clips: { ns: { i: number; k: number; a?: number }[] }[] }) {
+  return track.clips.flatMap((c) => c.ns.map((n): [number, number] => [midi(n.k, n.i), n.a ?? 1]));
 }

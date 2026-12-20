@@ -5,22 +5,22 @@ import { hash } from './storage.js';
 import { encodeMono, makeSample } from './samples.ts';
 import { instrumentAudio, selectedRecordings } from './sample-cache.ts';
 import { voices } from '../domain/catalog.js';
-import { recordedFilename, type PublicSelection } from '../domain/recorded-public-sound.ts';
+import { projectSoundBudget, recordedFilename, type PublicSelection } from '../domain/recorded-public-sound.ts';
 import { isMonoVorbis } from '../domain/audio-format.ts';
 
 export async function makePublicInstrument(
-  { key, id, name, roots, articulation, velocity }: SampleInput & PublicSelection,
+  { key, id, name, roots, articulation, velocity, notes }: SampleInput & PublicSelection,
   profile?: string,
   list?: Sample[],
 ): Promise<Sample[]> {
   const item = publicSounds.find((x) => x.key === key);
   if (!item) throw Error('公共音色不存在');
   if (!voices.some((v) => v.id === id)) throw Error('请选择音符盒槽位');
-  const zones = selectedRecordings(item, { roots, articulation, velocity });
+  const zones = selectedRecordings(item, { roots, articulation, velocity, notes });
   if (!zones)
     return [await makeSample({ key, id, name, unpitched: item.unpitched }, profile, list)];
   const sourceBytes = zones.reduce((total, zone) => total + (zone.bytes ?? 0), 0);
-  if ((sourceBytes * 4) / 3 > 32 * 1024 * 1024)
+  if ((sourceBytes * 4) / 3 > projectSoundBudget)
     throw Error('选中录音超过工程 32 MiB 限制，请缩小 MIDI 范围或选择力度');
   const buffers = await instrumentAudio(item, profile, list, zones);
   const samples: Sample[] = [];

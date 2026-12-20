@@ -7,7 +7,7 @@ import { separate, stemAudio, stemNames, stemWave, type Stem } from '../domain/s
 import { decode } from './audio.js';
 
 const help = `rsnote stems 工程.rsn|音频文件 --stem bass|melody|drums|treble|original [--start 刻 --end 刻] --out 新.wav
-本地 DSP 近似分离，依次为低频、中频、瞬态、高频和原曲对照。支持 WAV、MP3、FLAC、Ogg Vorbis。
+本地 DSP 近似分离，依次为低频、中频、瞬态、高频和原曲对照。支持 WAV、MP3、FLAC、Ogg Vorbis、Opus。
 工程按原曲偏移对齐，音频从 0 刻起算，终点不含。默认处理整段交集，最多 300 秒或 1600 万采样。
 导出单声道 WAV，禁止覆盖。`;
 
@@ -26,7 +26,7 @@ function json(path: string) {
 
 function source(path: string) {
   const ext = extname(path).toLowerCase();
-  if (['.wav', '.ogg', '.mp3', '.flac'].includes(ext)) return { bytes: read(path), shift: 0 };
+  if (['.wav', '.ogg', '.opus', '.mp3', '.flac'].includes(ext)) return { bytes: read(path), shift: 0 };
   if (ext !== '.rsn') throw Error(help);
   activityProject(path);
   const { project: p } = validate(json(path));
