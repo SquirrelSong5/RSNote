@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export async function bundleDesktop(folder: string) {
-  for (const file of ['native/minecraft.js', 'native/samples.js', 'cli/audio.js']) {
+  for (const file of ['native/minecraft.js', 'native/samples.js', 'cli/audio.js', 'domain/ogg-opus.js']) {
     const entry = resolve(folder, file);
     const { outputFiles } = await build({
       entryPoints: [entry],
