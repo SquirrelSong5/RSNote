@@ -91,7 +91,8 @@ try {
   await hideHeads.uncheck();
   assert.equal(await faces.count(), 3);
   await shot('tour-heads');
-  assert.equal(await guide.locator('.hot').count(),0);
+  // 停止试听后高亮在下一帧才清掉。
+  await guide.locator('.hot').first().waitFor({ state: 'detached' });
   assert.ok(await guide.isVisible());
   await page.keyboard.press('Escape');
   assert.ok(!await guide.isVisible() && await page.isVisible('#playback-scheme'));
