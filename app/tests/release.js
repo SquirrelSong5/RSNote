@@ -81,7 +81,7 @@ try {
   );
   await load(legacy);
   await page.waitForSelector('#grid');
-  assert.equal(await page.locator('.rail .cube').count(), 4);
+  assert.equal(await page.locator('.rail[aria-label^="选择音轨 "]').count(), 4);
   // AI help lives in 帮助 (menu:3), not on the home page.
   await click('menu:3');
   await click('patch');

@@ -86,7 +86,7 @@ try {
   await page.waitForSelector('#landscape canvas[data-motion=off]');
   await click('sample');
   await page.waitForSelector('#grid');
-  assert.equal(await page.locator('.rail .cube').count(), 8);
+  assert.equal(await page.locator('.rail[aria-label^="选择音轨 "]').count(), 8);
   assert.equal(await page.locator('#listen').getAttribute('aria-pressed'), 'false');
   // The home page has no CLI entry; AI help lives in 帮助 (menu:3).
   await click('menu:3');
@@ -203,7 +203,7 @@ try {
   assert.match(await page.innerText('#hit-list'), /调音 \d+ 次/);
   await shot('同刻触发');
   await click('dismiss');
-  assert.equal(await page.locator('.rail .cube').count(), 8);
+  assert.equal(await page.locator('.rail[aria-label^="选择音轨 "]').count(), 8);
   const path = join(profile, 'mix.wav');
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ filePath });
@@ -225,7 +225,7 @@ try {
   await shot('新建分组');
   await page.click('dialog [type=submit]');
   await click('fold:0');
-  assert.equal(await page.locator('.rail .cube').count(), 6);
+  assert.equal(await page.locator('.rail[aria-label^="选择音轨 "]').count(), 6);
   await click('fold:0');
   await click('groupmute:0');
   assert.equal(await page.locator('.lane .ms.on').count(), 2);
@@ -286,7 +286,7 @@ try {
   assert.equal(await groups.count(), 1);
   assert.equal(await groups.locator('[data-a^="fold:"] span').innerText(), '默认分组');
   assert.equal(await groups.filter({ hasText: '编曲' }).count(), 0);
-  assert.equal(await page.locator('.rail .cube').count(), 8);
+  assert.equal(await page.locator('.rail[aria-label^="选择音轨 "]').count(), 8);
   await click('home');
   await page.waitForSelector('[data-a=new]');
   if (existsSync('test-output/official/versions/26.1.2.json')) {
