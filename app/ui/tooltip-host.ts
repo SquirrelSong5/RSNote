@@ -87,7 +87,10 @@ function hintText(text: string) {
 }
 let pinned = false;
 let stopTour: () => void;
+// Esc 关掉的图解，鼠标没离开按钮前不再靠悬停弹回来。
+let dismissed: HTMLElement | null = null;
 function dismissTour() {
+  dismissed = owner;
   owner?.focus({ preventScroll: true });
   hide();
 }
@@ -198,6 +201,7 @@ function queue(e: PointerEvent | FocusEvent) {
     if (bubble.matches(':popover-open')) clearTimeout(timer);
     return;
   }
+  if (el && el === dismissed && e.type === 'pointerover') return;
   if (e.type === 'pointerover' && bubble.classList.contains('material-tip')) {
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -213,6 +217,7 @@ function queue(e: PointerEvent | FocusEvent) {
 }
 document.addEventListener('pointerover', queue);
 document.addEventListener('pointerout', (e) => {
+  if (dismissed && !(e.relatedTarget instanceof Node && dismissed.contains(e.relatedTarget))) dismissed = null;
   if (pinned) return;
   if (!owner || (e.relatedTarget instanceof Node && anchor(owner).contains(e.relatedTarget))) return;
   if (bubble.classList.contains('material-tip')) {

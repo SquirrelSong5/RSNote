@@ -205,6 +205,9 @@ try {
   await page.keyboard.press('Space');
   assert.equal(await faces.count(), 3);
   await page.keyboard.press('Escape');
+  // 鼠标还停在图解按钮上，移开后悬停预览才不会再出现。
+  await page.mouse.move(2, 2);
+  await guide.waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#playback-scheme option').count(),5);
   assert.equal(await page.isVisible('#playback-notes'), false);
   assert.equal(await page.isVisible('.playback-controls'), false);
