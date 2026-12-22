@@ -2,7 +2,7 @@
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { unzipSync } from 'fflate';
+import { strFromU8, unzipSync } from 'fflate';
 import { launchElectron } from './headless.ts';
 import { blank, clip, keyFor, note, uid } from '../domain/score.js';
 import { pcm } from '../cli/audio.js';
@@ -234,8 +234,10 @@ try {
   const names = Object.keys(zip).sort();
   assert.deepEqual(
     names,
-    ['music.litematic', 'resources.zip', 'structure.nbt', '使用说明.txt'].sort(),
+    ['CREDITS.txt', 'music.litematic', 'resources.zip', 'structure.nbt', '使用说明.txt'].sort(),
   );
+  // 交付包附带所用音色的署名。
+  assert.match(strFromU8(zip['CREDITS.txt']), /Sound credits/);
   assert.match(await page.locator(guide).innerText(), /structure\.nbt.*resources\.zip/s);
   // The save folder reads as a place; the path is in the tooltip.
   assert.doesNotMatch(await page.locator(guide).innerText(), /generated\//);
