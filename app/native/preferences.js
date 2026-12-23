@@ -7,6 +7,9 @@ import { validId } from '../domain/validate.js';
 // 音轨栏宽度：正整数像素，null 表示默认宽度。
 const railWidth = (value) => value === null || (Number.isInteger(value) && value > 0 && value <= 10000);
 
+// 力度栏高度，单位像素。
+const velocityHeight = (value) => Number.isInteger(value) && value >= 44 && value <= 260;
+
 export class Preferences {
   constructor(profile, documents) {
     this.path = join(profile, 'preferences.json');
@@ -24,6 +27,8 @@ export class Preferences {
       auto: saved?.auto !== false,
       buildDetails: saved?.buildDetails !== false,
       railWidth: railWidth(saved?.railWidth) ? saved.railWidth : null,
+      velocityHeight: velocityHeight(saved?.velocityHeight) ? saved.velocityHeight : 92,
+      velocityShown: saved?.velocityShown !== false,
     };
   }
   async change(patch) {
@@ -32,6 +37,8 @@ export class Preferences {
       !isAbsolute(next.directory) ||
       typeof next.auto !== 'boolean' ||
       typeof next.buildDetails !== 'boolean' ||
+      typeof next.velocityShown !== 'boolean' ||
+      !velocityHeight(next.velocityHeight) ||
       !railWidth(next.railWidth)
     )
       throw Error('设置无效');

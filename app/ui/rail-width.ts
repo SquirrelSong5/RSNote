@@ -5,6 +5,20 @@ const root = document.documentElement;
 const step = 10;
 let saved: number | null = null;
 let redraw = () => {};
+// 比这窄时轨头只留颜色、名称、静音和独奏，其余放进悬停和右键菜单。
+const roomy = 300;
+let wide = false;
+export const railWide = () => wide;
+
+/** 编排里的轨道高度，Alt + 滚轮调整，只在本次打开期间有效。 */
+let laneHeight = 0;
+export function zoomLanes(factor: number) {
+  const next = Math.min(112, Math.max(30, (laneHeight || document.querySelector('#trackList .lane')?.clientHeight || 44) * factor));
+  if (next === laneHeight) return false;
+  laneHeight = next;
+  root.style.setProperty('--lane-height', Math.round(next) + 'px');
+  return true;
+}
 
 /** 当前窗口下 CSS 给出的默认宽度。 */
 function defaultWidth() {
@@ -20,12 +34,18 @@ export function railLimits() {
   return { min, max: Math.max(min, Math.floor(window.innerWidth / 2)) };
 }
 
+function apply(width: number, min: number) {
+  if (width === min) root.style.removeProperty('--rail');
+  else root.style.setProperty('--rail', width + 'px');
+  wide = width >= roomy;
+  root.classList.toggle('rail-wide', wide);
+}
+
 /** 按设置和窗口宽度算出实际宽度并写到 --rail；等于默认宽度时交回 CSS。 */
 export function applyRailWidth() {
   const { min, max } = railLimits();
   const width = Math.min(max, Math.max(min, saved ?? min));
-  if (width === min) root.style.removeProperty('--rail');
-  else root.style.setProperty('--rail', width + 'px');
+  apply(width, min);
   const handle = document.querySelector<HTMLElement>('#rail-resize');
   if (handle) {
     handle.ariaValueMin = String(min);
@@ -81,8 +101,7 @@ export function mountRailResize(draw: () => void) {
   const show = (width: number) => {
     const { min, max } = railLimits();
     width = Math.round(Math.min(max, Math.max(min, width)));
-    if (width === min) root.style.removeProperty('--rail');
-    else root.style.setProperty('--rail', width + 'px');
+    apply(width, min);
     handle.ariaValueNow = String(width);
     schedule();
     return width;

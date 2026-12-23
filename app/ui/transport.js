@@ -73,7 +73,7 @@ function tools() {
     '</div>' +
     '<div class="group right">' +
     btn('less', ic('minus'), '缩小时间刻度') +
-    '<input aria-label="时间缩放" data-tip="拖动调整时间刻度 · Alt + 滚轮缩放" type="range" id="zoom" min="' +
+    '<input aria-label="时间缩放" data-tip="拖动调整时间刻度 · Ctrl + 滚轮缩放" type="range" id="zoom" min="' +
     zoomMin() +
     '" max="64" step="any" style="padding-inline:0" value="' +
     state.z +

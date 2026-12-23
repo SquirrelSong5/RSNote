@@ -1,24 +1,21 @@
 import {refreshClipHover} from './clip-range.ts';
-import { noteLabel, tuning, revealNote } from './roll-pitch.ts';
+import { noteLabel, revealNote } from './roll-pitch.ts';
 import { syncRollTracks } from './roll-tracks.ts';
-import { resetScore } from './roll-overview.ts';
-import { voiceName } from './instruments.js';
-import { keyboard } from './roll.js';
+import { drawRoll, drawRollView } from './roll.ts';
+import { findParts } from './roll-notes.ts';
 import { sidebar } from './tracks.js';
-import { durationButton } from './articulation.js';
 import { tools } from './transport.js';
 import { prepareZoom, syncZoom } from './time-zoom.ts';
 import { autosave, showSaveStatus } from './projects.js';
 import { refreshAudio } from './audio.js';
-import { clearDrop } from './palette.js';
+import { clearDrop, describeNote } from './palette.js';
 import { state } from './session.js';
-import { rail, x, axis, arrange, overview, head } from './timeline.js';
+import { rail, axis, arrange, moveTime, overview, forgetOverview, head } from './timeline.js';
 import { $, btn, ic, esc, on } from './dom.js';
 import { curr, findClip } from './history.js';
-import { trackNotes, clamp, fmt, base, all } from '../domain/score.js';
+import { clamp, fmt } from '../domain/score.js';
 import { syncRollDrag, rollDrag } from './roll-drag.ts';
-import { drawResizeHint } from './articulation.js';
-const currentNotes = () => trackNotes(curr());
+import { drawResizeHint } from './note-length.ts';
 const gridX = () => $('#ruler')?.getBoundingClientRect().left ?? rail();
 const viewWidth = () => Math.max(1, $('#workspace').clientWidth - rail() - 8);
 const drumKey = noteLabel;
@@ -68,12 +65,10 @@ function openRoll(id, t) {
 function render(reset = false) {
   if (!state.p || $('#studio').hidden) return;
   syncRollTracks();
-  resetScore();
   clearDrop();
   $('#studio').classList.toggle('writing', state.writing);
   $('#studio').classList.toggle('overview-mode', state.gallery);
   $('#arrange').hidden = state.writing;
-  $('#lower').hidden = !state.writing;
   const version = state.versionFile ? ' · ' + state.versionFile : '';
   document.title = state.p.name + version + ' · RSNote';
   $('#project').textContent =
@@ -89,38 +84,16 @@ function render(reset = false) {
     btn('redo', ic('redo'), '重做 · Ctrl Shift Z', '', !state.future.length || !!state.trial);
   showSaveStatus();
   $('#structure-launch').innerHTML =
-    btn('engineering', '放进游戏', '预览结构，导出到游戏', 'light', !!state.trial);
+    btn('engineering', '放进游戏', '预览结构，导出到游戏', '', !!state.trial);
   prepareZoom();
   $('#transport').innerHTML = tools();
-  $('#zoom').dataset.tip = '拖动调整时间刻度 · Alt + 滚轮缩放';
   const bottom = $('footer');
   bottom.className = state.trial ? 'trial' : '';
-  const n =
-    state.selected.length === 1 ? currentNotes().find((n) => n.id === state.selected[0]) : null;
-  let detail = n
-    ? esc(voiceName(n.i)) +
-      '　' +
-      drumKey(n.k, n.i) +
-      '　' +
-      fmt(n.t) +
-      (state.pro ? ' · ' + tuning(n.k,n.i) + ' · ' + base[n.i] : '')
-    : state.selected.length
-      ? '已选 ' + state.selected.length + ' 个音符'
-      : state.sel.length
-        ? '已选 ' + state.sel.length + ' 个片段'
+  const [note] = state.selected.length === 1 && state.writing ? findParts(state.selected) : [];
+  const status = note ? describeNote(note)
+    : state.selected.length ? '已选 ' + state.selected.length + ' 个音符'
+      : state.sel.length ? '已选 ' + state.sel.length + ' 个片段'
         : '';
-  const info = state.gallery ? '叠层　·　'+state.p.tracks.length+' 轨' : state.writing
-    ? esc(curr().name) +
-      (curr().name === voiceName(ink()) ? '' : '  /  ' + esc(voiceName(ink()))) +
-      '　·　' +
-      currentNotes().length +
-      ' 个音符'
-    : state.p.tracks.length +
-      ' 条音符轨' +
-      (state.p.cues?.length ? '　·　' + state.p.cues.length + ' 段音频' : '') +
-      '　·　' +
-      all(state.p).length.toLocaleString() +
-      ' 个音符';
   $('#footer-controls').innerHTML = state.trial
     ? '<b>' +
       esc(state.trial.name) +
@@ -141,59 +114,56 @@ function render(reset = false) {
           '<span id="delta">' +
           esc(state.trial.summary) +
           '</span>'
-        : btn('early', '提前 1 刻') +
-          btn('late', '推迟 1 刻') +
-          btn('pitchdown', '调音 −1') +
-          btn('pitchup', '调音 +1') +
-          '<span id="delta">' +
-          (state.trial.d > 0 ? '+' : '') +
-          state.trial.d +
-          ' 刻 · 移调 ' +
-          state.trial.k +
-          (state.trial.v == null ? '' : ' · ' + esc(voiceName(state.trial.v))) +
-          '</span>') +
+        : '') +
       '<div class="fill"></div><div class="switch">' +
       btn('before', '改前', '', on(state.before)) +
       btn('after', '改后', '', on(!state.before)) +
       '</div>' +
       btn('discard', '放弃') +
-      btn('accept', '采用', '', 'white', !state.trial.proposal && !state.trial.d && !state.trial.k && state.trial.v == null)
-    : btn('adapt:health', ic('pulse', 16) + '音乐体检', '检查整个工程并定位问题，包括静音轨与折叠组', '', false, undefined, '音乐体检') +
-      '<span class="status">' +
-      info +
+      btn('accept', '采用', '', 'white')
+    : '<span class="status">' +
+      esc(status) +
       '</span><span id="hover"></span><div class="fill"></div>' +
       (state.range
         ? btn('clear', fmt(state.range[0]) + ' – ' + fmt(state.range[1]) + ic('close', 14), '清除时间选区') +
           btn('loop', '循环试听') +
           btn('alignrange', '对齐小节') +
           btn('selectrange', '选择轨道与音符')
-        : '') +
-      '<span class="detail">' +
-      detail +
-      '</span>' +
-      (n ? durationButton(n) : '') +
-      (state.selected.length || state.sel.length ? btn('recording', ic('wave', 14) + '奏法与力度') : '') +
-      (state.sel.length || state.selected.length ? btn('trial', '试改所选', '仅调整所选音符的时间与音高', 'light') +
-        btn({ 'data-a': 'selectionOptions', 'aria-controls': 'popup' }, ic('more', 16), '所选音符或片段的更多操作') : '');
+        : '');
   sidebar();
-  renderViewport();
+  syncZoom();
+  state.timeLines = axis();
+  syncRollDrag();
+  drawRoll();
+  if (state.writing) $('#arrange').innerHTML = '';
+  else arrange(state.timeLines);
+  finishView();
   if (reset) {
     revealTrack();
     revealNote();
   }
 }
-export function renderViewport() {
+/** Pan, zoom, playback and drags. Keeps every element that takes input. */
+export function renderViewport(repaint = false) {
+  if (repaint) forgetOverview();
   syncZoom();
-  state.timeLines = axis();
   syncRollDrag();
-  keyboard();
-  if (!state.writing) {arrange(state.timeLines);refreshClipHover()}
-  else $('#arrange').innerHTML = '';
+  moveTime();
+  if (state.writing) drawRollView();
+  finishView();
+}
+function finishView() {
+  if (!state.writing) refreshClipHover();
   overview();
   head();
   const d = rollDrag();
   if (d?.resize && d.moved && state.writing) drawResizeHint(d.point, d.resize, d.dt);
 }
+
+// The canvases hold colours of the theme they were drawn in.
+new MutationObserver(() => {
+  if (state.p && !$('#studio').hidden) renderViewport();
+}).observe(document.documentElement, { attributeFilter: ['data-theme'] });
 
 export {
   render,
@@ -203,7 +173,6 @@ export {
   gridX,
   defaultZoom,
   chooseTrack,
-  currentNotes,
   ink,
   openRoll,
   changeView,

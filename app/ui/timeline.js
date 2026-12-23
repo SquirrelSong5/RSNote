@@ -1,5 +1,6 @@
 import { trackColor } from './roll-tracks.ts';
-import { lightParts } from './roll-overview.ts';
+import { lightNotes } from './roll.ts';
+import { rollPalette } from './roll-canvas.ts';
 import { lightBases } from './track-bases.ts';
 import { cueRows, bindCues } from './cues.ts';
 import { listHeader, referenceHead } from './tracks.js';
@@ -7,11 +8,12 @@ import { peaks, audioRef, playing } from './audio.js';
 import { tint } from './instruments.js';
 import { clipSpans, vis, fmt, clamp } from '../domain/score.js';
 import { changeZoom, rulerStep } from './time-zoom.ts';
-import { $, btn, ic, $$, esc } from './dom.js';
+import { $, $$, btn, ic, esc } from './dom.js';
 import { timelineLength as length } from './history.js';
 import { mountEffects } from './effects.ts';
 import { barNumbers, metadata, timeGrid } from './timeline-layout.ts';
-import { gridX, viewWidth, render, renderViewport } from './workspace.js';
+import { gridX, viewWidth, renderViewport } from './workspace.js';
+import { dragging } from './timeline-drag.ts';
 import { state } from './session.js';
 const rail = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--rail'));
 const x = (t) => t * state.z - state.scroll,
@@ -20,6 +22,9 @@ const x = (t) => t * state.z - state.scroll,
   endView = () =>
     Math.max(length() + 70, Math.ceil((state.scroll + viewWidth()) / state.z), state.cursor + 1);
 let overviewCache;
+export const forgetOverview = () => {
+  overviewCache = undefined;
+};
 function overview() {
   const cv = $('#navigator canvas'),
     w = cv.clientWidth,
@@ -33,7 +38,8 @@ function overview() {
   const f = w / state.total;
   $('#window').style.cssText =
     'width:' + Math.min(w, span * f) + 'px;left:' + (state.scroll / state.z) * f + 'px';
-  const key = [cv, w, state.total, state.p, state.p.revision, state.p.tracks, state.focus, state.gallery, state.trial?.d, state.trial?.k, end];
+  const { rest } = rollPalette(cv);
+  const key = [cv, w, state.total, state.p, state.p.revision, state.p.tracks, state.focus, state.gallery, end, rest];
   if (key.every((v, i) => overviewCache?.[i] === v)) return;
   overviewCache = key;
   cv.width = w;
@@ -41,12 +47,12 @@ function overview() {
   const bands = Math.max(1, Math.min(12, state.p.tracks.length)),
     h = 22 / bands;
   for (const [i, r] of state.p.tracks.entries()) {
-    g.globalAlpha = state.gallery || i === state.focus ? 1 : 0.52;
+    const tone = state.gallery || i === state.focus ? trackColor(i) : rest;
     for (const c of r.clips) {
       const spans = clipSpans(c);
       for (const n of c.ns)
         if (vis(c, n)) {
-          g.fillStyle = trackColor(i);
+          g.fillStyle = tone;
           g.fillRect(
             n.t * f,
             2 + (i % bands) * h + (bands === 1 ? (24 - n.k) * 0.72 : 0),
@@ -56,7 +62,6 @@ function overview() {
         }
     }
   }
-  g.globalAlpha = 1;
   if (peaks && !state.p.tracks.some((r) => r.clips.length)) {
     g.fillStyle = '#777';
     const len = audioRef.duration * 10,
@@ -78,19 +83,15 @@ function overview() {
   g.fillStyle = '#d49332';
   for (const event of events) g.fillRect(event.t * f, 0, 3, 5);
   $('#summary').innerHTML =
-    btn('fit', ic('arrange', 15) + '全曲', '在编排中显示全曲', 'tool-btn') +
-    '<span>' +
-    fmt(end) +
-    '</span>';
+    btn('fit', ic('arrange', 15) + '全曲', '在编排中显示全曲', 'tool-btn') + '<span>' + fmt(end) + '</span>';
 }
 function head() {
   if (!state.p) return;
   $('#navigator i').style.left = Math.min(100, (100 * state.cursor) / state.total) + '%';
   const c = $('#clock');
   if (c) c.textContent = fmt(state.cursor);
-  $$('.headLine').forEach((el) => (el.style.left = x(state.cursor) + 'px'));
-  const grid = $('#grid');
-  if (grid) lightParts(grid);
+  for (const el of $$('.headLine')) el.style.left = x(state.cursor) + 'px';
+  if (state.writing) lightNotes();
   lightBases();
   const b = $('[data-a="play"]');
   if (b && b.dataset.play !== String(playing)) {
@@ -200,29 +201,11 @@ function axis() {
     cueScroll = 0;
   } else if (stack) cueScroll = stack.scrollTop;
   const width = viewWidth();
-  const step = rulerStep(state.z);
-  const lines = timeGrid(step, width, x);
-  let ticks = barNumbers(width, x);
-  const firstTick = Math.ceil(state.scroll / state.z / step);
-  for (let i = 0; i <= Math.ceil(width / 68); i++) {
-    const t = (firstTick + i) * step;
-    if (x(t) >= width) break;
-    ticks += '<span style="left:' + x(t) + 'px">' + fmt(t) + '</span>';
-  }
+  const lines = timeGrid(width);
   $('#axis').innerHTML =
     '<div class="tr ruler"><div class="rail">' +
     listHeader() +
-    '</div><div class="strip" id="ruler" data-tip="拖动选择时间段 · 右键添加标记或整曲变速与移调" style="background-position:' +
-    -state.scroll +
-    'px bottom;--steps:' +
-    (step * state.z) / 5 +
-    'px">' +
-    ticks +
-    (state.loop
-      ? '<b class="loop" style="' + bar(state.loop[0], state.loop[1] - state.loop[0]) + '"></b>'
-      : '') +
-    selBox() +
-    '</div></div>' +
+    '</div><div class="strip" id="ruler" data-tip="拖动选择时间段 · 右键添加标记或整曲变速与移调"></div></div>' +
     (state.p.marks.length
       ? '<div class="tr" role="group" aria-label="标记" data-tip="双击空白处添加标记">' + metadata('标记', state.p.marks.length) + '<div class="strip labels">' +
         lines +
@@ -250,7 +233,61 @@ function axis() {
     bindCues($('#axis'));
   }
   if (!state.collapsed) mountEffects($('#axis'), lines, selBox(), x, width);
+  ruler();
+  drawn = { scroll: state.scroll, z: state.z };
   return lines;
+}
+function ruler() {
+  const width = viewWidth(), step = rulerStep(state.z), el = $('#ruler');
+  let ticks = barNumbers(width, x);
+  for (let t = Math.ceil(state.scroll / state.z / step) * step; x(t) < width; t += step)
+    ticks += '<span style="left:' + x(t) + 'px">' + fmt(t) + '</span>';
+  el.style.backgroundPosition = -state.scroll + 'px bottom';
+  el.style.setProperty('--steps', (step * state.z) / 5 + 'px');
+  el.innerHTML = ticks + (state.loop ? '<b class="loop" style="' + bar(state.loop[0], state.loop[1] - state.loop[0]) + '"></b>' : '') + selBox();
+}
+
+// While the view moves, rows slide as they are. They are redrawn as often as
+// their own cost allows, and once more when the movement ends.
+let drawn = { scroll: 0, z: 0 };
+let due = 0;
+let settle;
+/** @param {string} rows @param {() => void} redraw */
+function follow(rows, redraw) {
+  clearTimeout(settle);
+  const strips = $$(rows);
+  if (!strips.length) return;
+  const now = performance.now();
+  if (now >= due || dragging()) {
+    redraw();
+    for (const el of $$(rows)) slide(el, 0);
+    drawn = { scroll: state.scroll, z: state.z };
+    const cost = performance.now() - now;
+    due = cost < 4 ? 0 : performance.now() + cost * 8;
+    return;
+  }
+  if (drawn.z === state.z) for (const el of strips) slide(el, drawn.scroll - state.scroll);
+  settle = setTimeout(() => {
+    due = 0;
+    if (state.p && !$('#studio').hidden) renderViewport();
+  }, 120);
+}
+function slide(el, dx) {
+  el.style.setProperty('--slide', dx + 'px');
+}
+/** Pan and zoom. Edits go through axis() and arrange(). */
+function moveTime() {
+  ruler();
+  if (state.writing) {
+    follow('#axis .tr:not(.ruler) .strip', () => {
+      state.timeLines = axis();
+    });
+  } else {
+    follow('#axis .tr:not(.ruler) .strip, #trackList .laneInner', () => {
+      state.timeLines = axis();
+      arrange(state.timeLines);
+    });
+  }
 }
 export function graphic(c, r, selected, clips, width, dx = 0) {
   const project = (t) => x(t) + dx;
@@ -326,16 +363,30 @@ export function graphic(c, r, selected, clips, width, dx = 0) {
     '</div>'
   );
 }
-function arrange(lines) {
-  const arr = $('#arrange');
+let filled = new Set();
+/** Draws the clips of the lanes in view. The rest follow when scrolled to. */
+function fillLanes() {
+  const box = $('.trackRows');
+  if (!box || state.writing) return;
   const source = state.before && state.trial ? state.trial.s : state.p;
-  const selected = new Set(state.selected),
-    clips = new Set(state.sel);
-  const width = viewWidth();
+  const selected = new Set(state.selected), clips = new Set(state.sel), width = viewWidth();
+  const { top, bottom } = box.getBoundingClientRect();
   for (const lane of $$('#trackList .laneInner')) {
     const r = Number(lane.parentElement.dataset.r);
+    if (filled.has(r)) continue;
+    const at = lane.getBoundingClientRect();
+    if (at.bottom < top - 200 || at.top > bottom + 200) continue;
+    filled.add(r);
     lane.innerHTML = source.tracks[r].clips.map((c) => graphic(c, r, selected, clips, width)).join('');
   }
+}
+document.addEventListener('scroll', (e) => {
+  if (e.target.classList?.contains('trackRows')) fillLanes();
+}, true);
+function arrange(lines) {
+  const arr = $('#arrange');
+  filled = new Set();
+  fillLanes();
   arr.innerHTML =
     lines +
     selBox() +
@@ -361,4 +412,4 @@ function pan(dx) {
   renderViewport();
 }
 
-export { head, tickAt, x, scale, pan, selBox, rail, axis, arrange, overview };
+export { moveTime, head, tickAt, x, scale, pan, selBox, rail, axis, arrange, overview };

@@ -2,15 +2,16 @@ import { prepareBases, baseDisplay, bindBases } from './track-bases.ts';
 import { rangeButton } from './roll-pitch.ts';
 import { trackPackMark } from './playback-display.ts';
 import { buildDetailsShown } from './build-details.ts';
-import { eyeButton, trackColor } from './roll-tracks.ts';
+import { eyeButton, ownColor, trackColor, visibleTrack } from './roll-tracks.ts';
+import { railWide } from './rail-width.ts';
 import { trackRows } from './groups.js';
 import { esc, btn, tool, on, ic, $ } from './dom.js';
 import { instrumentMark, voiceName } from './instruments.js';
 import { vis, heard } from '../domain/score.js';
 import { state } from './session.js';
-function trackLabel(name) {
+function trackLabel(name, more = '') {
   const text = esc(name);
-  return '<div class="name"><b data-tip="' + text + '">' + text + '</b>';
+  return '<div class="name"><b data-tip="' + text + (more ? '\n' + esc(more) : '') + '">' + text + '</b>';
 }
 export function referenceHead() {
   const offset = (state.p.shift > 0 ? '+' : '') + state.p.shift + ' 刻';
@@ -39,35 +40,39 @@ function trackHead(r) {
   const tr = state.p.tracks[r],
     v = tr.i,
     mixed = tr.clips.some((c) => c.ns.some((n) => vis(c, n) && n.i !== v));
-  return (
+  const writing = state.writing && !state.gallery && state.focus === r;
+  const wide = railWide();
+  const buttons =
+    btn('mute:' + r, 'M', '静音 · ' + tr.name, on(tr.mute) + ' ms', false, tr.mute) +
+    btn('solo:' + r, 'S', '独奏 · ' + tr.name, on(tr.solo) + ' ms', false, tr.solo);
+  const open =
     '<div class="rail" role="group" aria-label="选择音轨 ' + esc(tr.name) + '"' +
     (state.trial ? '' : ' tabindex="0"') +
-    ' style="--tone:' +
-    trackColor(r) +
-    '">' +
-    (state.writing
-      ? ''
-      : '<span class="index" aria-hidden="true">' + String(r + 1).padStart(2, '0') + '</span>') +
-    '<span class="instrument">' +
-    instrumentMark(v, 18) +
-    (details ? materials.icon : '') +
-    '</span>' +
+    ' style="--tone:' + trackColor(r) + '">' +
+    (state.writing ? '' : '<span class="index" aria-hidden="true">' + String(r + 1).padStart(2, '0') + '</span>');
+  if (!wide)
+    return (
+      open +
+      '<span class="instrument">' + instrumentMark(v, 18) + '</span>' +
+      trackLabel(tr.name, [voiceName(v) + (mixed ? ' · 混合' : ''), writing ? '正在写入' : ''].filter(Boolean).join('，')) +
+      '</div>' + (details ? materials.compact : '') + buttons + '</div>'
+    );
+  return (
+    open +
+    '<span class="instrument">' + instrumentMark(v, 18) + (details ? materials.icon : '') + '</span>' +
     trackLabel(tr.name) +
-    '<span class="voice"><span>' +
-    esc(voiceName(v)) +
-    '</span>' +
+    '<span class="voice"><span>' + esc(voiceName(v)) + '</span>' +
     trackPackMark(r) +
     (details ? materials.details : '') +
     materials.warning +
     (mixed ? ' · 混合' : '') +
     '</span></div>' +
     (state.writing ? eyeButton(r) : '') +
-    btn('mute:' + r, 'M', '静音 · ' + tr.name, on(tr.mute) + ' ms', false, tr.mute) +
-    btn('solo:' + r, 'S', '独奏 · ' + tr.name, on(tr.solo) + ' ms', false, tr.solo) +
+    buttons +
     btn('options:' + r, ic('more', 16), '音轨选项', 'options') +
-    (state.writing ? '<div class="chord-line">' +
-      (!state.gallery && state.focus === r ? '<span>'+ic('pen',12)+'写入</span>' : '') +
-      '<output data-chord="'+r+'">—</output>'+(!state.gallery && state.focus === r && details?rangeButton():'')+'</div>' : '') +
+    (state.writing
+      ? '<div class="chord-line"><output data-chord="' + r + '">—</output>' + (writing && details ? rangeButton() : '') + '</div>'
+      : '') +
     '</div>'
   );
 }
@@ -76,6 +81,7 @@ function listHeader(){
       tool('overview','',{icon:'layers',size:17,hint:state.gallery?'退出叠层，回到上次编辑的音轨':'叠层 · 取消选轨，按原色查看各声部',name:'叠层',pressed:!!state.gallery,disabled:!!state.trial})+'</div>'
  }
 let trackScroll = 0;
+let drawnList = '';
 function sidebar() {
   prepareBases();
   const box = $('#trackList');
@@ -85,16 +91,21 @@ function sidebar() {
     (tr, r) =>
       '<div class="tr lane ' +
       (!state.gallery && state.focus === r ? 'focused ' : '') +
-      (!heard(r, state.p) ? 'mutedTrack' : '') +
-      '" style="--tc:' + trackColor(r) + '" data-r="' +
+      (!heard(r, state.p) ? 'mutedTrack ' : '') +
+      (state.writing && !visibleTrack(r) ? 'hiddenTrack' : '') +
+      '" style="--tc:' + ownColor(r) + '" data-r="' +
       r +
       '">' +
       trackHead(r) +
       '<div class="strip laneInner"></div>' +
       '</div>',
   );
-  box.innerHTML = '<div class="trackRows">' + list + '</div>';
-  $('.trackRows').scrollTop = trackScroll;
+  // Most edits leave the rails alone. Keep focus and hover when they do.
+  if (list !== drawnList || !$('.trackRows')) {
+    box.innerHTML = '<div class="trackRows">' + list + '</div>';
+    drawnList = list;
+    $('.trackRows').scrollTop = trackScroll;
+  }
   bindBases();
 }
 

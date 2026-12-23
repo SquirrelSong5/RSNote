@@ -122,7 +122,9 @@ export function baseDisplay(r:number){
  return {
   icon:single?`<span class="base-icon" data-tip="${esc(detail)}">${blocks}</span>`:'',
   details:`<small class="base-list" ${info}>${material}${label}${suffix}</small>`,
-  warning
+  warning,
+  // One block stands for the track in the narrow rail. The rest is in its hint.
+  compact:alert?warning:slots.some(s=>s>=0)?`<span class="base-icon" ${info}>${part(slots.find(s=>s>=0))}${count>1?'<small>'+count+'</small>':''}</span>`:warning
  };
 }
 export function bindBases(){

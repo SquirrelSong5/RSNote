@@ -1,7 +1,7 @@
 import { checkProposal } from '../domain/proposal.js';
 import { creditsText, hasRecordings } from '../domain/project-credits.ts';
 import { validate } from '../domain/validate.js';
-import { startTrial, adjust, startProposal } from './trial.js';
+import { startShift, startProposal } from './trial.js';
 
 import { chooseTrack } from './workspace.js';
 import { output, enter } from './projects.js';
@@ -100,16 +100,8 @@ async function readInput(files) {
       state.writing = true;
       chooseTrack(a.track);
       state.folded.delete(curr().group || (curr().aux ? '延音辅助' : ''));
-      state.edit = null;
-      state.sel = [];
-      state.selected = a.ids;
-      state.range = [
-        Math.max(0, Math.min(...ns.map((n) => n.t)) - 2),
-        Math.max(...ns.map((n) => n.t)) + 4,
-      ];
-      state.scroll = Math.max(0, state.range[0] * state.z - 60);
-      startTrial();
-      adjust(a.shift, v);
+      state.range = null;
+      startShift(a, ns, v);
       $('[data-r="' + state.focus + '"]')?.scrollIntoView({ block: 'nearest' });
       return;
     }

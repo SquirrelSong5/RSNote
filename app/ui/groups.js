@@ -43,7 +43,7 @@ function groupHead(name, members) {
       ic(state.folded.has(name) ? 'down' : 'up', 14) +
         '<span>' +
         esc(name) +
-        '</span><small>' +
+        '</span><small class="group-count">' +
         members.length +
         '</small>',
       name + ' · 折叠或展开',

@@ -1,31 +1,30 @@
 import {wireClipHover} from './clip-range.ts';
-import {wireKeys,beginPlace} from './piano-input.ts';
+import {wireKeys} from './piano-input.ts';
 import {wireControls} from './track-controls.ts';
 import { selectRail } from './roll-tracks.ts';
-import { closeParts, hoverParts, ambiguousTarget } from './roll-overview.ts';
+import { closeParts, hoverParts, noteAt, onEdge } from './roll-notes.ts';
+import { beginErase, wireErase } from './erase.ts';
+import { lengthMenu, rememberLength } from './note-length.ts';
 import { fitCommand } from './adapt-context.ts';
 import { referenceMenu } from './actions.js';
 import { trackMenu } from './track-menu.ts';
-import { del, targets } from './selection.js';
 import { update } from './history.js';
-import { autosave } from './projects.js';
 import { playing, listenNote, seek } from './audio.js';
 import { clamp, fmt } from '../domain/score.js';
 import {
   viewWidth,
   render,
   renderViewport,
-  currentNotes,
   ink,
   chooseTrack,
   openRoll,
   gridX,
 } from './workspace.js';
 import { state } from './session.js';
-import { clearDrop, locate, writeAt, hoverTone } from './palette.js';
+import { clearDrop, locate, writeAt, hoverTone, describeNote } from './palette.js';
 import { tickAt, scale, x } from './timeline.js';
-import { noteTarget } from './roll-overview.ts';
-import { editorWheel } from './editor-wheel.ts';
+import { zoomMin } from './time-zoom.ts';
+import { editorWheel, wheelFactor, wirePan } from './editor-wheel.ts';
 import { dlg, $, pop } from './dom.js';
 import { beginBox, moveBox, finishBox } from './box-selection.ts';
 import { beginDrag, dragging, moveDrag, finishDrag, cancelDrag } from './timeline-drag.ts';
@@ -34,32 +33,25 @@ wireClipHover();
 wireKeys();
 wireControls();
 wireRollDrag();
+wireErase();
+wirePan();
 let lastDown = {};
 function pointer(e, clickOnly = false) {
-  if (dragging() || rollDrag() || e.button !== 0 || dlg.open || $('#studio').hidden) return;
+  if (e.button === 2 && !e.altKey && e.target.closest('#grid') && !dlg.open) {
+    $('#popup').hidden = true;
+    return beginErase(e);
+  }
+  if (dragging() || rollDrag() || state.drag?.kind || e.button !== 0 || dlg.open || $('#studio').hidden) return;
   const el = e.target,
     t = tickAt(e),
     r = el.closest('[data-r]'),
     clipEl = el.closest('[data-id]'),
-    nEl = noteTarget(el, e);
-  if (el.closest('#popup')) return;
+    part = noteAt(e);
+  if (el.closest('#popup, #velocity')) return;
   clearDrop();
   $('#popup').hidden = true;
   if (el.closest('#navigator')) {
-    state.followPlayhead = false;
-    $('#navigator').setPointerCapture(e.pointerId);
-    const r = $('#navigator').getBoundingClientRect(),
-      pos = ((e.clientX - r.left) / r.width) * state.total;
-    const delta = el.id === 'window' ? pos - state.scroll / state.z : viewWidth() / state.z / 2;
-    state.drag = { kind: 'nav', total: state.total, r, delta, x: e.clientX };
-    if (el.id !== 'window') {
-      state.scroll = clamp(
-        (pos - delta) * state.z,
-        0,
-        Math.max(0, state.total * state.z - viewWidth()),
-      );
-      render();
-    }
+    beginNav(e);
     return;
   }
   if (el.closest('[data-mark]') && !state.trial) {
@@ -83,13 +75,11 @@ function pointer(e, clickOnly = false) {
     return;
   }
   if (el.closest('#grid')) {
-    if (nEl) {
-      let id = nEl.dataset.n;
-      const switched = state.focus !== +nEl.dataset.track;
-      chooseTrack(+nEl.dataset.track);
+    if (part) {
+      const { note: n, span } = part;
+      const { id } = n;
       state.sel = [];
-      if (switched) autosave();
-      if (!switched && !clickOnly && el.closest('.durationEdge') && !e.shiftKey) return beginRollDrag(e, id);
+      if (!clickOnly && !e.shiftKey && onEdge(part, e)) return beginRollDrag(e, id);
       if (e.shiftKey) {
         state.selected = state.selected.includes(id)
           ? state.selected.filter((v) => v !== id)
@@ -98,15 +88,15 @@ function pointer(e, clickOnly = false) {
         return;
       }
       if (!state.selected.includes(id)) state.selected = [id];
-      let n = currentNotes().find((n) => n.id === id);
-      if (!playing) listenNote(n, +nEl.dataset.span);
-      render(switched);
-      if (!clickOnly && !switched) beginRollDrag(e);
+      rememberLength(n);
+      if (!playing) listenNote(n, span);
+      render();
+      if (!clickOnly) beginRollDrag(e);
       return;
     }
     if (state.tool === 'pen' && !e.shiftKey) {
       const h = locate(e, ink());
-      if (h) clickOnly ? writeAt(h.t, h.k, h.i) : beginPlace(e);
+      if (h && writeAt(h.t, h.k, ink()) && !clickOnly) beginRollDrag(e, undefined, true);
       return;
     }
     if (!clickOnly) beginBox(e);
@@ -162,6 +152,33 @@ function pointer(e, clickOnly = false) {
   } else render();
 }
 document.addEventListener('pointerdown', pointer);
+// The window of the whole-song strip moves the view. Its edges zoom.
+function beginNav(e) {
+  const nav = $('#navigator'), r = nav.getBoundingClientRect(), w = $('#window').getBoundingClientRect();
+  const at = ((e.clientX - r.left) / r.width) * state.total;
+  const start = state.scroll / state.z, span = viewWidth() / state.z;
+  const inside = e.clientX >= w.left && e.clientX <= w.right;
+  const reach = Math.min(8, w.width / 4);
+  const edge = !inside ? '' : e.clientX < w.left + reach ? 'a' : e.clientX > w.right - reach ? 'b' : '';
+  state.followPlayhead = false;
+  nav.setPointerCapture(e.pointerId);
+  state.drag = { kind: 'nav', total: state.total, r, x: e.clientX, edge, fixed: edge === 'a' ? start + span : start,
+    delta: inside ? at - start : span / 2 };
+  if (!inside) moveNav(e, state.drag);
+}
+function moveNav(e, d) {
+  const at = clamp((e.clientX - d.r.left) / d.r.width, 0, 1) * d.total;
+  if (d.edge) {
+    const from = d.edge === 'a' ? Math.min(at, d.fixed - 1) : d.fixed;
+    const span = Math.abs((d.edge === 'b' ? Math.max(at, d.fixed + 1) : from) - d.fixed);
+    const z = clamp(viewWidth() / span, zoomMin(), 64);
+    const keep = d.edge === 'a' ? viewWidth() : 0;
+    scale(z, keep, d.fixed);
+    return;
+  }
+  state.scroll = clamp((at - d.delta) * state.z, 0, Math.max(0, d.total * state.z - viewWidth()));
+  renderViewport();
+}
 function describeAt(e){
   const el=e.target, track=el.closest('[data-r]'), cue=el.closest('[data-cue]'), clip=el.closest('[data-id]');
   const t=tickAt(e),position=fmt(t)+' · '+t+' 刻';
@@ -170,6 +187,8 @@ function describeAt(e){
     return [c.name,fmt(c.t)+' – '+fmt(c.t+Math.round(c.duration*10)),Math.round(c.volume*100)+'%'].join('　');
   }
   if(clip)return [state.p.tracks[+track.dataset.r].name,clip.dataset.tip,position].join('　');
+  const part=noteAt(e);
+  if(part)return describeNote(part);
   if(track){
     const tr=state.p.tracks[+track.dataset.r];
     return tr.name+'　'+(el.closest('.laneInner')?position:tr.clips.length+' 个片段');
@@ -181,12 +200,12 @@ document.addEventListener('pointermove', (e) => {
   if (rollDrag()) return;
   if (!state.drag) {
     if (e.target.closest('#roll-parts')) return;
-    if (!dlg.open && !state.trial && e.target.closest('#grid')) hoverParts(e.target.closest('#grid'),e);
+    if (!dlg.open && !state.trial && e.target.closest('#grid')) hoverParts(e);
     else closeParts();
     if (!dlg.open && !state.gallery && state.writing && e.target.closest('#grid') && !state.trial)
       hoverTone(e, ink());
     else {
-      if ($('#dropHint') || $('#ghostCell') || $('.overKey')) clearDrop();
+      if ($('#ghostCell') || $('.overKey')) clearDrop();
       const hover=$('#hover');
       if(hover&&!dlg.open&&state.p){
         const text=e.target.closest('#workspace')?describeAt(e):'';
@@ -199,13 +218,7 @@ document.addEventListener('pointermove', (e) => {
   let d = state.drag,
     dt = tickAt(e) - d.t;
   if (d.kind === 'nav') {
-    if (!(e.buttons & 1)) return;
-    state.scroll = clamp(
-      (((e.clientX - d.r.left) / d.r.width) * d.total - d.delta) * state.z,
-      0,
-      Math.max(0, d.total * state.z - viewWidth()),
-    );
-    renderViewport();
+    if (e.buttons & 1) moveNav(e, d);
     return;
   }
   if (d.kind === 'range') {
@@ -229,7 +242,7 @@ document.addEventListener('pointerup', (e) => {
   let t = tickAt(e),
     dt = t - d.t;
   if (dt) lastDown = {};
-  if (d.kind === 'nav' && Math.abs(e.clientX - d.x) < 4 && !state.trial) {
+  if (d.kind === 'nav' && Math.abs(e.clientX - d.x) < 4 && !d.edge && !state.trial) {
     seek(((e.clientX - d.r.left) / d.r.width) * d.total);
     return;
   }
@@ -262,27 +275,26 @@ document.addEventListener('pointercancel', (e) => {
 document.addEventListener('contextmenu', (e) => {
   if ($('#studio').hidden || dlg.open || !e.target.closest('#workspace')) return;
   e.preventDefault();
-  if (state.trial || rollDrag()) return;
+  if (state.trial || state.drag) return;
   const el = e.target,
     t = tickAt(e),
     r = el.closest('[data-r]'),
     c = el.closest('[data-id]'),
-    n = noteTarget(el, e),
     m = el.closest('[data-mark]');
   const reference = el.closest('.reference');
   if (reference) return referenceMenu(reference.querySelector('.options'), e.clientX, e.clientY);
-  if (n) {
-    const switched = state.focus !== +n.dataset.track;
-    chooseTrack(+n.dataset.track);
-    state.sel = [];
-    state.selected = [n.dataset.n];
-    if (switched || ambiguousTarget(el.closest('#grid'),e)) {
-      render(true);
-      autosave();
-      return;
+  if (el.closest('#grid')) {
+    // The right button erases. Alt opens the length menu of the note.
+    const part = e.altKey ? noteAt(e) : undefined;
+    if (!part) return;
+    if (!state.selected.includes(part.note.id)) {
+      state.selected = [part.note.id];
+      state.sel = [];
+      render();
     }
-    return del();
+    return lengthMenu(e.clientX, e.clientY);
   }
+  if (el.closest('#velocity')) return;
   if (m)
     return pop(e.clientX, e.clientY, [
       ['markname:' + m.dataset.mark, '重命名标记'],
@@ -311,7 +323,6 @@ document.addEventListener('contextmenu', (e) => {
       e.clientY,
       [
         ['selectrange', '选择范围内的轨道与音符', '', !state.range],
-        ['trial', '试改所选', '', !targets().length],
         null,
         c && ['split:' + t, '在这里拆分'],
         ['dup', '复制片段', 'Ctrl D', !state.sel.length],
@@ -325,7 +336,7 @@ document.addEventListener('contextmenu', (e) => {
   }
 });
 function zoomAt(e, nav) {
-  const next = e.deltaY > 0 ? state.z / 1.22 : state.z * 1.22;
+  const next = state.z * wheelFactor(e.deltaY);
   if (nav) {
     const { left, width } = nav.getBoundingClientRect();
     if (!width) return;

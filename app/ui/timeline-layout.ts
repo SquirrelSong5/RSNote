@@ -1,3 +1,4 @@
+import { rulerStep } from './time-zoom.ts';
 import { state } from './session.js';
 
 export function metadata(label: '标记' | '同步歌词', count: number) {
@@ -40,24 +41,41 @@ export function shareLaneHeight(axis: HTMLElement) {
   for (const row of fixed) row.style.height = height + 'px';
 }
 
-// Render once per viewport. The writing view also shows single ticks and
-// ten-tick divisions until they are too close to distinguish.
-export function timeGrid(step: number, width: number, x: (t: number) => number) {
+type Lines = { kind: 'tick' | 'ten' | 'beat' | 'bar'; lines: number[] };
+
+/** Vertical lines of the current viewport, in pixels from its left edge. */
+export function gridLines(width: number): Lines[] {
   const { beat, writing, p, z, scroll } = state;
+  // The writing view shows single ticks until they are too close to distinguish.
   const ticks = writing && z >= 4;
-  let html = ticks ? `<i class="tick-grid" style="--z:${z}px;--sx:${-scroll}px"></i>` : '';
-  if (ticks && !beat) return html;
-  const interval = beat ? 600 / p.bpm : step;
-  const baseT = beat ? p.origin : 0;
-  const stride = interval * z >= 9 ? 1 : p.meter * Math.ceil(9 / (p.meter * interval * z));
-  const firstLine = Math.floor((scroll / z - baseT) / (interval * stride));
-  for (let i = 0; i <= Math.ceil(width / 9) + 1; i++) {
-    const j = (firstLine + i) * stride;
-    const t = baseT + j * interval;
-    const left = x(t);
-    if (left >= width) break;
-    if (t >= 0)
-      html += `<i class="line${beat && j % p.meter ? ' faint' : ''}" style="left:${left}px"></i>`;
+  const out: Lines[] = [];
+  const every = (kind: Lines['kind'], step: number, from = 0, use = (_: number) => true) => {
+    const lines: number[] = [];
+    for (let j = Math.max(0, Math.ceil((scroll / z - from) / step)); ; j++) {
+      const left = (from + j * step) * z - scroll;
+      if (left >= width) break;
+      if (use(j)) lines.push(left);
+    }
+    out.push({ kind, lines });
+  };
+  if (ticks) {
+    every('tick', 1, 0, (j) => j % 10 !== 0);
+    every('ten', 10);
   }
-  return html;
+  if (beat) {
+    const interval = 600 / p.bpm;
+    const stride = interval * z >= 9 ? 1 : p.meter * Math.ceil(9 / (p.meter * interval * z));
+    // Bars before the first beat still count from the same origin.
+    const start = p.origin - Math.ceil(p.origin / (interval * p.meter)) * interval * p.meter;
+    if (stride === 1) every('beat', interval, start, (j) => j % p.meter !== 0);
+    every('bar', stride === 1 ? interval * p.meter : interval * stride, start);
+  } else if (!ticks) every('bar', rulerStep(z));
+  return out;
+}
+
+export function timeGrid(width: number) {
+  return gridLines(width)
+    .filter(({ kind }) => kind !== 'tick')
+    .map(({ kind, lines }) => lines.map((x) => `<i class="line${kind === 'beat' ? ' faint' : ''}" style="left:${x}px"></i>`).join(''))
+    .join('');
 }

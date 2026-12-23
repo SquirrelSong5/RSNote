@@ -7,13 +7,20 @@ import { slotSample } from '../domain/voice-slots.ts';
 import { synth } from '../domain/synth.js';
 import { decodeBank, bank, ctx } from './audio.js';
 import { ic } from './dom.js';
-import { articulationLabel, recordingTiming } from './recording-note.ts';
+import { articulationLabel } from '../domain/recording-layers.ts';
 import { sampleKey } from '../domain/multisample.ts';
 import { circuitNeedsSoundPack } from '../domain/circuit-sound.ts';
 import { schemeOptions } from './playback-display.ts';
 
 export const releaseLabel = '按音符时长淡出';
 const releaseTip = '仅对用头颅播放的实录生效。开启后，比音符长的录音会在音符结束时淡出，减少尾音重叠。关闭时，录音自然播完。假如原录音长 2 秒，谱上这个音只占 0.8 秒，开启后到 0.8 秒就收住，关闭时会响满 2 秒。短录音不会被拉长。';
+
+function recordingTiming(request?: number, actual?: number) {
+  return [
+    request === undefined ? '谱面自然尾音' : `谱面 ${request} 毫秒`,
+    actual === undefined ? '录音时长未知' : `录音 ${Math.round(actual)} 毫秒`,
+  ].join(' · ');
+}
 
 function recordedSample(q: CircuitProject, e: SoundEvent) {
   const recording = e.recording;

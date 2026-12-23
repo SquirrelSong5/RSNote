@@ -6,8 +6,9 @@ import { dlg } from './dom.js';
 import { playing, decodeRef, loadBank } from './audio.js';
 import { draftEnabled, envelope, setAutoDraft } from './projects.js';
 import { buildDetailsShown, setBuildDetails } from './build-details.ts';
+import { setVelocityLane, velocityHeights, velocityLane } from './velocity-lane.ts';
 import { savedRailWidth, setRailWidth } from './rail-width.ts';
-import { render, chooseTrack, revealTrack } from './workspace.js';
+import { render, renderViewport, chooseTrack, revealTrack } from './workspace.js';
 import { prepareZoom, changeZoom } from './time-zoom.ts';
 import { applyTheme } from './theme.js';
 import { shortcutList } from './help.ts';
@@ -48,7 +49,7 @@ function keys(o: Record<string, unknown>, allowed: string[], flags: string[] = [
   }
 }
 async function preferences(o) {
-  keys(o, ['directory', 'theme', 'railWidth'], ['autoUpdate', 'autoDraft', 'marks', 'follow', 'buildDetails']);
+  keys(o, ['directory', 'theme', 'railWidth', 'velocityHeight'], ['autoUpdate', 'autoDraft', 'marks', 'follow', 'buildDetails', 'velocityShown']);
   if ('theme' in o && !['dark', 'light'].includes(o.theme))
     throw Error('theme 仅支持 dark 或 light');
   if (o.follow && !s.p) throw Error('请先打开工程');
@@ -64,6 +65,12 @@ async function preferences(o) {
   if (o.autoDraft !== undefined) setAutoDraft(o.autoDraft);
   if (o.buildDetails !== undefined) await setBuildDetails(o.buildDetails);
   if (o.railWidth !== undefined) await setRailWidth(o.railWidth);
+  if (o.velocityHeight !== undefined || o.velocityShown !== undefined) {
+    const { min, max } = velocityHeights;
+    if (o.velocityHeight !== undefined && !(Number.isInteger(o.velocityHeight) && o.velocityHeight >= min && o.velocityHeight <= max))
+      throw Error('velocityHeight 需要 ' + min + ' 至 ' + max + ' 的整数像素');
+    await setVelocityLane({ height: o.velocityHeight, shown: o.velocityShown }, renderViewport);
+  }
   const prefs = await window.desktop.preferences('get');
   return {
     directory: prefs.directory,
@@ -73,6 +80,7 @@ async function preferences(o) {
     autoDraft: draftEnabled(),
     buildDetails: buildDetailsShown(),
     railWidth: savedRailWidth(),
+    ...velocityLane(),
     ...displaySettings(o),
   };
 }

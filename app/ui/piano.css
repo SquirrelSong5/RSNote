@@ -1,7 +1,3 @@
-:root{
- --roll-bg:light-dark(#e8e8e8,#282828);--keys:60px;--rail:310px;
-}
-@media(max-width:1230px){:root{--rail:282px;--keys:52px}}
 #studio #transport .views button.on,#studio #transport .paint button.on {background:var(--fg);color:var(--bed)}
 #studio #transport .group.right [aria-pressed=true] {background:var(--onbg);box-shadow:inset 0 -2px var(--fg)}
 #studio #trackList .tr.lane .rail {box-shadow:inset 4px 0 var(--tc)}
@@ -9,28 +5,16 @@
 #studio #trackList .tr.lane.focused .name b,#studio #trackList .focused .chord-line {color:light-dark(color-mix(in srgb,var(--tc) 47%,#101010),var(--tc))}
 #studio #trackList .rail .base-slot.base-live {outline:0;box-shadow:none}
 #studio .lane .rail .instrumentMark {filter:none}
-#studio #grid {background-color:var(--roll-bg)}
-#studio #grid .pitch.sharp {background:light-dark(#0000000e,#0002)}
-#studio #grid .pitch:nth-child(12n+8){box-shadow:inset 0 -1px light-dark(#0003,#fff2)}
-#studio #grid .tile:not(.ghost){background:color-mix(in srgb,var(--tone) 88%,var(--roll-bg));box-shadow:inset 2px 0 color-mix(in srgb,var(--tone) 55%,#111);border-radius:2px;color:#121212}
-#studio #grid .tile.ink-track:not(.ghost) {background:var(--tone);box-shadow:inset 0 0 0 1px light-dark(#0005,#fffa);z-index:2}
-#studio #grid .tile.stacked:not(.ghost){border-radius:1px;box-shadow:inset 0 -1px #171717,inset 2px 0 #0006}
-#studio #grid .tile.stacked.ink-track{box-shadow:inset 0 -1px #111,inset 2px 0 #fff}
-#studio #grid .tile.sounding:not(.ghost){background:color-mix(in srgb,var(--tone) 84%,white);box-shadow:inset 0 0 0 1px #191919,0 0 0 1px #fff}
-#studio #grid .tile.chosen:not(.ghost){outline:2px solid var(--fg);outline-offset:1px;box-shadow:0 0 0 1px var(--bed),inset 0 0 0 1px #141414;z-index:3}
-#studio #grid .tile.dropTile:not(.chosen){box-shadow:inset 0 0 0 1px var(--bed),0 0 0 1px var(--fg)}
 #studio #trackList .tr.lane .clip {background:color-mix(in srgb,var(--tc) 15%,var(--bed));box-shadow:inset 0 3px var(--tc),inset -1px 0 var(--sep)}
 #studio #trackList .tr.lane.focused .clip {background:color-mix(in srgb,var(--tc) 25%,var(--bed))}
 #studio #trackList .tr.lane .clip.picked {box-shadow:inset 0 0 0 2px var(--fg)}
 #studio #trackList .tr.lane .clip path:not([stroke=currentColor]){stroke:light-dark(color-mix(in srgb,var(--tc) 74%,#111),var(--tc))}
-#studio #navigator canvas,#studio #trackList .clip svg {filter:none}
+#studio #trackList .clip svg {filter:none}
 #studio .headLine{box-shadow:-1px 0 light-dark(#fffd,#111d),1px 0 light-dark(#fffd,#111d)}
 #studio #trackList .tr.lane .rail .voice {overflow:hidden}
 #studio #trackList .tr.lane .rail:has(.roll-range) .voice{margin-right:108px}
 #studio .lane .chord-line:has(.roll-range){max-width:108px}
 #studio .lane .chord-line:has(.roll-range) output{max-width:24px}
-#studio #grid .pitch.native-key {background-color:transparent}
-#studio #grid .pitch.native-key.sharp {background-color:#0001}
 @media(max-width:1080px){#studio #transport .viewBox{width:205px}#studio #transport .brushVoice{max-width:64px}}
 
 /* Piano geometry. Every semitone is anchored to the center of its grid row.
@@ -56,30 +40,8 @@
 #studio #lower #roll .keyboard button.pkey.sharp[data-midi]:is(.overKey,:focus-visible,:hover){filter:brightness(1.6)}
 #studio #lower #roll .keyboard button.pkey[data-midi].pressed{filter:brightness(.86);box-shadow:inset 2px 1px 5px #0005,inset -1px -1px #1118}
 #studio #lower #roll .keyboard button.pkey[data-midi].outside-key {opacity:.58}
-#studio #grid .tile .tone-label{display:inline-block;padding:0 0 0 2px;transform-origin:left center;transform:scaleX(var(--ratio));font:500 11px/1 Consolas,monospace}
-#studio #grid .tile.compact .tone-label{display:none}
-#piano-tag,#draft-note{position:absolute;pointer-events:none;z-index:7;box-sizing:border-box;border-radius:var(--radius-control)}
+#piano-tag{position:absolute;pointer-events:none;z-index:7;box-sizing:border-box;border-radius:var(--radius-control)}
 #piano-tag{background:var(--fg);color:var(--bed);height:var(--keyH);padding:0 7px;font:600 12px/var(--keyH) Consolas,monospace;white-space:nowrap;box-shadow:0 1px 4px #0004}
-#draft-note{box-shadow:0 0 0 1px #111,0 0 0 2px white}
-#grid{touch-action:none}
-#studio #grid .tile:not(.ink-track):not(.ghost) {
- pointer-events:none;z-index:1;opacity:.52;
- background:color-mix(in srgb,var(--tone) 78%,white);
- box-shadow:inset 0 0 0 1px light-dark(#0003,#0001),inset 2px 0 var(--tone)
-}
-#studio #grid .tile:not(.ink-track) *{pointer-events:none}
-#studio #grid .tile:not(.ink-track).sounding{opacity:.58;box-shadow:inset 0 0 0 1px #222,0 0 0 1px var(--fg)}
-#studio #grid .tile.ink-track.stacked{box-shadow:inset 0 0 0 1px light-dark(#0006,#fff9)}
-#studio #grid .tile .ink-blend{
- position:absolute;pointer-events:none;top:1px;bottom:1px;
- background:linear-gradient(105deg,color-mix(in srgb,var(--under) 48%,var(--tone)),var(--tone));
- box-shadow:inset 0 -2px var(--under);opacity:.86
-}
-#studio #grid .tile .tone-label{position:relative;z-index:1}
-#studio #grid #ghostCell{z-index:2}
-#studio #roll-parts{pointer-events:none}
-#studio #grid .tile:not(.ink-track) .tone-label{color:#0b0b0b}
-#studio #grid .tile.ink-track.chosen {z-index:3}
 
 
 #studio #transport .viewBox{width:170px;height:30px;padding:0 12px;border-right:1px solid var(--edge)}
@@ -92,7 +54,6 @@
  #studio #transport .viewBox{width:154px;padding:0 9px}
  #studio #transport .views button{padding:0 5px;gap:4px}
 }
-#studio #trackList .tr.lane:not(.focused) .rail{box-shadow:none}
 #studio:not(.overview-mode) #trackList .tr.lane:not(.focused) .clip:not(.picked):not(.move-range){opacity:.56}
 #studio #trackList .tr.lane:not(.focused) .clip.picked{opacity:1}
 #drag-guide{background:var(--fg)!important}
@@ -110,14 +71,7 @@
 #studio:not(.overview-mode) #trackList .tr.lane:not(.focused) .rail .instrument{opacity:.63}
 #studio.overview-mode #trackList .tr.lane .rail{box-shadow:inset 4px 0 var(--tc)}
 #studio.overview-mode #trackList .tr.lane .clip:not(.picked){opacity:1}
-#studio.overview-mode #grid .tile:not(.ghost):not(.ink-track){background:var(--tone);opacity:1;box-shadow:inset 0 0 0 1px #1113}
-#studio.overview-mode #grid .tile.ink-track:not(.ghost){background:var(--tone);opacity:1;box-shadow:inset 0 0 0 1px #1113}
-#studio.overview-mode #grid .tile.sounding:not(.ghost){outline:1px solid var(--fg)}
-#studio.overview-mode #grid,#studio.overview-mode #grid .tile{cursor:default}
-#studio.overview-mode #grid .tile *{pointer-events:none}
 #studio.overview-mode #transport .paint [data-a=brush]{filter:grayscale(1)}
-#studio:not(.overview-mode) #grid .tile:not(.ink-track):not(.ghost){background:light-dark(#aeaeae,#d2d2d2);box-shadow:inset 0 0 0 1px #3333}
-#studio:not(.overview-mode) #grid .tile:not(.ink-track).sounding{outline:1px solid var(--fg)}
 #new-marker{position:fixed;z-index:120;width:154px;height:25px;padding:2px 6px;font-size:12px;background:var(--bed);color:var(--fg);border:1px solid var(--fg);outline:none}
 
 #studio #trackList .tr.lane .clip.move-range{background:color-mix(in srgb,var(--tc) 26%,var(--bed));opacity:1;--left-edge:0px;--right-edge:0px;box-shadow:inset 0 2px var(--fg),inset 0 -2px var(--fg),inset var(--left-edge) 0 var(--fg),inset var(--right-edge) 0 var(--fg)}

@@ -9,36 +9,16 @@
 .writing #trackList .focused .rail {background:color-mix(in srgb,var(--tone) 12%,light-dark(var(--light-panel),#202125));box-shadow:inset 4px 0 var(--tone)}
 .writing #trackList .lane:has(.roll-eye[aria-pressed=false]) .name b {opacity:.62}
 .writing #trackList .mutedTrack :is(.instrument,.name) {opacity:1}
-.writing #grid {background-color:light-dark(var(--light-canvas),#24252b)}
-.writing #grid .tile:not(.ghost) {color:#17181c;background:color-mix(in srgb,var(--tone) 82%,light-dark(white,#25262d))}
-.writing #grid .tile:is(.ink-track,.chosen) {background:var(--tone)}
-.writing #grid .tile.sounding {background:color-mix(in srgb,var(--tone) 75%,white);box-shadow:0 0 9px var(--tone), inset 0 0 0 1px #fff9}
-.writing #grid .tile.chosen {outline:2px solid light-dark(#25252d,#fff);outline-offset:0;box-shadow:inset 0 0 0 1px #25252d}
 
-.writing #grid .tile:not(.ink-track) .durationEdge {display:none}
-#roll-parts {position:fixed;z-index:80;display:grid;min-width:192px;max-width:min(380px,94vw);max-height:40vh;overflow:auto;padding:7px;background:light-dark(var(--light-popover),#24252b);border:1px solid light-dark(#0002,#ffffff35);border-radius:var(--radius-panel);box-shadow:0 6px 20px #0004}
-#roll-parts>small {padding:4px 8px;color:light-dark(#585865,#c4c6ce)}
-#roll-parts button {display:grid;grid-template-columns:10px 1fr auto;gap:2px 9px;text-align:left;height:auto;padding:6px 8px}
-#roll-parts button::before {content:'';display:block;width:10px;height:10px;background:var(--part);border-radius:2px}
-#roll-parts b,#roll-parts span {color:light-dark(color-mix(in srgb,var(--part) 42%,#15151c),var(--part));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#roll-parts button small {grid-column:2 / -1;text-align:left;color:light-dark(#585865,#aaaeb8)}
 @media(max-width:1100px){
  .writing :is(#trackList .lane,.reference) .name b {font-size:12px}
 }
-.writing #roll,.writing #roll .keyboard,.writing #roll #grid {height:calc(128 * var(--keyH))}
+.writing #roll .keyboard{height:calc(128 * var(--keyH))}
 .writing #lower {overflow-anchor:none}
 .writing #roll .pkey {min-height:0}
 .writing .lane .rail .roll-range {margin-left:auto;width:auto;flex:none;font-size:11px;border:1px solid currentColor;border-radius:var(--radius-control);height:20px;padding:0 4px;color:var(--accent)}
 .writing .pkey.native-key {box-shadow:inset 3px 0 var(--tool-accent),inset 0 -1px #6665}
 .writing .pkey.outside-key:not(.sounding) {opacity:.55}
-.writing #grid .pitch.outside-key {background-color:light-dark(#80808024,#0004)}
-.writing #grid .pitch.native-key {background-color:light-dark(#ffc17e17,#ffbb7007)}
-.writing #grid .pitch.native-key.sharp {background-color:#0001}
-.writing #grid .tile {text-align:left;white-space:nowrap;padding-left:0}
-.writing #grid .tile.compact {font-size:0}
-.writing #grid .tile .spanTag {display:none}
-.writing #grid .tile .pulseMarks {opacity:.45}
-.writing #grid .tone-label {padding:0 4px;pointer-events:none}
 .writing #lower .pkey {font-size:11px}
 
 /* Fixed positions let the player highlight simultaneous bases without moving names. */

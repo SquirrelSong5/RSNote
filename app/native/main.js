@@ -197,6 +197,8 @@ handle('preferences', async (action, value) => {
       if (typeof value.autoUpdate === 'boolean') patch.auto = value.autoUpdate;
       if (typeof value.buildDetails === 'boolean') patch.buildDetails = value.buildDetails;
       if (value.railWidth !== undefined) patch.railWidth = value.railWidth;
+      if (value.velocityHeight !== undefined) patch.velocityHeight = value.velocityHeight;
+      if (typeof value.velocityShown === 'boolean') patch.velocityShown = value.velocityShown;
       await prefs.change(patch);
       if (patch.auto === false) updates.cancel();
       if (patch.auto === true) autoCheck();

@@ -1,61 +1,11 @@
 import { trialTransform } from '../domain/range-selection.js';
+import { spanOf } from '../domain/score.js';
 import { render } from './workspace.js';
 import { refreshAudio } from './audio.js';
 import { snap, push, changed } from './history.js';
 import { state } from './session.js';
-import { clipSpans, all, spanOf } from '../domain/score.js';
 import { tip, modal, esc } from './dom.js';
 import { applyProposal } from '../domain/proposal-ops.ts';
-import { targets } from './selection.js';
-function startTrial() {
-  state.followPlayhead = true;
-  let list = targets();
-  if (!list.length) return tip('请先明确选择音符或片段；时间范围仅用于试听');
-  const spans = new Map();
-  for (const { c } of list) if (!spans.has(c)) spans.set(c, clipSpans(c));
-  const ts = list.map((o) => o.n.t),
-    a = Math.min(...ts),
-    b = Math.max(...list.map(({ n, c }) => n.t + (spans.get(c).get(n.id) ?? 1) - 1));
-  state.trial = {
-    s: snap(),
-    ids: list.map((o) => o.n.id),
-    name: new Set(list.map((o) => o.j)).size > 1 ? '多轨' : state.p.tracks[list[0].j].name,
-    d: 0,
-    k: 0,
-    counts: [...new Set(list.map((o) => o.j))]
-      .map((j) => state.p.tracks[j].name + ' ' + list.filter((o) => o.j === j).length + ' 音')
-      .join(' · '),
-    v: null,
-    old: state.loop,
-  };
-  state.before = false;
-  state.mode = 'rs';
-  state.loop =
-    state.range && a >= state.range[0] && b < state.range[1]
-      ? [...state.range]
-      : [Math.max(0, a - 2), b + 5];
-  state.cursor = state.loop[0];
-  refreshAudio();
-  render();
-}
-function adjust(dt, v = state.trial.v, dk = 0) {
-  if (state.trial.proposal) return tip('外部建议按操作采纳，不能在此微调');
-  const d = state.trial.d + dt,
-    k = state.trial.k + dk;
-  const q = trialTransform(state.trial.s, state.trial.ids, { d, k, v });
-  if (!q) return tip('挪不过去：会出界、撞上别的音或截短长音');
-  state.p.tracks = q.tracks;
-  Object.assign(state.trial, { d, k, v });
-  state.before = false;
-  const ids = new Set(state.trial.ids);
-  for (const n of all(state.p))
-    if (ids.has(n.id)) {
-      state.loop[0] = Math.min(state.loop[0], n.t);
-      state.loop[1] = Math.max(state.loop[1], n.t + spanOf(n));
-    }
-  refreshAudio();
-  render();
-}
 function finishTrial(apply) {
   if (apply)
     push('试改 · ' + state.trial.name + ' ' + state.trial.ids.length + ' 个音', state.trial.s);
@@ -69,6 +19,35 @@ function finishTrial(apply) {
     render();
   }
   tip(apply ? '已采用，可一次撤销' : '已放弃，原稿未变');
+}
+
+// A version 1 proposal: one group of notes on one track, moved in time or
+// given another voice as a whole.
+function startShift(a, ns, v) {
+  const s = snap(),
+    after = trialTransform(s, a.ids, { d: a.shift, v });
+  if (!after) throw Error('建议会出界、撞上别的音或截短长音');
+  const from = Math.min(...ns.map((n) => n.t)),
+    to = Math.max(...ns.map((n) => n.t + spanOf(n)));
+  state.followPlayhead = true;
+  state.edit = null;
+  state.sel = [];
+  state.selected = a.ids;
+  state.trial = {
+    s,
+    ids: a.ids,
+    name: s.tracks[a.track].name,
+    counts: s.tracks[a.track].name + ' ' + a.ids.length + ' 音',
+    old: state.loop,
+  };
+  state.mode = 'rs';
+  state.before = false;
+  state.p.tracks = after.tracks;
+  state.loop = [Math.max(0, Math.min(from, from + a.shift) - 2), Math.max(to, to + a.shift) + 4];
+  state.cursor = state.loop[0];
+  state.scroll = Math.max(0, state.loop[0] * state.z - 60);
+  refreshAudio();
+  render();
 }
 
 // A version 2 proposal from an agent: whole edit ops across tracks and a time
@@ -119,9 +98,6 @@ function startProposal(a) {
     s,
     ids: [],
     name: typeof a.label === 'string' && a.label ? a.label : '外部建议',
-    d: 0,
-    k: 0,
-    v: null,
     old: state.loop,
     proposal: { a, only: null },
   };
@@ -160,4 +136,4 @@ function pickProposalOps() {
   );
 }
 
-export { adjust, startTrial, finishTrial, startProposal, pickProposalOps };
+export { finishTrial, startShift, startProposal, pickProposalOps };

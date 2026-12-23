@@ -4,7 +4,7 @@ import { setSoundScheme, setSoundRoute, requestedSoundRoute, soundRoutes, trackS
 import type { Sample } from '../domain/samples.ts';
 import { slotSample } from '../domain/voice-slots.ts';
 import { base, clock, pitch, voice } from '../domain/score.js';
-import { btn, dlg, esc, ic, modal, onModalClose } from './dom.js';
+import { btn, dlg, esc, modal, onModalClose } from './dom.js';
 import { update } from './history.js';
 import { state } from './session.js';
 import { targets } from './selection.js';
@@ -16,7 +16,7 @@ import { bindDisclosures, disclosure, setExpanded } from './disclosure.ts';
 type Note = ReturnType<typeof targets>[number]['n'];
 type Row = { n: Note; j: number };
 
-export function playbackPlan(scope?: 'track' | 'selection') {
+export function playbackPlan(scope?: 'track') {
   if (!state.p || dlg.open || state.trial) return;
   const project = state.p;
   const selected: Row[] = targets();
@@ -243,7 +243,6 @@ export function playbackPlan(scope?: 'track' | 'selection') {
   const advanced = (advancedSchemes as readonly string[]).includes(project.buildSoundScheme);
   setExpanded(el('advanced'), advanced);
   setExpanded(el('details'), !!scope && project.buildSoundScheme !== 'custom');
-  (scope === 'track' && !trackRoute.disabled ? trackRoute :
-    scope === 'selection' && !noteRoute.disabled ? noteRoute
+  (scope === 'track' && !trackRoute.disabled ? trackRoute
     : mains.find(m => m.checked) ?? mains[0]).focus();
 }

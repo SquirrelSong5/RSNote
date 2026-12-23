@@ -1,4 +1,5 @@
-import {selectRail} from './roll-tracks.ts';
+import { selectRail, visibleTrack } from './roll-tracks.ts';
+import { rangeLock } from './roll-pitch.ts';
 import { pop } from './dom.js';
 import { state } from './session.js';
 import { chooseTrack, render } from './workspace.js';
@@ -10,6 +11,7 @@ export function trackMenu(r: number, anchor: HTMLElement) {
   chooseTrack(r);
   render();
   // Rendering replaces the rail, so Escape needs the new button.
+  const locked = rangeLock();
   const trigger = document.querySelector<HTMLElement>(
     anchor.matches('.rail') ? `#trackList [data-r="${r}"] .rail` : `#trackList [data-a="${action}"]`,
   );
@@ -20,6 +22,8 @@ export function trackMenu(r: number, anchor: HTMLElement) {
       ['trackname', '重命名音轨'],
       ['playback-track', '这条轨在游戏里的声音…'],
       ['instrument:' + r, '更换整轨音色'],
+      ...(state.writing ? [['visibility:' + r, visibleTrack(r) ? '隐藏音符' : '显示音符']] : []),
+      ...(state.writing && locked !== undefined ? [['rollRange', '只写原版音域', locked ? '✓' : '']] : []),
       null,
       ['group', '新建分组…'],
       ['droptrack', '删除音轨', '', state.p.tracks.length === 1],

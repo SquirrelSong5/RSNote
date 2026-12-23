@@ -1,23 +1,19 @@
 import { state as s } from './session.js';
 import { ink } from './workspace.js';
-import { keyFor, pitch, fmt } from '../domain/score.js';
+import { keyFor, pitch } from '../domain/score.js';
 import { preview, hush, hushAfter } from './audio.js';
-import { clearDrop, writeAt } from './palette.js';
-import { rowMidi, rowTop, writable, allowWrite } from './roll-pitch.ts';
-import { closeParts } from './roll-overview.ts';
-import { trackColor } from './roll-tracks.ts';
+import { clearDrop } from './palette.js';
+import { rowTop } from './roll-pitch.ts';
+import { closeParts } from './roll-notes.ts';
 
 const get = (q: string) => document.querySelector<HTMLElement>(q);
 let gesture: {
   id: number;
   area: HTMLElement;
-  kind: 'keys' | 'place';
   voice: number;
   track: number;
   last?: number;
   at?: number;
-  t?: number;
-  k?: number;
   played?: number;
   sliding?: boolean;
 };
@@ -55,21 +51,16 @@ function trigger(m: number, k: number) {
 function clean() {
   for (const el of document.querySelectorAll('.pkey.pressed')) el.classList.remove('pressed');
   get('#piano-tag')?.remove();
-  get('#draft-note')?.remove();
 }
-function tag(m: number, k: number, t?: number) {
+function tag(m: number, k: number) {
   const g = gesture!;
-  const grid = get('#grid')!;
   get('.pkey[data-midi="' + m + '"]')?.classList.add('pressed');
   const hint = document.createElement('span');
   hint.id = 'piano-tag';
-  hint.textContent = pitch(k, g.voice) + (t == null ? '' : '  ·  ' + fmt(t));
-  const x = t == null ? 0 : t * s.z - s.scroll;
-  hint.style.left =
-    Math.max(3, Math.min(grid.clientWidth - 118, x + (t == null ? 2 : Math.min(s.z + 4, 30)))) +
-    'px';
+  hint.textContent = pitch(k, g.voice);
+  hint.style.left = '3px';
   hint.style.top = rowTop(m) + 'px';
-  grid.append(hint);
+  get('#grid')!.append(hint);
 }
 function move(e: PointerEvent) {
   const g = gesture!;
@@ -77,52 +68,15 @@ function move(e: PointerEvent) {
   const grid = get('#grid');
   if (!grid || s.focus !== g.track || ink() !== g.voice || !g.area.isConnected) return stop(false);
   clean();
-  if (g.kind === 'keys') {
-    const b = point?.closest<HTMLElement>('.pkey');
-    if (!b) {
-      silence();
-      g.last = undefined;
-      return;
-    }
-    const m = Number(b.dataset.midi),
-      k = keyFor(m, g.voice);
-    tag(m, k);
-    trigger(m, k);
-    return;
-  }
-  g.k = undefined;
-  if (!point?.closest('#grid')) {
+  const b = point?.closest<HTMLElement>('.pkey');
+  if (!b) {
     silence();
     g.last = undefined;
     return;
   }
-  const box = grid.getBoundingClientRect();
-  const m = rowMidi(e.clientY - box.top);
-  if (m < 0 || m > 127) return;
-  const k = keyFor(m, g.voice);
-  const t = Math.max(0, Math.floor((e.clientX - box.left + s.scroll) / s.z + 1e-7));
-  if (!writable(k)) {
-    silence();
-    g.last = undefined;
-    return;
-  }
-  g.t = t;
-  g.k = k;
-  tag(m, k, t);
-  const tile = document.createElement('i');
-  tile.id = 'draft-note';
-  tile.style.cssText =
-    'left:' +
-    (t * s.z - s.scroll) +
-    'px;top:' +
-    (rowTop(m) + 1) +
-    'px;width:' +
-    Math.max(1, s.z - 1) +
-    'px;height:' +
-    (s.rowH - 2) +
-    'px;background:' +
-    trackColor(g.track);
-  grid.append(tile);
+  const m = Number(b.dataset.midi),
+    k = keyFor(m, g.voice);
+  tag(m, k);
   trigger(m, k);
 }
 function stop(commit: boolean) {
@@ -132,34 +86,17 @@ function stop(commit: boolean) {
   gesture = undefined;
   clean();
   if (g.area.hasPointerCapture(g.id)) g.area.releasePointerCapture(g.id);
-  if (!commit) {
-    silence();
-    return;
-  }
-  if (
-    g.kind === 'place' &&
-    g.k !== undefined &&
-    !s.trial &&
-    s.focus === g.track &&
-    g.area.isConnected
-  ) {
-    writeAt(g.t, g.k, g.voice, false);
-    if (g.last !== g.played) preview(g.voice, g.k);
-  }
+  if (!commit) silence();
 }
-function begin(e: PointerEvent, kind: 'keys' | 'place') {
+function begin(e: PointerEvent) {
   if (gesture || s.drag || s.trial || !s.writing || e.button !== 0 || !e.isPrimary) return;
   const area = get('#lower')!;
   e.preventDefault();
   clearDrop();
   closeParts();
-  gesture = { kind, id: e.pointerId, area, voice: ink(), track: s.focus };
+  gesture = { id: e.pointerId, area, voice: ink(), track: s.focus };
   area.setPointerCapture(e.pointerId);
   move(e);
-}
-export function beginPlace(e: PointerEvent) {
-  const m = rowMidi(e.clientY - get('#grid')!.getBoundingClientRect().top);
-  if (allowWrite(keyFor(m, ink()))) begin(e, 'place');
 }
 export function wireKeys() {
   const key = (m: number) =>
@@ -212,7 +149,7 @@ export function wireKeys() {
       }
       if ((e.target as HTMLElement).closest('.pkey') && e.button === 0) {
         e.stopImmediatePropagation();
-        begin(e, 'keys');
+        begin(e);
       }
     },
     true,
@@ -232,8 +169,7 @@ export function wireKeys() {
     (e) => {
       if (gesture?.id !== e.pointerId || e.button !== 0) return;
       e.stopImmediatePropagation();
-      if (gesture.kind === 'place') move(e);
-      else silence(true);
+      silence(true);
       stop(true);
     },
     true,

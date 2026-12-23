@@ -4,7 +4,7 @@ import { effectsLaneShown, toggleEffectsLane } from './show-lanes.ts';
 import { buildDetailsReady, buildDetailsShown, toggleBuildDetails } from './build-details.ts';
 import { applyRailWidth, mountRailResize, railWidthReady } from './rail-width.ts';
 import { toggleRange } from './roll-pitch.ts';
-import { fitCommand, healthCommand, selectionMenu } from './adapt-context.ts';
+import { fitCommand, healthCommand } from './adapt-context.ts';
 import { trackMenu, trackMenuKey } from './track-menu.ts';
 import { aboutDialog, shortcutsDialog } from './help.ts';
 import { feedbackDialog } from './feedback.ts';
@@ -15,19 +15,20 @@ import { settings, locateProject } from './preferences.js';
 import { D } from './media.js';
 import { versionDialog } from './versions.js';
 import { assistantDialog } from './assistant.ts';
-import { startTrial, adjust, finishTrial, pickProposalOps } from './trial.js';
-import { durationDialog } from './articulation.js';
+import { finishTrial, pickProposalOps } from './trial.js';
+import { lengthMenuAtSelection, setLength } from './note-length.ts';
+import { setVelocityLane, velocityLane, velocityReady } from './velocity-lane.ts';
 import { soundPicker } from './picker.js';
 import { brushMenu } from './brush-menu.ts';
 import { versionsDialog } from './project-history.ts';
-import { viewWidth, render, changeView, ink } from './workspace.js';
+import { viewWidth, render, renderViewport, changeView, ink } from './workspace.js';
 import { prepareZoom } from './time-zoom.ts';
 import { selectRange, pickClips, shiftClips, del, split, moveNotes } from './selection.js';
 import { loadBank, pause, toggle, refreshAudio, mix, preview, seek } from './audio.js';
 import { exportDlg, importFile } from './files.js';
 import { update, undo, timelineLength as length, curr } from './history.js';
 import { scale } from './timeline.js';
-import { blank, clamp, fmt, pad } from '../domain/score.js';
+import { blank, clamp, pad } from '../domain/score.js';
 import { createProject, enter, recover, home, save, autosave } from './projects.js';
 import { sampleProject } from '../domain/sample.js';
 import { showTriggers } from './triggers.js';
@@ -91,7 +92,6 @@ function menus(j, el) {
       ['del', '删除所选', 'Del', !state.sel.length && !state.selected.length],
       ['selectrange', '选择范围内的轨道与音符', '', !state.range],
       null,
-      ['trial', '试改所选', '', !state.sel.length && !state.selected.length],
       fitCommand,
       ['tempo', '速度和拍号…'],
       null,
@@ -145,11 +145,7 @@ function act(action, el) {
     ![
       'play',
       'mode',
-      'early',
-      'late',
       'trialops',
-      'pitchup',
-      'pitchdown',
       'before',
       'after',
       'discard',
@@ -187,17 +183,14 @@ function act(action, el) {
     case 'pack-status':
     case 'playback-plan':
     case 'playback-track':
-    case 'playback-selection':
       return import('./playback-plan.ts').then(({ playbackPlan }) =>
-        playbackPlan(a === 'playback-track' ? 'track' : a === 'playback-selection' ? 'selection' : undefined));
+        playbackPlan(a === 'playback-track' ? 'track' : undefined));
     case 'referenceOptions': {
       const rect = el.getBoundingClientRect();
       return referenceMenu(el, rect.x, rect.bottom);
     }
     case 'stems':
       return import('./stems.ts').then((m) => m.stemsDialog());
-    case 'selectionOptions':
-      return selectionMenu(el);
     case 'adapt':
       return import('./adapt.ts').then((m) => m.adaptDialog(b));
     case 'samples':
@@ -442,24 +435,16 @@ function act(action, el) {
         true,
       );
     }
-    case 'duration':
-      return durationDialog();
-    case 'recording':
-      return import('./recording-note.ts').then(({ recordingDialog }) => recordingDialog());
+    case 'length':
+      return b ? setLength(b) : lengthMenuAtSelection();
+    case 'velocity':
+      return setVelocityLane({ shown: !velocityLane().velocityShown }, renderViewport).catch((e) => tip(e.message));
     case 'del':
       return del();
     case 'split':
       return split(b ? r : Math.round(state.cursor));
-    case 'trial':
-      return startTrial();
     case 'trialops':
       return pickProposalOps();
-    case 'pitchup':
-    case 'pitchdown':
-      return adjust(0, state.trial.v, a === 'pitchup' ? 1 : -1);
-    case 'early':
-    case 'late':
-      return adjust(a === 'early' ? -1 : 1);
     case 'before':
     case 'after':
       state.before = a === 'before';
@@ -536,9 +521,13 @@ document.addEventListener('keydown', (e) => {
   }
   if ($('#studio').hidden) return;
   if (trackMenuKey(e)) return;
+  if ((k === 'contextmenu' || (k === 'f10' && e.shiftKey)) && state.writing && state.selected.length && !state.trial) {
+    e.preventDefault();
+    return act('length');
+  }
   if (
     (k === 'enter' || k === ' ') &&
-    e.target.closest('[data-a="brush"], [data-a="isolate"], .ruler [data-a="overview"], .reference button, #trackList .rail button, #transport button, #structure-launch button, [data-a="selectionOptions"], [data-a="adapt:health"], #menus button')
+    e.target.closest('[data-a="brush"], [data-a="isolate"], .ruler [data-a="overview"], .reference button, #trackList .rail button, #transport button, #structure-launch button, [data-a="velocity"], #menus button')
   ) return;
   if (k === 'escape' && !$('#popup').hidden) {
     $('#popup').hidden = true;
@@ -590,7 +579,7 @@ document.addEventListener('keydown', (e) => {
     ? { z: e.shiftKey ? 'redo' : 'undo', y: 'redo', d: 'dup' }[k]
     : {
         ' ': 'play',
-        d: 'duration',
+        d: 'length',
         l: 'loop',
         v: 'pointer',
         p: 'pencil',
@@ -610,10 +599,16 @@ document.addEventListener('keydown', (e) => {
 const redrawStudio = () => {
   if (state.p && !$('#studio').hidden) render();
 };
+let resized;
 window.onresize = () => {
   applyRailWidth();
-  if ($('#studio').hidden) drawLandscape();
-  else render();
+  if ($('#studio').hidden) return drawLandscape();
+  render();
+  // A canvas resized in this frame can stay blank until something draws again.
+  clearTimeout(resized);
+  resized = setTimeout(() => {
+    if (state.p && !$('#studio').hidden) renderViewport(true);
+  }, 120);
 };
 mountRailResize(redrawStudio);
 
@@ -626,5 +621,7 @@ setupOnboarding(act);
 home();
 buildDetailsReady.then(redrawStudio);
 railWidthReady.then(redrawStudio);
+velocityReady.then(redrawStudio);
+document.addEventListener('lane-resize', () => renderViewport());
 
 export { act };

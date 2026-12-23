@@ -31,6 +31,7 @@
     <link rel="stylesheet" href="roll.css" />
     <link rel="stylesheet" href="workspace.css" />
     <link rel="stylesheet" href="piano.css" />
+    <link rel="stylesheet" href="editor.css" />
     <link rel="stylesheet" href="onboarding.css" />
     <link rel="stylesheet" href="note-tour.css" />
     <link rel="stylesheet" href="cli-activity.css" />
@@ -87,27 +88,30 @@
         <button id="project" data-a="rename"></button>
         <div class="fill"></div>
         <span id="session" role="status"></span>
+        <div id="structure-launch" role="group" aria-label="结构与材料"></div>
         <button class="theme-switch"></button>
       </header>
       <div id="transport"></div>
+      <div id="overview">
+        <div id="summary"></div>
+        <div id="navigator" data-tip="拖动窗口平移 · 拖两端缩放">
+          <canvas></canvas>
+          <div id="window"></div>
+          <i></i>
+        </div>
+      </div>
       <section id="workspace">
         <div id="axis"></div>
         <div id="upper">
           <div id="trackList"></div>
           <div id="arrange"></div>
-          <div id="lower"></div>
+          <div id="editor">
+            <div id="lower"></div>
+            <div id="velocity"></div>
+          </div>
         </div>
         <div id="rail-resize" role="separator" aria-orientation="vertical" aria-label="轨头宽度" tabindex="0" data-tip="拖动调整轨头宽度，左右方向键微调"></div>
       </section>
-      <div id="overview">
-        <div id="summary"></div>
-        <div id="navigator" data-tip="全曲条 · 拖动窗口平移视野 · Alt + 滚轮缩放时间轴">
-          <canvas></canvas>
-          <div id="window"></div>
-          <i></i>
-        </div>
-        <div id="structure-launch" role="group" aria-label="结构与材料"></div>
-      </div>
       <footer><div id="footer-controls"></div></footer>
     </main>
     <input id="file" type="file" hidden />

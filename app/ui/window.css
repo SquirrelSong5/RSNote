@@ -76,18 +76,6 @@ header .theme-switch {
 [data-theme='light'] .feature:after {
   background: linear-gradient(transparent, #f2f2f2 86%);
 }
-[data-theme='light'] #grid .tile:not(.ghost) {
-  color: #1a1a1a;
-  box-shadow: inset 0 0 0 1px #22222226;
-}
-[data-theme='light'] #grid .tile.chosen {
-  box-shadow:
-    0 0 0 1px white,
-    0 0 0 2px #222;
-}
-[data-theme='light'] #grid .tile.ghost {
-  border-color: color-mix(in srgb, var(--tone) 62%, #555);
-}
 [data-theme='light'] .instrumentMark {
   filter: brightness(0.72) saturate(1.4);
 }
@@ -111,26 +99,8 @@ header .theme-switch {
   background: var(--light-selected);
   color: #252525;
 }
-[data-theme='light'] #grid {
-  background-color: var(--light-canvas);
-}
-[data-theme='light'] #grid .pitch.sharp {
-  background: #24242408;
-}
-[data-theme='light'] #grid .pitch {
-  box-shadow: inset 0 -1px #24242410;
-}
-[data-theme='light'] #navigator canvas {
-  filter: brightness(0.79) saturate(1.3);
-}
 [data-theme='light'] .clip svg {
   filter: brightness(0.74) saturate(1.3);
-}
-[data-theme='light'] #overview #window {
-  border-color: #454545;
-}
-[data-theme='light'] .tile .spanTag {
-  color: #1a1a1a;
 }
 [data-theme='light'] .entry:first-child small {
   color: #d0d0d0;

@@ -19,7 +19,7 @@ declare global {
         value: { kind?: import('../domain/feedback.ts').FeedbackKind; log?: boolean },
       ): Promise<void>;
       desktopSession(reply?: unknown): Promise<{id:string;deadline:number;request:{action:string;revision?:string;options:any}}|undefined>;
-      preferences(action:'get'|'configure',patch?:unknown):Promise<{directory:string;auto:boolean;buildDetails?:boolean;railWidth?:number|null;update:{phase:string;current:string}}>;
+      preferences(action:'get'|'configure',patch?:unknown):Promise<{directory:string;auto:boolean;buildDetails?:boolean;railWidth?:number|null;velocityHeight?:number;velocityShown?:boolean;update:{phase:string;current:string}}>;
       layoutLibrary(request: import('../native/layout-library.ts').Request): Promise<ReturnType<typeof import('../native/layout-library.ts').layoutLibrary>>;
       skill(
         target: string,

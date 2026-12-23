@@ -38,11 +38,10 @@ header #project{font-size:13px;font-weight:500;color:var(--fg)}
 #axis .tr.effects.fx-compact{min-height:var(--header-row);height:var(--header-row);max-height:var(--header-row);color:var(--lo)}
 #axis .effects .rail{width:var(--rail);margin:0}
 #axis .effects .rail button{height:26px;font-size:12px}
-#studio .headLine,#studio #ruler .headLine:before,#studio #navigator i{background:var(--cursor)}
+#studio .headLine,#studio #ruler .headLine:before{background:var(--cursor)}
 #studio .headLine{box-shadow:-1px 0 light-dark(#fff9,#111d),1px 0 light-dark(#fff9,#111d)}
 #studio .line.faint{background:light-dark(#0001,#fff1)}
 #studio .line:not(.faint){background:light-dark(#0003,#fff3)}
-#studio .tick-grid{opacity:.6}
 #studio #trackList,#studio #trackList .rail{background:var(--panel)}
 #studio #trackList .tr.aux{height:var(--header-row);min-height:var(--header-row);border-bottom:1px solid var(--sep);background:var(--bed)}
 #studio #trackList .group-rail{background:none;padding-left:4px}
@@ -70,24 +69,13 @@ header #project{font-size:13px;font-weight:500;color:var(--fg)}
 #studio #roll .keyboard .pkey:not(.sounding):not(:hover){background:light-dark(#d5d5d5,#414141);color:light-dark(#333,#d4d4d4);box-shadow:inset 0 -1px var(--sep);font:11px var(--mono);padding-right:7px}
 #studio #roll .keyboard .pkey.sharp:not(.sounding):not(:hover){background:light-dark(#aaa,#262626);color:light-dark(#222,#b7b7b7)}
 #studio #roll .keyboard .pkey[data-midi="60"],#studio #roll .keyboard .pkey[data-midi="72"]{font-weight:bold}
-#studio #grid{background-color:light-dark(#e8e8e8,#292929)}
-#studio #grid .pitch.sharp{background:light-dark(#0000000e,#0002)}
-#studio #grid .tile:not(.ghost){border-radius:1px;background:color-mix(in srgb,var(--tone) 79%,light-dark(#888,#292929));color:#111;font:11px var(--mono);box-shadow:inset 2px 0 light-dark(color-mix(in srgb,var(--tone) 60%,#333),var(--tone))}
-#studio #grid .tile.ink-track{background:var(--tone);box-shadow:inset 2px 0 #fff7}
-#studio #grid .tile.sounding{background:color-mix(in srgb,var(--tone) 90%,white);box-shadow:inset 0 0 0 1px light-dark(#333,#fff)}
-#studio #grid .tile.chosen{outline:2px solid var(--fg);outline-offset:0;box-shadow:inset 0 0 0 1px #111}
-#studio #grid .pulseMarks{opacity:.25}
 #studio #trackList .clip{background:color-mix(in srgb,var(--tc) 10%,var(--bed));box-shadow:inset 0 2px var(--tc),inset -1px 0 var(--sep)}
 #studio #trackList .clip.picked{background:color-mix(in srgb,var(--tc) 21%,var(--bed));box-shadow:inset 0 0 0 1px var(--fg)}
 #studio #trackList .clip path:not([stroke=currentColor]){stroke:light-dark(color-mix(in srgb,var(--tc) 54%,#111),var(--tc))}
 #studio #trackList .laneInner{background:var(--bed)}
 #studio #trackList .lane.focused .laneInner{background:var(--surface)}
-#studio #overview{height:40px;background:var(--panel);border-top:1px solid var(--sep)}
-#studio #navigator{background:var(--bed)}
-#studio #window{border-color:var(--active)}
 #studio #structure-launch button{background:var(--surface);border:1px solid var(--edge)}
 #studio footer:not(.trial){height:28px;background:var(--bed);color:var(--lo);font-size:12px}
-body #roll-parts{background:var(--panel);border:1px solid var(--edge);color:var(--fg);box-shadow:0 12px 34px #0005}
 body dialog::backdrop{background:#08080855}
 
 
@@ -124,10 +112,10 @@ dialog .dfoot #keep{margin:0;flex:none}
 #engineering .eng-layers{background:var(--bed)}
 #preferences section h4{color:var(--lo);font-weight:500}
 #preferences .pref-line strong{font-size:13px}
-@media(max-width:1230px){:root{--rail:282px;--keys:44px}#studio #transport{gap:3px;padding-right:5px}#transport .group button{font-size:12px;padding-inline:5px}#studio #trackList .name b{font-size:12px}#studio #trackList .lane .rail > button{width:22px}#studio .name .voice small{font-size:10px}}
+@media(max-width:1230px){#studio #transport{gap:3px;padding-right:5px}#transport .group button{font-size:12px;padding-inline:5px}#studio #trackList .name b{font-size:12px}#studio #trackList .lane .rail > button{width:22px}#studio .name .voice small{font-size:10px}}
 @media(max-width:1080px){#transport #clock{width:84px;font-size:16px;margin:0 2px}#transport .group{gap:1px}}
 @media(max-height:750px){#brush-menu .brush-option{min-height:40px}#brush-menu .brush-option .tone{height:40px}#brush-menu section+section{margin-top:3px}}
-@media(prefers-reduced-motion:no-preference){#trackList .lane{transition:background-color 120ms ease}#studio button,dialog button{transition:background-color 100ms ease,color 100ms ease}}#studio #grid .tile.compact .tone-label{display:none}
+@media(prefers-reduced-motion:no-preference){#trackList .lane{transition:background-color 120ms ease}#studio button,dialog button{transition:background-color 100ms ease,color 100ms ease}}
 
 #studio #axis #ruler .bar-index{position:absolute;top:0;height:10px;line-height:10px;color:var(--active);font:10px var(--mono);border-left:1px solid currentColor;padding-left:4px;pointer-events:none}
 #studio #axis #ruler .headLine:before{height:10px;width:11px;left:-5px}
@@ -163,10 +151,6 @@ dialog .dfoot #keep{margin:0;flex:none}
 #studio #trackList .lane .rail .options{grid-row:1;grid-column:6}
 #studio:not(.writing) #trackList .group-rail{padding-right:calc(var(--keys) + 13px)}
 
-body #roll-parts{padding:4px;min-width:234px}
-body #roll-parts button{padding:6px 10px;}
-body #roll-parts button:focus-visible,body #roll-parts button:hover{background:var(--onbg)}
-body #roll-parts button small{font:12px var(--mono)}
 
 
 /* Fixed rows share the lane minimum. The empty effects strip is independent. */
@@ -202,7 +186,5 @@ body #roll-parts button small{font:12px var(--mono)}
 @media(max-width:1230px){#studio #axis .reference .name b{font-size:12px}}
 #studio .region {background:light-dark(#15151516,#ffffff18);border-inline:1px solid var(--lo)}
 #studio #trackList .lane .rail .base-slot.base-live {outline:1px solid var(--fg);outline-offset:-1px}
-#studio #grid .tile.sounding.chosen {box-shadow:inset 0 0 0 1px #111,inset 0 0 0 2px white}
-#studio #grid .tile.dropTile {box-shadow:inset 0 0 0 2px #222,0 0 0 1px var(--fg)}
 #studio #axis .effects.fx-compact .fx-empty {color:var(--lo)}
 #studio #trackList .lane .rail button:focus-visible, #studio #transport button:focus-visible,body #popup button:focus-visible,dialog button:focus-visible{outline:2px solid var(--cursor);outline-offset:-2px}

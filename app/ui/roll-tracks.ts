@@ -49,8 +49,11 @@ const palette = [
   '#6dcec6',
   '#d79061',
 ];
+/** Notes of the other tracks step back while writing. */
 export function trackColor(r: number) {
-  if (!state.gallery && r !== state.focus) return '#c5c5c5';
+  return !state.gallery && r !== state.focus ? '#c5c5c5' : ownColor(r);
+}
+export function ownColor(r: number) {
   const color = state.p?.tracks?.[r]?.color;
   return typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)
     ? color

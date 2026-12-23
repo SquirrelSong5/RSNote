@@ -4,7 +4,9 @@ import { renderViewport } from './workspace.js';
 import { scrollTime } from './timeline.js';
 import { clearDrop } from './palette.js';
 import { moveNotes } from './selection.js';
-import { prepareResize, endResize } from './articulation.js';
+import { prepareResize, endResize } from './note-length.ts';
+import { preview } from './audio.js';
+import { findParts } from './roll-notes.ts';
 
 type Point = { clientX: number; clientY: number };
 type Drag = {
@@ -25,6 +27,8 @@ type Drag = {
   zoom: number;
   browsed: boolean;
   moved: boolean;
+  /** Written by this very press, so writing and moving undo together. */
+  placed: boolean;
   dt: number;
   dk: number;
 };
@@ -57,7 +61,7 @@ function coordinates(point: Point, area: HTMLElement) {
   return { tick: (x - left + state.scroll) / state.z, row: (y - gridTop) / state.rowH };
 }
 
-export function beginRollDrag(e: PointerEvent, resizeId?: string) {
+export function beginRollDrag(e: PointerEvent, resizeId?: string, placed = false) {
   if (!e.isPrimary || state.drag) return;
   const area = document.querySelector<HTMLElement>('#lower');
   const { tick, row } = coordinates(e, area);
@@ -81,6 +85,7 @@ export function beginRollDrag(e: PointerEvent, resizeId?: string) {
     zoom: state.z,
     browsed: false,
     moved: false,
+    placed,
     dt: 0,
     dk: 0,
   };
@@ -117,6 +122,10 @@ export function syncRollDrag() {
   const dt = Math.round(tick - d.tick);
   const dk = d.resize ? 0 : -Math.round(row - d.row);
   if (d.dt === dt && d.dk === dk) return false;
+  if (d.dk !== dk && d.selection.length === 1) {
+    const [h] = findParts(d.selection);
+    if (h) preview(h.note.i, h.note.k + dk);
+  }
   d.dt = dt;
   d.dk = dk;
   return true;
@@ -195,7 +204,11 @@ function finish(d?: Drag, e?: PointerEvent, redraw = true) {
   if (commit && d.resize && (d.moved || !d.browsed)) {
     return endResize(d.resize, d.dt, d.moved);
   }
-  if (commit && d.moved && (d.dt || d.dk)) moveNotes(d.dt, d.dk);
+  if (commit && d.moved && (d.dt || d.dk)) {
+    const steps = state.historyList.length;
+    moveNotes(d.dt, d.dk);
+    if (d.placed && state.historyList.at(-1)?.label === '移动音符' && steps) state.historyList.splice(-1, 1);
+  }
   if (redraw && state.p && !$('#studio').hidden) renderViewport();
 }
 

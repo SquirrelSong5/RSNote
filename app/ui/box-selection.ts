@@ -1,4 +1,4 @@
-import { overviewSelection } from './roll-overview.ts';
+import { notesInRect } from './roll-notes.ts';
 import { state } from './session.js';
 import { render, gridX, viewWidth } from './workspace.js';
 
@@ -66,7 +66,7 @@ export function finishBox(e: PointerEvent, drag: BoxDrag) {
     return;
   }
   // Visible element bounds already include scroll, zoom, clip trimming and folded groups.
-  const ids = drag.writing ? overviewSelection(rect) : Array.from(
+  const ids = drag.writing ? notesInRect(rect) : Array.from(
     document.querySelectorAll<HTMLElement>(
       '.laneInner [data-id]',
     ),

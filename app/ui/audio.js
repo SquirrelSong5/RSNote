@@ -2,8 +2,8 @@ import {onset,releaseVoice} from './preview-envelope.ts';
 import { transport } from '../domain/transport.js';
 import { enc, chunk } from '../domain/codecs.js';
 import { $, dlg, tip } from './dom.js';
-import { viewWidth, render } from './workspace.js';
-import { followPlayhead } from './playhead-follow.ts';
+import { viewWidth, render, renderViewport } from './workspace.js';
+import { glide, locatePlayhead } from './playhead-follow.ts';
 import { timelineLength as length } from './history.js';
 import { autosave } from './projects.js';
 import { head } from './timeline.js';
@@ -234,13 +234,21 @@ function tick() {
   if (!state.loop && state.cursor >= length() + 8 && ctx.currentTime >= recordingEnd) {
     state.cursor = 0;
     pause();
+    if (locatePlayhead(viewWidth())) renderViewport();
   } else {
     queue();
     timer = setTimeout(tick, 25);
   }
-  // A manual viewport stays independent until playback is restarted or explicitly located.
-  if (followPlayhead(viewWidth)) render();
-  head();
+}
+// The sound is scheduled by the timer above, the picture by the display.
+let shownAt = 0;
+function frame(now) {
+  if (!playing) return;
+  requestAnimationFrame(frame);
+  state.cursor = timeline.position(ctx.currentTime);
+  if (glide(viewWidth(), now - shownAt)) renderViewport();
+  else head();
+  shownAt = now;
 }
 async function toggle() {
   hush();
@@ -257,8 +265,10 @@ async function toggle() {
   state.followPlayhead = true;
   playing = true;
   schedule();
-  if (followPlayhead(viewWidth)) render();
+  if (locatePlayhead(viewWidth())) renderViewport();
   head();
+  shownAt = performance.now();
+  requestAnimationFrame(frame);
 }
 function seek(t) {
   state.followPlayhead = true;
@@ -266,7 +276,7 @@ function seek(t) {
   if (state.loop && (state.cursor < state.loop[0] || state.cursor >= state.loop[1]))
     state.loop = null;
   refreshAudio();
-  followPlayhead(viewWidth);
+  locatePlayhead(viewWidth());
   render();
 }
 let listening = [],
@@ -284,7 +294,8 @@ function hush() {
   const b = $('#audition');
   if (b) b.textContent = '试听';
 }
-async function listenNote(n, span) {
+/** A note that is not saved yet can bring the project it will belong to. */
+async function listenNote(n, span, project = state.p) {
   hush();
   if (n.a === 0 && !n.recording) return;
   const token = auditionId;
@@ -296,7 +307,7 @@ async function listenNote(n, span) {
   const pick = choice(n);
   if (pick.kind === 'missing') return reportMissing(pick);
   if (b) b.textContent = '停止';
-  const gain = n.recording || !state.p ? 1 : auditionGain(state.p, n, pick.kind === 'recording');
+  const gain = n.recording || !project ? 1 : auditionGain(project, n, pick.kind === 'recording');
   const plan = pick.kind === 'recording' ? [{ offset: 0, level: 1 }] : hits(n, span);
   for (const { offset, level } of plan) {
     const s = fire(ctx, n, at + offset / 10, ctx.destination, 0, sounds, pick, gain * level, true);

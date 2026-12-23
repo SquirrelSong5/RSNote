@@ -1,7 +1,9 @@
 import { dlg } from './dom.js';
 import { state } from './session.js';
 import { pan } from './timeline.js';
-import { viewWidth } from './workspace.js';
+import { renderViewport, viewWidth } from './workspace.js';
+import { zoomRows } from './roll-pitch.ts';
+import { zoomLanes } from './rail-width.ts';
 import { clearDrop } from './palette.js';
 import { rollDrag } from './roll-drag.ts';
 
@@ -20,6 +22,9 @@ function vertical(area: Element, dy: number) {
   remainder.set(area, { top: area.scrollTop, dy: next - area.scrollTop });
 }
 
+/** One notch of a wheel is a fifth. A trackpad pinch sends many small steps. */
+export const wheelFactor = (dy: number) => Math.exp(-Math.sign(dy) * Math.min(0.2, Math.abs(dy) * 0.01));
+
 export function editorWheel(e: WheelEvent, zoomAt: (e: WheelEvent, nav: Element | null) => void) {
   const el = e.target as Element;
   const nav = el.closest('#navigator');
@@ -31,13 +36,20 @@ export function editorWheel(e: WheelEvent, zoomAt: (e: WheelEvent, nav: Element 
   )
     return;
   const noteGesture = rollDrag();
-  if (e.ctrlKey || e.metaKey || (state.drag && !noteGesture)) {
+  if (state.drag && !noteGesture) {
     e.preventDefault();
     return;
   }
-  if (e.altKey && e.deltaY && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
+  if (e.ctrlKey || e.metaKey) {
     e.preventDefault();
-    zoomAt(e, nav);
+    if (e.deltaY) zoomAt(e, nav);
+    return;
+  }
+  // Windows turns Alt + wheel into a horizontal delta on some mice.
+  if (e.altKey && !nav) {
+    e.preventDefault();
+    const dy = e.deltaY || e.deltaX;
+    if (dy && (state.writing ? zoomRows : zoomLanes)(wheelFactor(dy), e.clientY)) renderViewport();
     return;
   }
   if (nav || (el.closest('.cue-stack, .show-lanes') && !e.shiftKey && !e.deltaX)) return;
@@ -53,4 +65,39 @@ export function editorWheel(e: WheelEvent, zoomAt: (e: WheelEvent, nav: Element 
   if (state.writing && !noteGesture) clearDrop();
   if (!e.shiftKey && e.deltaY) vertical(area, e.deltaY * (page ? area.clientHeight : unit));
   if (dx) pan(dx * (page ? viewWidth() : unit));
+}
+
+/** Drag with the middle button to move the view both ways. */
+export function wirePan() {
+  let drag: { id: number; x: number; y: number; area: Element } | undefined;
+  const stop = () => {
+    if (!drag) return;
+    drag = undefined;
+    state.drag = null;
+    document.querySelector('#workspace').classList.remove('panning');
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const box = document.querySelector<HTMLElement>('#workspace');
+    if (e.button !== 1 || dlg.open || state.drag || !(e.target as Element).closest('#upper')) return;
+    // The default action is the browser's own autoscroll.
+    e.preventDefault();
+    clearDrop();
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, area: document.querySelector(state.writing ? '#lower' : '.trackRows') };
+    state.drag = { kind: 'pan' };
+    box.classList.add('panning');
+    box.setPointerCapture(e.pointerId);
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (drag?.id !== e.pointerId) return;
+    if (!(e.buttons & 4)) return stop();
+    vertical(drag.area, drag.y - e.clientY);
+    pan(drag.x - e.clientX);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+  });
+  document.addEventListener('pointerup', (e) => {
+    if (drag?.id === e.pointerId && e.button === 1) stop();
+  });
+  document.addEventListener('pointercancel', stop);
+  window.addEventListener('blur', stop);
 }
