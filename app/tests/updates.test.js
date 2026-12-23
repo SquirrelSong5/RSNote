@@ -80,10 +80,15 @@ test('preferences and local file locations survive restart without embedding pat
   writeFileSync(file, '');
   await a.remember(id, file);
   const b = new Preferences(dir, tmpdir());
-  assert.deepEqual(b.settings, { directory: dir, auto: false, buildDetails: true, railWidth: null });
+  assert.deepEqual(b.settings, { directory: dir, auto: false, buildDetails: true, railWidth: null, velocityHeight: 92, velocityShown: true });
   await b.change({ buildDetails: false });
   assert.equal(new Preferences(dir, tmpdir()).settings.buildDetails, false);
   await assert.rejects(() => b.change({ buildDetails: 'yes' }));
+  await b.change({ velocityHeight: 140, velocityShown: false });
+  assert.equal(new Preferences(dir, tmpdir()).settings.velocityHeight, 140);
+  assert.equal(new Preferences(dir, tmpdir()).settings.velocityShown, false);
+  await assert.rejects(() => b.change({ velocityHeight: 9000 }));
+  await assert.rejects(() => b.change({ velocityShown: 1 }));
   await b.change({ railWidth: 420 });
   assert.equal(new Preferences(dir, tmpdir()).settings.railWidth, 420);
   await assert.rejects(() => b.change({ railWidth: 12.5 }));

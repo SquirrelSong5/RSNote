@@ -1,6 +1,6 @@
 import { state } from './session.js';
 
-const still = matchMedia('(prefers-reduced-motion: reduce)');
+const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const x = () => state.cursor * state.z;
 const outside = (width: number) => x() < state.scroll || x() > state.scroll + width - 16;
 
@@ -18,7 +18,7 @@ export function locatePlayhead(width: number) {
  */
 export function glide(width: number, elapsed: number) {
   if (!state.followPlayhead || state.drag) return false;
-  if (outside(width) || still.matches) return locatePlayhead(width);
+  if (outside(width) || still?.matches) return locatePlayhead(width);
   const target = Math.max(0, x() - width * 0.35);
   if (target <= state.scroll) return false;
   const before = state.scroll;

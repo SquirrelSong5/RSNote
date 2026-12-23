@@ -1,5 +1,6 @@
 import { voices } from './catalog.js';
 import { midi } from './pitch.ts';
+import { selectSample } from './multisample.ts';
 import { recordingRequest, selectRecording, usesRecording } from './recording-layers.ts';
 import { baseSlots, rangeError, requestedSoundRoute, type SoundMode, type SoundRange } from './sound-scheme.ts';
 import type { CircuitProject } from './circuit.ts';
@@ -81,7 +82,9 @@ export function velocityKinds(
       if (route === 'vanilla') return 'vanilla';
       const kind = recorded(n);
       if (kind !== 'legacy') return kind;
-      return route === 'auto' && bases && n.i < slots && n.k >= 0 && n.k <= 24 ? 'vanilla' : 'gain';
+      // A recording picked for this voice plays instead of the original sound.
+      const own = selectSample(q.samples, n.i, midi(n.k, n.i)).sample;
+      return route === 'auto' && !own && bases && n.i < slots && n.k >= 0 && n.k <= 24 ? 'vanilla' : 'gain';
     }
     if (range === 'vanilla') return 'vanilla';
     if (soundMode === 'legacy') return 'gain';

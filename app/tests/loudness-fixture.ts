@@ -9,6 +9,7 @@ import { makeSample } from '../native/samples.ts';
 import { pcm } from '../cli/audio.js';
 
 const tone = (hz: number) => pcm(Float32Array.from({ length: 3200 }, (_, j) => 0.4 * Math.sin((j * hz * 2 * Math.PI) / 32000)), 32000);
+export const own = (root: number) => makeSample({ id: 'harp', root, name: '自己的录音', file: 'own.wav', bytes: tone(440) });
 const take = (root: number, hz: number, velocity: [number, number]) => makeSample({
   id: 'flute', root, name: 'flute ' + root, file: 'a.wav', bytes: tone(hz),
   layer: { articulation: 'natural', velocity, source: 'synthetic' },

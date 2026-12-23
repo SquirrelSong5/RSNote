@@ -116,7 +116,7 @@ function pop(x, y, items, trigger = document.activeElement) {
   d.innerHTML = items
     .filter((v) => v !== false)
     .map((v) =>
-      v ? btn(v[0], esc(v[1]) + (v[2] ? '<kbd>' + esc(v[2]) + '</kbd>' : ''), '', '', v[3]) : '<hr>',
+      v ? btn(v[0], esc(v[1]) + (v[2] ? '<kbd>' + esc(v[2]) + '</kbd>' : '') + (v[4] ? ic('check', 15) : ''), '', '', v[3], v[4]) : '<hr>',
     )
     .join('');
   d.hidden = false;

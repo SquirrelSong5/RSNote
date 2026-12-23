@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { loudness, soundDefinition, velocityTier } from '../domain/loudness.ts';
 import { playbackGains } from '../domain/playback-gain.ts';
 import { transport } from '../domain/transport.js';
-import { digest, outputs, setups, song } from './loudness-fixture.ts';
+import { digest, outputs, own, setups, song } from './loudness-fixture.ts';
 
 // Recorded from 1.9.14, before velocity reached the resource pack.
 const uniform: Record<string, string[]> = {
@@ -120,4 +120,15 @@ test('试听、WAV 和资源包用同一份响度', async () => {
 
 test('力度就近归入四档，0 以上至少一档', () => {
   assert.deepEqual([0.01, 0.12, 0.374, 0.375, 0.6, 0.87, 0.88, 1].map(velocityTier), [1, 1, 1, 2, 2, 3, 4, 4]);
+});
+
+test('自动方案下，自己导入的录音也按力度出声', async () => {
+  const q = await song(mixed, { buildSoundScheme: 'auto' });
+  assert.deepEqual(levels((await outputs(q)).events.filter((e) => e.r === 0)), [1, 1, 1, 1]);
+  q.samples = [await own(72)];
+  q.tracks.length = 1;
+  const { events, files } = await outputs(q);
+  assert.ok(events.every((e) => e.event && !e.vanilla));
+  assert.deepEqual(levels(events), [1, 0.5, 0.25, 0.75]);
+  assert.ok(Object.keys(files).length);
 });

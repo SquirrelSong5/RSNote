@@ -23,7 +23,7 @@ export function trackMenu(r: number, anchor: HTMLElement) {
       ['playback-track', '这条轨在游戏里的声音…'],
       ['instrument:' + r, '更换整轨音色'],
       ...(state.writing ? [['visibility:' + r, visibleTrack(r) ? '隐藏音符' : '显示音符']] : []),
-      ...(state.writing && locked !== undefined ? [['rollRange', '只写原版音域', locked ? '✓' : '']] : []),
+      ...(state.writing && locked !== undefined ? [['rollRange', '只写原版音域', '', false, locked]] : []),
       null,
       ['group', '新建分组…'],
       ['droptrack', '删除音轨', '', state.p.tracks.length === 1],

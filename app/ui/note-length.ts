@@ -113,7 +113,7 @@ export function lengthMenu(x: number, y: number, trigger?: HTMLElement) {
   const kinds = new Set(notes.map((n) => n.tail?.kind ?? 'natural'));
   const names = recorded ? { natural: durationNames.natural, recording: recordedName } : durationNames;
   pop(x, y, Object.entries(names).map(([kind, name]) =>
-    ['length:' + kind, name, kinds.size === 1 && kinds.has(kind) ? '✓' : '']), trigger);
+    ['length:' + kind, name, '', false, kinds.size === 1 && kinds.has(kind)]), trigger);
 }
 /** Opens the menu beside the selection, for the keyboard. */
 export function lengthMenuAtSelection() {

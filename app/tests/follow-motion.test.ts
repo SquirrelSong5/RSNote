@@ -5,7 +5,7 @@ import { buildCircuit } from '../domain/circuit.ts';
 import { noteIndex } from '../ui/engineering-data.ts';
 import { projection } from '../ui/engineering-view.ts';
 import { followMotion, followRoute, followStep, followTarget } from '../ui/engineering-follow.ts';
-import { followPlayhead } from '../ui/playhead-follow.ts';
+import { glide, locatePlayhead } from '../ui/playhead-follow.ts';
 import { state } from '../ui/session.js';
 
 test('暂停、播放、短跳、长跳、循环回跳和空拍首帧重置', () => {
@@ -52,7 +52,7 @@ test('过宽和弦跳播仍在首帧对准范围中心，播放沿原方向恢�
 
 test('主时间轴屏外立即定位，手动平移及拖动时保留视口', () => {
   Object.assign(state, { cursor: 80, z: 10, scroll: 0, followPlayhead: true });
-  const follow = () => followPlayhead(() => 500);
+  const follow = () => locatePlayhead(500);
   assert.ok(follow());
   assert.equal(state.scroll, 760);
   state.cursor = 90;
@@ -67,6 +67,28 @@ test('主时间轴屏外立即定位，手动平移及拖动时保留视口', ()
   state.drag = null;
   assert.ok(follow());
   assert.equal(state.scroll, 0);
+});
+
+test('播放时逐帧平滑跟随，停在三分之一处附近，手动平移后不再跟随', () => {
+  Object.assign(state, { cursor: 0, z: 14, scroll: 0, followPlayhead: true, drag: null });
+  const width = 1000, frame = 1000 / 60;
+  let last = 0, largest = 0;
+  for (let j = 0; j < 60 * 12; j++) {
+    state.cursor += (frame / 1000) * 10;
+    glide(width, frame);
+    const step = state.scroll - last;
+    assert.ok(step >= 0, '画面不能往回跳');
+    largest = Math.max(largest, step);
+    last = state.scroll;
+  }
+  const at = state.cursor * state.z - state.scroll;
+  assert.ok(at > width * 0.34 && at < width * 0.4, String(at));
+  // One frame of music is 2.3 px. A page jump would be hundreds.
+  assert.ok(largest < 3, String(largest));
+  state.followPlayhead = false;
+  state.cursor += 40;
+  assert.ok(!glide(width, frame));
+  assert.equal(state.scroll, last);
 });
 
 function reversals(values: number[]) {

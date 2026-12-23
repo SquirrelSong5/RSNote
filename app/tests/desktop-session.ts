@@ -96,6 +96,8 @@ try {
     follow: true,
     buildDetails: false,
     railWidth: 360,
+    velocityHeight: 130,
+    velocityShown: false,
     directory,
   };
   const settings = cli(['desktop', 'settings', '--ops', '-'], preferences);
@@ -113,7 +115,8 @@ try {
   // 音轨栏宽度写进 --rail，所有依赖它的区域跟着变。
   assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--rail')), '360px');
   assert.match(reject(['settings', '--ops', '-'], { railWidth: 1.5 }), /railWidth/);
-  cli(['desktop', 'settings', '--ops', '-'], { marks: true, follow: false, buildDetails: true, railWidth: null, directory: null });
+  assert.match(reject(['settings', '--ops', '-'], { velocityHeight: 1000 }), /velocityHeight/);
+  cli(['desktop', 'settings', '--ops', '-'], { marks: true, follow: false, buildDetails: true, railWidth: null, velocityHeight: 92, velocityShown: true, directory: null });
   await switches(true, false);
   assert.notEqual(desktop('settings').directory, directory);
   assert.equal(desktop('settings').railWidth, null);
