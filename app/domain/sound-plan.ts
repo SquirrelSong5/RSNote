@@ -378,14 +378,15 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
     const candidates = samples.get(voice);
     const chosen = selectRecording(candidates, e.i, request);
     if (chosen.kind === 'legacy') {
-      if (route === 'auto' && native) {
+      const { sample } = selectSample(candidates, e.i, e.midi);
+      // A recording the player picked for this voice is never swapped for the original sound.
+      // Unpitched recordings play at their own speed for every key, as in the score preview.
+      if (route === 'auto' && native && !sample) {
         keepVanilla();
         return;
       }
-      const { sample, root } = selectSample(candidates, e.i, e.midi);
-      if (sample && (!sample.ogg || (sample.unpitched && root !== e.midi))) {
-        report(e, 'sample', !sample.ogg ? '自定义录音缺少 OGG 文件' : '这段录音音高固定，弹不出这个音',
-          '补一段这个音高的录音，或改用游戏原声');
+      if (sample && !sample.ogg) {
+        report(e, 'sample', '自定义录音缺少 OGG 文件', '重新导入这段录音，或改用游戏原声');
       } else if (route === 'head') pendingHeads.push(e);
       else byVoice[e.i].push(e);
       return;
@@ -644,6 +645,26 @@ export type TrackBand = {
   heads: boolean;
   count: number;
 };
+type Silent = { r: number; t: number; noteId: string; code: string; message: string };
+/** Notes the exported song will not play, in time order, each with its one player sentence. */
+export function silentSounds(map: { byId: Map<string, SoundEvent>; issues: SoundIssue[] }): Silent[] {
+  const errors = new Map<string, SoundIssue>();
+  let general: SoundIssue | undefined;
+  for (const issue of map.issues) {
+    if (issue.level !== 'error') continue;
+    if (issue.noteId && !errors.has(issue.noteId)) errors.set(issue.noteId, issue);
+    // Version or scheme problems are reported once but silence every unmapped note.
+    if (!issue.path?.startsWith('$.tracks')) general ??= issue;
+  }
+  const out: Silent[] = [];
+  for (const e of map.byId.values()) {
+    if (e.event) continue;
+    const issue = errors.get(e.noteId) ?? general;
+    out.push({ r: e.r, t: e.t, noteId: e.noteId, code: issue?.code ?? 'unassigned',
+      message: issue?.message ?? '这个音还没有地方发声' });
+  }
+  return out.sort((a, b) => a.t - b.t || a.r - b.r);
+}
 type TrackMap = Pick<SoundPlan, 'soundMode' | 'allocation' | 'soundScheme' | 'stats'> & {
   range: SoundRange;
   byId: Map<string, SoundEvent>;
@@ -664,7 +685,8 @@ export function trackSounds(q: CircuitProject & { revision?: string }): TrackMap
     if (heard(r, q))
       for (const c of tr.clips)
         for (const n of c.ns) if (n.a !== 0 && n.t >= c.a && n.t < c.b) hits.push({ ...n, r });
-  const { events, issues, range, soundMode, allocation, soundScheme, stats } = mapSounds(q, q.buildRange ?? 'vanilla', hits);
+  const { events, issues, range, soundMode, allocation, soundScheme, stats } = mapSounds(q, q.buildRange ?? 'vanilla', hits,
+    q.buildRange === 'vanilla' ? 'legacy' : q.buildSoundMode);
   const byId = new Map<string, SoundEvent>();
   const groups = q.tracks.map(() => new Map<string, TrackBand>());
   for (const e of events) {

@@ -19,6 +19,8 @@ import { startTrial, adjust, finishTrial, pickProposalOps } from './trial.js';
 import { durationDialog } from './articulation.js';
 import { soundPicker } from './picker.js';
 import { brushMenu } from './brush-menu.ts';
+import { nextSilent } from './playback-display.ts';
+import { locatePlaybackNote } from './playback-locate.ts';
 import { versionsDialog } from './project-history.ts';
 import { viewWidth, render, changeView, ink } from './workspace.js';
 import { prepareZoom } from './time-zoom.ts';
@@ -184,6 +186,10 @@ function act(action, el) {
       return toggleBuildDetails().then(render, (e) => tip(e.message));
     case 'engineering':
       return import('./engineering.ts').then((m) => m.engineering());
+    case 'silent': {
+      const note = nextSilent();
+      return note && locatePlaybackNote(note.r, note.t, note.noteId);
+    }
     case 'pack-status':
     case 'playback-plan':
     case 'playback-track':

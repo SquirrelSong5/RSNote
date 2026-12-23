@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { strFromU8, unzipSync } from 'fflate';
 import { launchElectron } from './headless.ts';
 import { pcm } from '../cli/audio.js';
 import { blank, clip, note, track, uid } from '../domain/score.js';
@@ -73,6 +74,27 @@ try {
   assert.ok(!q.samples.some((s: { id: string }) => s.id === 'harp'));
   assert.match(await page.innerText('#trackList [data-r="0"] .voice'), /小号/);
   await page.screenshot({ path: join(dir, '换成录音后.png') });
+  // 标题、轨头、放进游戏都说需资源包，真实导出的 ZIP 里就有这段录音。
+  assert.equal((await page.innerText('#transport .pack-badge')).trim(), '需资源包');
+  assert.match((await page.locator('#trackList [data-r="0"] .pack-mark').getAttribute('aria-label'))!, /^本轨需资源包：换了声音的乐器 2 个音/);
+  const out = join(dir, '放进游戏.zip');
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+  }, out);
+  await page.click('#structure-launch [data-a=engineering]');
+  await page.waitForFunction(() => /需资源包/.test(document.querySelector('#eng-pack-note')?.textContent ?? ''));
+  await page.screenshot({ path: join(dir, '换成录音后-放进游戏.png') });
+  await page.click('#eng-export');
+  await page.locator('#eng-delivered:not([hidden])').waitFor();
+  const files = unzipSync(readFileSync(out));
+  console.log('ZIP: ' + Object.keys(files).join(', '));
+  const pack = unzipSync(files['resources.zip']);
+  console.log('resources.zip: ' + Object.keys(pack).join(', '));
+  const { mapping } = JSON.parse(strFromU8(pack['circuit.json']));
+  assert.deepEqual(mapping.map((m: { sourceHash: string }) => m.sourceHash), [q.samples[0].sha256]);
+  assert.deepEqual(mapping[0].keys.map((k: { midi: number }) => k.midi), before);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog[open]', { state: 'hidden' });
   await page.keyboard.press('Control+z');
   q = await song();
   assert.equal(q.tracks[0].i, 0);

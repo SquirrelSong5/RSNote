@@ -906,18 +906,24 @@ export function engineering() {
         : '';
     target.title = missing.map(label).join('、');
   }
-  // 「原版可用 / 需资源包」和工程标题、轨头同一个判定。只导结构时提醒声音会不一样。
+  // 「原版可用 / 需资源包 / 几个音不响」和工程标题、轨头同一个判定。只导结构时提醒声音会不一样。
   const structureOnly = ['litematic', 'schem', 'mcfunction', 'nbt', 'json'];
   function showPackNote() {
     const note = el('pack-note');
     if (!packStatus) return;
-    const bare = needsPack && !simple() && structureOnly.includes(el('format').value);
-    note.innerHTML = ic(needsPack ? 'pack' : 'check', 14) + '<b>' + esc(needsPack ? '需资源包' : '原版可用') + '</b> ' +
+    const { silent, label } = packStatus;
+    note.classList.toggle('has-silent', !!silent.length);
+    const bare = !silent.length && needsPack && !simple() && structureOnly.includes(el('format').value);
+    note.innerHTML = ic(silent.length ? 'alert' : needsPack ? 'pack' : 'check', 14) + '<b>' + esc(label) + '</b> ' +
       esc(bare ? '这个格式只有结构，不含资源包，游戏里听起来会不一样。' : packDetail);
+    if (silent.length) {
+      note.insertAdjacentHTML('beforeend', ' <button type="button" id="eng-silent" class="light">定位</button>');
+      el('silent').onclick = () => locatePlaybackNote(silent[0].r, silent[0].t, silent[0].noteId);
+    }
     const [gpl] = licenseNotices(q);
     if (gpl) note.insertAdjacentHTML('beforeend', '<br>' + ic('alert', 14) + esc(gpl.message + '。' + gpl.fix));
     note.dataset.tip = packStatus.message;
-    note.setAttribute('aria-label', (needsPack ? '需资源包' : '原版可用') + '。' + (bare ? '这个格式只有结构，不含资源包' : packDetail) +
+    note.setAttribute('aria-label', label + '。' + (bare ? '这个格式只有结构，不含资源包' : packDetail) +
       (packStatus.reasons.length ? '　' + packStatus.reasons.map((r) => r.message).join('、') : ''));
   }
   function rebuild(keepView = false) {
@@ -948,7 +954,9 @@ export function engineering() {
     needsPack = summary.pack;
     const packNotes = summary.affected.size;
     packStatus = packNeed(preview);
-    packDetail = !needsPack
+    packDetail = packStatus.silent.length
+      ? packStatus.message.slice(packStatus.label.length + 1)
+      : !needsPack
       ? '全部用游戏原声，玩家不用装资源包。'
       : packNotes
         ? '有 ' + packNotes.toLocaleString() + ' 个音需要资源包，玩家装上才能听全。'
@@ -1012,6 +1020,7 @@ export function engineering() {
     guideConstruction(root, {
       version:draftVersion,
       pack:needsPack,
+      silent:packStatus.silent.length,
       heads:heads.length,
       issues:plan.issues.filter(issue=>issue.level==='error').map(issue=>issue.message),
     });

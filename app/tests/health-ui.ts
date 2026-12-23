@@ -16,7 +16,7 @@ const make = (name: string) => ({ ...blank(), name, revision: uid() });
 const namedNote = (t: number, pitch = 60, velocity = 0.5) => note(t, 0, keyFor(pitch, 0), velocity);
 const empty = make('没有音符');
 const clean = make('没有问题');
-clean.tracks[0].clips = [clip(0, 8, [namedNote(2, 108)])];
+clean.tracks[0].clips = [clip(0, 8, [namedNote(2, 72)])];
 const many = make('多条诊断');
 many.tracks[0].clips = project.tracks[0].clips;
 const silent = namedNote(100, 96, 0);
@@ -140,12 +140,12 @@ try {
     await page.setViewportSize({ width: 1342, height: 699 });
   }
 
-  // Silent notes in game come first, with one plain sentence.
+  // Only the preview needs the recording: the exported song plays the original sound here.
   await enter(unrecorded.id);
   await open();
-  assert.equal(await page.innerText('.health-summary strong'), '1 个音不会响');
+  assert.equal(await page.innerText('.health-summary strong'), '1 个音缺录音');
   const first = page.locator('#ad-issues button').first();
-  assert.match(await first.innerText(), /不会响[\s\S]*1 个音没有匹配的录音，游戏里不会响/);
+  assert.match(await first.innerText(), /缺录音[\s\S]*1 个音没有匹配的录音，试听时不响/);
   await shot('missing-recording');
   await first.click();
   assert.equal((await view()).cursor, 50);
@@ -157,7 +157,7 @@ try {
     assert.equal(await page.innerText('.health-summary strong'), result);
     assert.equal(await page.locator('#ad-issues button').count(), 0);
     if (score === clean) {
-      assert.match(await page.innerText('.health-summary'), /音域和材料在「放进游戏」里检查/);
+      assert.match(await page.innerText('.health-summary'), /材料在「放进游戏」里检查/);
       await shot('clean-score');
     }
     await close();

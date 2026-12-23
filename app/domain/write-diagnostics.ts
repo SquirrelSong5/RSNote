@@ -1,7 +1,7 @@
 import { health, type Score } from './adapt.ts';
 import { missingRecordingNotes } from './recording-layers.ts';
 import { heard } from './score.js';
-import { trackSounds, type SoundIssue } from './sound-plan.ts';
+import { silentSounds, trackSounds, type SoundIssue } from './sound-plan.ts';
 
 type Finding = ReturnType<typeof health>['issues'][number];
 type OutputProblem = Pick<SoundIssue, 'code' | 't' | 'noteId'> & { count: number; track?: number; message: string; fix?: string };
@@ -34,7 +34,6 @@ type Project = Score & Parameters<typeof trackSounds>[0] & {
 const plain: Record<string, string> = {
   muted: '这条音轨静音了，不会响',
   solo: '别的音轨开了独奏，这条不会响',
-  unassigned: '这个音还没有地方发声',
   'recording-missing': '没有匹配的录音，这个音不会响',
 };
 
@@ -50,21 +49,7 @@ function silentNotes(p: Project, sounds: ReturnType<typeof trackSounds>) {
     for (const c of tr.clips)
       for (const n of c.ns) if (n.a !== 0 && n.t >= c.a && n.t < c.b) add(n.id, { r, t: n.t, code, message: plain[code] });
   }
-  const errors = new Map<string, SoundIssue>();
-  let general: SoundIssue | undefined;
-  for (const issue of sounds.issues) {
-    if (issue.level !== 'error') continue;
-    if (issue.noteId && !errors.has(issue.noteId)) errors.set(issue.noteId, issue);
-    // Version or scheme problems are reported once but silence every unmapped note.
-    if (!issue.path?.startsWith('$.tracks')) general ??= issue;
-  }
-  for (const e of sounds.byId.values()) {
-    if (e.event) continue;
-    const issue = errors.get(e.noteId) ?? general;
-    add(e.noteId, issue
-      ? { r: e.r, t: e.t, code: issue.code, message: issue.message }
-      : { r: e.r, t: e.t, code: 'unassigned', message: plain.unassigned });
-  }
+  for (const { noteId, ...s } of silentSounds(sounds)) add(noteId, s);
   for (const [r] of p.tracks.entries())
     if (heard(r, p))
       for (const { n, diagnostic } of missingRecordingNotes<SoundNote>(p, r))
