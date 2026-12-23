@@ -143,7 +143,8 @@ for (const a of folkArchives) {
   assert.ok((await decode(await file(exported))).data.some((s) => Math.abs(s) > 0.001));
   const previewArgs = ['samples', 'preview', reopened, '--voice', a.slot, '--midi', String(a.takes[0].root),
     '--articulation', a.takes[0].articulation];
-  cli([...previewArgs, '--duration-ms', '300', '--out', 'should-not-exist.wav'], /没有长约 .* 秒的录音|缺一段自然收尾的录音/);
+  // 只有自然尾音录音：指定时长也用它。
+  cli([...previewArgs, '--duration-ms', '300', '--out', a.key + '-300ms.wav']);
   cli([...previewArgs, '--out', 'should-not-exist.wav', '--articulation', 'never-recorded'], /参数重复/);
   importPacks.push(pack);
   checks.push({ key: a.key, sha256: built.sha256, takes: built.takes, sources: built.sources,
