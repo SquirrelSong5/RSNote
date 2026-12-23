@@ -99,7 +99,3 @@ dialog:has(#score-import) {
 #import-adjust {
   margin-top: 14px;
 }
-
-.version-pick + #version-panel .version-tools {
-  margin-top: 12px;
-}

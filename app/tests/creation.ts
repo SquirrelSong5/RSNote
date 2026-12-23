@@ -40,66 +40,50 @@ try {
     '声音',
     '帮助',
   ]);
-  const addTrack = async (button: '#manageSounds' | '#add-cue') => {
-    await page.locator('[data-a^="groupplus:"]').first().click();
-    await page.click('#popup [data-a^="inGroup:"]');
-    await page.click(button);
-    await page.waitForSelector(button === '#manageSounds' ? '#samples' : '#cue-editor');
+  const addCue = async (name: string, buffer: Buffer) => {
+    const count = await page.locator('.cue-clip').count();
+    await page.click('[data-a=add]');
+    const chooser = page.waitForEvent('filechooser');
+    await page.click('#popup [data-a=cues]');
+    await (await chooser).setFiles({ name, mimeType: 'audio/wav', buffer });
+    await page.waitForFunction((n) => document.querySelectorAll('.cue-clip').length > n, count);
   };
-  await addTrack('#manageSounds');
   const wave = pcm(
     Float32Array.from({ length: 16000 }, (_, i) => 0.5 * Math.sin(i / 12)),
     32000,
   );
-  await page.setInputFiles('#sample-input', {
-    name: 'solo.wav',
-    mimeType: 'audio/wav',
-    buffer: wave,
-  });
-  await page.waitForSelector('[data-op=original]', { state: 'attached' });
-  await page.click('[data-op=preview]');
-  await page.click('[data-op=pack]');
-  await page.waitForFunction(() =>
-    document.querySelector('#sample-status')?.textContent.includes('已保存'),
-  );
-  const items = await readPack(readFileSync(join(dir, 'result.zip')));
-  assert.equal(items.length, 1);
-  await page.screenshot({ path: 'test-output/creation-samples.png' });
-  await page.keyboard.press('Escape');
   await page.click('[data-a=brush]');
-  const custom = page.locator('#brush-menu .tone').filter({ hasText: '自定义' });
-  assert.equal(await custom.count(), 1);
-  assert.match(await custom.innerText(), /solo/);
-  await page.click('#brush-menu .brush-option:has(.tone small:text("自定义")) [data-preview]');
-  assert.ok(await page.isVisible('#brush-menu'));
+  await page.setInputFiles('#recorded-file', { name: 'solo.wav', mimeType: 'audio/wav', buffer: wave });
+  await page.waitForSelector('#brush-menu', { state: 'hidden' });
+  const openSamples = async () => {
+    await page.click('[data-a="menu:4"]');
+    await page.click('#popup [data-a=samples]');
+    await page.waitForSelector('dialog[open]');
+  };
+  await openSamples();
+  assert.equal(await page.locator('#samples li').count(), 1);
+  assert.match(await page.locator('#samples li').innerText(), /solo/);
+  await page.click('#samples [data-preview]');
+  await page.screenshot({ path: 'test-output/creation-samples.png' });
+  await page.click('#samples [data-drop]');
+  await page.waitForSelector('#samples', { state: 'detached' });
   await page.keyboard.press('Escape');
   await page.click('[data-a=undo]');
-  await page.click('[data-a=brush]');
-  await page.click('dialog [data-a=samples]');
-  await page.waitForSelector('#samples');
-  assert.equal(await page.locator('[data-op=original]').count(), 0);
+  await openSamples();
+  assert.equal(await page.locator('#samples li').count(), 1);
   await page.keyboard.press('Escape');
-  await page.click('[data-a=redo]');
-  await addTrack('#add-cue');
-  await page.setInputFiles('#cue-file', { name: 'vocal.wav', mimeType: 'audio/wav', buffer: wave });
-  await page.fill('#cue-t', '2');
-  await page.click('dialog button[type=submit]');
+  await addCue('vocal.wav', wave);
   const clip = page.locator('.cue-clip').first();
-  await clip.waitFor({ timeout: 10000 });
-
+  const cueTime = () => page.evaluate(async () => (await import('./session.js' as any)).state.p.cues[0].t);
+  const start = await cueTime();
   const box = await clip.boundingBox();
   await page.mouse.move(box.x + 3, box.y + 6);
   await page.mouse.down();
   await page.mouse.move(box.x + 95, box.y + 6, { steps: 5 });
   await page.mouse.up();
-  await clip.click();
-  assert.ok(Number(await page.inputValue('#cue-t')) > 2);
-  await page.click('#cue-hear');
-  await page.keyboard.press('Escape');
+  assert.ok((await cueTime()) > start);
   await page.click('[data-a=undo]');
-  await clip.click();
-  assert.equal(await page.inputValue('#cue-t'), '2');
-  await page.keyboard.press('Escape');
+  assert.equal(await cueTime(), start);
   const melody = pcm(
     Float32Array.from(
       { length: 32000 * 6 },
@@ -107,21 +91,10 @@ try {
     ),
     32000,
   );
-  for (const [kind, t, name] of [
-    ['effect', '13', '合成器'],
-    ['vocal', '4', '人声测试'],
-  ]) {
-    await addTrack('#add-cue');
-    await page.setInputFiles('#cue-file', {
-      name: name + '.wav',
-      mimeType: 'audio/wav',
-      buffer: melody,
-    });
-    await page.selectOption('#cue-kind', kind);
-    await page.fill('#cue-t', t);
-    await page.click('dialog button[type=submit]');
-    await page.waitForSelector('dialog[open]', { state: 'hidden' });
-  }
+  for (const name of ['合成器', '人声测试']) await addCue(name + '.wav', melody);
+  await page.locator('.cue-clip').filter({ hasText: '合成器' }).click({ position: { x: 20, y: 6 } });
+  await page.click('.cue-editor [data-kind=effect]');
+  assert.equal(await page.locator('.cue-row.effect').count(), 1);
   await page.keyboard.press('Space');
   await page.waitForTimeout(400);
   await page.keyboard.press('Space');
@@ -135,10 +108,8 @@ try {
   await page.click('[data-a=arrange]');
   assert.equal((await page.locator('.laneInner').first().boundingBox()).x, ruler.x);
   assert.equal(await page.locator('.cue-stack').evaluate((el) => el.scrollTop), cueScroll);
-  await page.click('[data-a="menu:2"]');
-  await page.click('#popup [data-a=collapse]');
-  await page.click('[data-a="menu:2"]');
-  await page.click('#popup [data-a=collapse]');
+  await page.click('[data-a=collapse]');
+  await page.click('[data-a=collapse]');
   assert.equal(await page.locator('.cue-stack').evaluate((el) => el.scrollTop), cueScroll);
   assert.equal(await page.locator('#axis .cue-clip').count(), 3);
   await page.waitForTimeout(220);
@@ -187,35 +158,17 @@ try {
     position: { x: 10 * Number(await page.inputValue('#zoom')), y: 16 },
   });
   for (const [item, entry, panel] of [
-    ['stage', '.effects [data-a=stage]', '#stage'],
     ['adapt', '#popup [data-a="adapt:fit"]', '#ad-apply'],
-    ['health', '#popup [data-a="adapt:health"]', '#ad-scope'],
+    ['health', '#popup [data-a="adapt:health"]', '.health-dialog'],
     ['stems', '#popup [data-a=stems]', '#stems'],
     ['community', '#popup [data-a=community]', '.community'],
   ]) {
-    if (item === 'stage') {
-      // Projects without effects start with the lane collapsed; 视图 brings it back.
-      if (!(await page.locator('.effects').count())) {
-        await page.click('[data-a="menu:2"]');
-        await page.click('#popup [data-a=fxlane]');
-      }
-    }
     if (item === 'community') await page.click('[data-a="menu:0"]');
     if (item === 'adapt') await page.click('[data-a="menu:1"]');
     if (item === 'health') await page.click('[data-a="menu:4"]');
     if (item === 'stems') await page.click('.reference .options');
     await page.click(entry);
     await page.waitForSelector('dialog[open] ' + panel);
-    if (item === 'stage') {
-      assert.equal(await page.inputValue('.stage-t'), '10');
-      assert.equal(await page.locator('.stage-cell[tabindex="0"]').count(), 1);
-      await page.focus('.stage-list');
-      await page.keyboard.press('Tab');
-      await page.keyboard.press('ArrowRight');
-      assert.equal(await page.locator('.stage-cell:focus').count(), 1);
-      await page.keyboard.press('Tab');
-      assert.equal(await page.locator('.stage-t:focus').count(), 1);
-    }
     await page.screenshot({ path: 'test-output/creation-' + item + '.png', scale: 'css' });
     console.log(item, (await page.locator('dialog').innerText()).slice(0, 38));
     if (item === 'adapt') assert.equal(await page.locator('#adapt nav').count(), 0);

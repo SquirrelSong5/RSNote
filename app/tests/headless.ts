@@ -212,3 +212,20 @@ export async function structureAdvanced(page: Page) {
   // A blank page has no storage yet; the init script covers its first load.
   await page.evaluate(open).catch(() => {});
 }
+
+/** 版本框一开始是空的：搜出一个版本并选中。没有版本框时什么都不做。 */
+export async function pickVersion(page: Page, version = '26.1.2') {
+  if (!(await page.isVisible('#version-pick'))) return;
+  await page.fill('#version-pick', version);
+  await page.click(`#game [data-choice="${version}"]`);
+}
+
+/** 等软件自己的提示框，核对文字后点掉。answer 为 false 时点「取消」。 */
+export async function answerAsk(page: Page, text: RegExp, answer = true) {
+  const box = page.locator('dialog.ask[open]');
+  await box.waitFor();
+  const said = await box.innerText();
+  if (!text.test(said)) throw Error('提示框写的是「' + said + '」');
+  await box.locator('button').nth(answer ? -1 : 0).click();
+  await box.waitFor({ state: 'detached' });
+}

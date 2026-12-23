@@ -12,9 +12,9 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
         import { btn, ic, pop, tool } from './ui/dom.js';
         import { state } from './ui/session.js';
         import { stemsDialog } from './ui/stems.ts';
-        import { cuesDialog } from './ui/cues.ts';
+        import { cueRows, bindCues } from './ui/cues.ts';
         import { communityDialog } from './ui/community.ts';
-        Object.assign(window, {state, stemsDialog, cuesDialog, communityDialog});
+        Object.assign(window, {state, stemsDialog, cueRows, bindCues, communityDialog});
         const row = document.querySelector('.btn-row');
         row.innerHTML = tool('add', '添加音轨', {icon:'plus'}) +
           tool('mark', '', {icon:'flag', hint:'标记', pressed:true}) +
@@ -37,7 +37,7 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
               contents: `
             export const pause=()=>{}, preview=pause, replaceBank=pause, output=pause,
               audition=pause, stopShowcase=pause, enter=pause, adaptDialog=pause,
-              ctx={}, cueBuffer=pause, audioRef={duration:30,sampleRate:44100},
+              ctx={}, cueBuffer=()=>new Promise(()=>{}), audioRef={duration:30,sampleRate:44100},
               update=(_,fn)=>fn(), curr=()=>({i:0}), D={blocks:Array(64).fill(['',''])};
           `,
             }),
@@ -124,7 +124,7 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
     await page.focus('[data-stem=bass]');
     await page.keyboard.press('Space');
     assert.deepEqual(await page.locator('#stems [aria-pressed=true]').allTextContents(), [
-      '低频 · 贝斯',
+      '低音',
     ]);
     await page.hover('[data-stem=melody]');
     for (const theme of ['light', 'dark']) {
@@ -143,34 +143,31 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
     await page.evaluate(() => {
       const w = window as any;
       w.state.p.cues = [
-        { kind: 'effect', name: '<测试>'.repeat(40), duration: 1, t: 2, volume: 1 },
+        { kind: 'effect', name: '<测试>'.repeat(40), duration: 1, t: 2, volume: 1, ogg: 'T2dnUw==', sha256: '0'.repeat(64) },
       ];
-      w.cuesDialog();
+      const box = document.createElement('div');
+      box.id = 'cues';
+      document.body.append(box);
+      box.innerHTML = w.cueRows('', (t: number) => t, '');
+      w.bindCues(box);
     });
-    assert.equal(await page.inputValue('#cue-list'), '1');
-    await page.selectOption('#cue-list', '0');
-    assert.equal(await page.inputValue('#cue-kind'), 'effect');
-    assert.equal(await page.locator('#cue-list option').count(), 2);
-    assert.ok(
-      await page.evaluate(() => {
-        const el = document.querySelector('.dbody');
-        return el.scrollWidth <= el.clientWidth;
-      }),
-    );
-    assert.ok(await page.isVisible('#cue-list:focus'));
-    await page.selectOption('#cue-list', '1');
-    assert.ok(await page.isVisible('#cue-browse'));
-    await page.click('dialog [type=submit]');
-    assert.ok(await page.isVisible('#cue-browse:focus'));
-    assert.match(await page.textContent('#cue-editor output'), /64 MiB/);
-    const file = {
-      name: '长文件名'.repeat(22) + '.wav',
-      mimeType: 'audio/wav',
-      buffer: Buffer.from([1]),
-    };
-    await page.setInputFiles('#cue-file', file);
-    assert.equal(await page.textContent('#cue-browse'), file.name);
-    assert.equal(await page.textContent('#cue-editor output'), '');
+    // 点片段开一个小弹层，里面只有音量、类型和删除。
+    await page.focus('.cue-clip');
+    await page.keyboard.press('Enter');
+    assert.ok(await page.isVisible('.cue-editor input:focus'));
+    assert.deepEqual(await page.locator('.cue-editor [aria-pressed=true]').allTextContents(), ['音效']);
+    assert.ok(await page.locator('.cue-editor').evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await page.locator('.cue-editor input').fill('40');
+    assert.equal(await page.evaluate(() => (window as any).state.p.cues[0].volume), 0.4);
+    assert.equal(await page.locator('.cue-editor').count(), 0);
+    await page.focus('.cue-clip');
+    await page.keyboard.press('Enter');
+    await page.click('.cue-editor [data-kind=vocal]');
+    assert.equal(await page.evaluate(() => (window as any).state.p.cues[0].kind), 'vocal');
+    await page.focus('.cue-clip');
+    await page.keyboard.press('Enter');
+    await page.click('.cue-editor [data-remove]');
+    assert.equal(await page.evaluate(() => (window as any).state.p.cues?.length ?? 0), 0);
     await page.keyboard.press('Escape');
 
     await page.evaluate(() => (window as any).communityDialog());

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
-import { launchElectron } from './headless.ts';
+import { answerAsk, launchElectron, pickVersion } from './headless.ts';
 import { compile } from '../scripts/compile.ts';
 import { blank, uid } from '../domain/score.js';
 import { serialize } from '../native/storage.js';
@@ -111,14 +111,15 @@ try {
   mkdirSync(bad);
   await target(bad);
   await save(3, 'saveas');
-  assert.match(alerts.shift() || '', /工程文件保存失败/);
+  await answerAsk(page, /没有保存成功/);
+  await flush();
   assert.doesNotMatch(await page.innerText('#session'), /已保存/);
   assert.equal(score(b).name, '取消后继续');
   await save(3);
   assert.equal(score(b).name, '失败后继续');
   assert.equal(bytes(a), savedA);
   const home = async () => {
-    await menu('home');
+    await click('home');
     await page.waitForSelector('#recent button');
   };
   const recent = async (path: string, draft = false) => {
@@ -203,7 +204,7 @@ try {
   external.project.revision = uid();
   writeFileSync(a, serialize(external));
   await save(4);
-  assert.match(alerts.shift() || '', /外部修改/);
+  await answerAsk(page, /外部修改/);
   assert.equal(score(a).name, '磁盘新内容');
   assert.doesNotMatch(await page.innerText('#session'), /已保存/);
   const c = join(dir, 'C.rsn');
@@ -212,7 +213,7 @@ try {
   assert.equal(score(c).name, '冲突保留');
   await home();
   await click('new');
-  await page.click('#game [data-choice="26.1.2"]');
+  await pickVersion(page);
   await page.check('#offline');
   await page.click('dialog [type=submit]');
   await page.waitForSelector('#grid');

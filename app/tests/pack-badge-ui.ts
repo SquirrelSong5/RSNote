@@ -49,9 +49,9 @@ try {
   // 1. 标题区：「游戏声音」旁的标签，悬停显示原因。
   await page.click(`[data-a="recent:${mixed.id}"]`);
   await page.waitForSelector('#grid');
-  const badge = page.locator('#transport .pack-badge[data-a=pack-status]');
+  const badge = page.locator('#transport .pack-badge[data-a=playback-plan]');
   assert.equal((await badge.innerText()).trim(), '需要资源包');
-  assert.equal(await badge.getAttribute('aria-label'), expected.message);
+  assert.equal(await badge.getAttribute('aria-label'), '游戏声音 · ' + expected.message);
   assert.equal(await badge.locator('svg').count(), 1, '需要资源包用 SVG 图标');
   await badge.hover();
   await hint.waitFor();
@@ -59,9 +59,9 @@ try {
   await page.screenshot({ path: join(dir, '01-title-hover.png'), clip: { x: 0, y: 0, width: 1440, height: 160 } });
   // 键盘聚焦同样显示原因。
   await page.mouse.move(1000, 18);
-  await page.locator('#transport [data-a=playback-plan]').focus();
-  await page.keyboard.press('Tab');
-  assert.equal(await badge.evaluate((el) => el === document.activeElement), true);
+  await page.locator('#transport [data-a=play]').focus();
+  for (let i = 0; i < 12 && !(await badge.evaluate((el) => el === document.activeElement)); i++)
+    await page.keyboard.press('Tab');
   await hint.waitFor();
   assert.equal(await hint.innerText(), expected.message);
   // 点开就是「游戏声音」。
@@ -72,11 +72,10 @@ try {
   await page.mouse.move(1000, 18);
   await hint.waitFor({ state: 'hidden' });
 
-  // 2. 轨头：混合工程每条轨都有小图标，可访问名称写清原因。
+  // 2. 轨头：只有要资源包的轨有小图标，可访问名称写清原因。
   const marks = page.locator('#trackList .pack-mark');
-  assert.equal(await marks.count(), 2);
+  assert.equal(await marks.count(), 1);
   assert.equal(await marks.nth(0).getAttribute('aria-label'), expected.tracks[0]!.message);
-  assert.equal(await marks.nth(1).getAttribute('aria-label'), '本轨原版可用：只放结构就能听到这些声音');
   // 当前轨的写入行盖在乐器行上，按坐标移过去，确认图标没被挡住。
   const box = (await marks.nth(0).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
@@ -107,7 +106,7 @@ try {
   await page.waitForSelector('dialog[open] #playback-main');
   await page.locator('#playback-main input[value=vanilla]').check();
   await page.keyboard.press('Escape');
-  const loud = page.locator('#transport .pack-badge[data-a=silent]');
+  const loud = page.locator('#transport .pack-badge.has-silent');
   await loud.waitFor();
   const silent = packNeed({ ...mixed, buildSoundScheme: 'vanilla' }).silent;
   assert.equal(silent.length, 3);
@@ -129,14 +128,14 @@ try {
     });
     assert.ok(seen, '定位后看得见这个音');
   };
-  for (const { noteId } of [...silent, silent[0]]) {
+  for (const [i, { noteId }] of silent.entries()) {
     await loud.click();
+    await page.locator('#playback-issues li button').nth(i).click();
     await located(noteId);
   }
   // 体检同一个数，排在最前，点了能定位。
   await page.click('[data-a="menu:4"]');
   await page.click('#popup [data-a="adapt:health"]');
-  assert.match(await page.innerText('.health-summary strong'), /^3 个音不响/);
   const first = page.locator('#ad-issues button').first();
   assert.match(await first.innerText(), /3 个音在游戏里不响：超出原版音域（25 个音）/);
   await page.screenshot({ animations: 'disabled', path: join(dir, '05b-health.png') });
@@ -153,8 +152,7 @@ try {
   await page.screenshot({ path: join(dir, '05-vanilla.png'), clip: { x: 0, y: 0, width: 1440, height: 160 } });
 
   // 5. TimGM6mb：打开时提示一次，标题区留一个「GPL 音色」提醒，悬停说许可和影响。
-  await page.click('[data-a="menu:0"]');
-  await page.click('#popup [data-a=home]');
+  await page.click('header [data-a=home]');
   await page.waitForSelector('#home:not([hidden])');
   await page.click(`[data-a="recent:${gpl.id}"]`);
   await page.waitForSelector('#grid');

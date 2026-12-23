@@ -1,4 +1,4 @@
-// 「整轨换音色」里一步换成录音，和「显示建造细节」记进用户设置。
+// 「换音色」里一步换成录音，和「显示建造细节」记进用户设置。
 // 隐藏离屏静音 Electron、临时配置、合成工程和合成录音。用法：在 app 下 npm run compile 后 node tests/recorded-voice-ui.ts
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -60,7 +60,6 @@ try {
   assert.equal(decoded.rate, 48000);
   assert.ok(Math.abs(decoded.length - 7200) <= 1, 'Opus 时长 ' + decoded.length);
   assert.ok(decoded.peak > 0.05);
-  assert.equal(await page.locator('.dfoot [data-a=samples]').innerText(), '录音详情…');
   await page.locator('#brush-menu .recorded-voices').scrollIntoViewIfNeeded();
   await page.locator('dialog[open]').screenshot({ path: join(dir, '选音色-录音乐器.png') });
   await page.setInputFiles('#recorded-file', wav);

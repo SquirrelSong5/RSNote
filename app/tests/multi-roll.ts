@@ -68,7 +68,6 @@ try{
  await p.mouse.move(1,1);
  await shot('01-all');
  assert.equal(await p.locator('.pkey').count(),128);
- assert.equal(await p.locator('[data-chord].sounding').count(),4);
  assert.equal(await p.locator('[data-midi="64"].sounding').count(),1);
  const idOf=(r:number,t:number,m:number)=>project.tracks[r].clips[0].ns.find(n=>n.t===t&&midi(n.k,n.i)===m).id;
  const drawn=(r:number)=>drawnTracks(p).then(list=>list.includes(r));
@@ -128,18 +127,12 @@ try{
  await click('undo');
  await click('mute:1');
  assert.ok(await drawn(1));
- assert.equal(await p.locator('[data-chord="1"].sounding').count(),0);
  await click('undo');
  await click('solo:4');
- assert.equal(await p.locator('[data-chord].sounding').count(),1);
+ assert.equal(await p.locator('.pkey.sounding').count(),1);
  await click('undo');
  await click('visibility:2');
- const rail=p.locator('#trackList [data-r="1"] .voice');
- await rail.click();await click('menu:2');await click('isolate');
- await p.mouse.move(1,1);
- await shot('03-focus');
- assert.deepEqual(await drawnTracks(p),[1]);
- await click('menu:2');await click('isolate');
+ await p.locator('#trackList [data-r="1"] .voice').click();
  assert.deepEqual(await drawnTracks(p),[0,1,3,4]);
  await click('visibility:2');
  await click('visibility:1');
@@ -175,13 +168,13 @@ try{
  assert.deepEqual((await inspect()).tracks,project.tracks);
  await click('play');
  await p.waitForFunction(()=>document.querySelector('[data-play="true"]') &&
-   (window as any).s.cursor>=8 && document.querySelectorAll('[data-chord].sounding').length>=3);
+   (window as any).s.cursor>=8 && document.querySelectorAll('.pkey.sounding').length>=3);
  await click('play');
  await p.waitForSelector('[data-play="false"]');
  const paused=await p.evaluate(()=>Math.floor((window as any).s.cursor));
- const active=project.tracks.flatMap((tr,r)=>tr.clips[0].ns.some(n=>
-   n.t<=paused && paused<n.t+(n.tail?.ticks??1))?[String(r)]:[]);
- assert.deepEqual(await p.locator('[data-chord].sounding').evaluateAll(els=>els.map(el=>el.getAttribute('data-chord'))),active);
+ const active=[...new Set(project.tracks.flatMap(tr=>tr.clips[0].ns.filter(n=>
+   n.t<=paused && paused<n.t+(n.tail?.ticks??1)).map(n=>midi(n.k,n.i))))].sort((a,b)=>a-b);
+ assert.deepEqual((await p.locator('.pkey.sounding').evaluateAll(els=>els.map(el=>Number(el.getAttribute('data-midi'))))).sort((a,b)=>a-b),active);
  await shot('06-paused');
  await click('home');
  await click('recent:'+vanilla.id);
@@ -218,7 +211,8 @@ try{
  assert.deepEqual((await inspect()).tracks,vanilla.tracks);
  await p.waitForSelector('#toast',{state:'hidden'});
  await shot('05-vanilla');
- await click('rollRange');
+ await p.locator('#trackList [data-r="0"] .rail').click({button:'right'});
+ await p.locator('#popup [data-a=rollRange]').click();
  await p.mouse.click(area.x+21*9.5,outside.y+outside.height/2);
  assert.equal((await inspect()).tracks[0].clips[0].ns.at(-1).k,28);
  await click('undo');

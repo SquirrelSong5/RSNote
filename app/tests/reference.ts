@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launchElectron } from './headless.ts';
+import { answerAsk, launchElectron, pickVersion } from './headless.ts';
 import { pcm } from '../cli/audio.js';
 import { writeMidi, writeNbs } from '../domain/codecs.js';
 import { blank, clip, note, uid } from '../domain/score.js';
@@ -20,11 +20,9 @@ try {
   const errors: string[] = [],
     alerts: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  let approve = true;
   page.on('dialog', async (d) => {
-    if (d.type() === 'alert') alerts.push(d.message());
-    if (approve) await d.accept();
-    else await d.dismiss();
+    alerts.push(d.message());
+    await d.dismiss();
   });
   const wave = (name: string, seconds: number) => ({
     name,
@@ -57,6 +55,12 @@ try {
       },
       files.map((f) => ({ name: f.name, type: f.mimeType, data: f.buffer.toString('base64') })),
     );
+    await page.waitForSelector('#studio:not([inert]), dialog.ask[open]', { state: 'attached' });
+  }
+  /** 会换掉已有的原曲或歌词时，软件先问一句。 */
+  async function replace(files: Input[], text: RegExp, answer = true) {
+    await drop('#studio', ...files);
+    await answerAsk(page, text, answer);
     await page.waitForSelector('#studio:not([inert])', { state: 'attached' });
   }
   async function pick(button: string, ...files: Input[]) {
@@ -86,13 +90,6 @@ try {
     await page.screenshot({ path: join(profile, name + '.png') });
   };
   const submit = 'dialog [type=submit]';
-  const open = async () => {
-    await page.click('.reference b', { button: 'right' });
-    await page.click('#popup [data-a=reference]');
-    await page.waitForSelector('#reference-editor');
-    assert.equal(await page.innerText('#dialog-title'), '原曲与歌词');
-    assert.ok(await page.isDisabled(submit));
-  };
   async function apply() {
     await page.click(submit);
     await page.waitForSelector('dialog[open]', { state: 'hidden' });
@@ -105,15 +102,15 @@ try {
   assert.equal(await page.inputValue('#new-name'), '第一版');
   await page.keyboard.press('Escape');
   await drop('#home', file('损坏.wav', 'bad'), lrc);
-  assert.match(alerts.shift() ?? '', /无法导入/);
+  await answerAsk(page, /这个文件打不开/);
   assert.equal(await page.locator('dialog[open]').count(), 0);
   await drop('#home', lrc, song);
   assert.equal(await page.inputValue('#new-name'), '山谷');
   assert.equal(await page.innerText('#dialog-title'), '还原「山谷」');
-  assert.equal(await page.innerText('#version-current'), '还没选');
+  assert.equal(await page.inputValue('#version-pick'), '');
   assert.ok(await page.isDisabled(submit));
-  await page.click('#game [data-choice="26.1.2"]');
-  assert.equal(await page.innerText('#version-current'), 'Java 26.1.2');
+  await pickVersion(page);
+  assert.match(await page.inputValue('#version-pick'), /26\.1\.2/);
   if (await page.isVisible('#offline')) await page.check('#offline');
   await page.click(submit);
   // A recording without a score hands over to an AI assistant.
@@ -123,7 +120,7 @@ try {
   assert.match(await page.innerText('#transcribe-card'), /提示词示例\s*比如，你可以这样跟 AI 说/);
   assert.doesNotMatch(await page.innerText('#transcribe-card'), /发给 AI/);
   assert.equal(await page.inputValue('#transcribe-target'), 'agents');
-  await page.waitForSelector('dialog[open] [type=submit]:has-text("安装扒谱指引")');
+  await page.waitForSelector('dialog[open] [type=submit]:has-text("安装")');
   await page.click(submit);
   await page.waitForSelector('#transcribe-status:has-text("已装好")');
   assert.equal(await page.innerText(submit), '已安装');
@@ -131,21 +128,19 @@ try {
   await page.waitForSelector('dialog[open]', { state: 'hidden' });
   await page.waitForSelector('#refwave');
   assert.equal(await page.innerText('.lyric'), '晚风');
-  await page.click('[data-a=shift]');
-  await page.fill('#offset', '3');
-  await apply();
+  // 拖波形对齐，轨头写出晚了多少。
+  const wavebox = await page.locator('#refwave').boundingBox();
+  const zoom = Number(await page.inputValue('#zoom'));
+  await page.mouse.move(wavebox.x + 40, wavebox.y + wavebox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(wavebox.x + 40 + zoom * 3, wavebox.y + wavebox.height / 2, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await page.innerText('.reference .voice'), '晚 0.3 秒');
   const original = await snapshot();
   assert.equal(original.bpm, 100);
   assert.equal(original.duration, 1);
   assert.equal(original.shift, 3);
-  await open();
-  assert.match(await page.innerText('#reference-audio'), /保留.*山谷/);
-  await drop('dialog', other, second);
-  assert.match(await page.innerText('#reference-lrc'), /替换.*晚风.*第二版/);
-  await page.click('[data-reset=audio]');
-  assert.match(await page.innerText('#reference-audio'), /保留/);
-  await pick('[data-pick=audio]', other);
-  await apply();
+  await replace([other, second], /原曲换成「小溪\.wav」，歌词换成「第二版\.lrc」/);
   const replacement = await snapshot();
   assert.equal(replacement.duration, 2);
   assert.equal(replacement.peaks, 200);
@@ -156,14 +151,11 @@ try {
   await page.click('[data-a=undo]');
   await page.waitForSelector('.lyric:has-text("晚风")');
   assert.deepEqual(await snapshot(), original);
-  await open();
-  await drop('dialog', song, other);
-  assert.ok(await page.isDisabled(submit));
-  await pick('#reference-browse', second, file('损坏.wav', 'bad'));
-  await page.click(submit);
-  await page.waitForSelector('#reference-editor [role=status]:has-text("无法导入")');
-  await shot('error');
-  await page.keyboard.press('Escape');
+  // 菜单里直接选文件，按类型自动认。
+  await page.click('.reference b', { button: 'right' });
+  await pick('#popup [data-a=reference]', file('损坏.wav', 'bad'));
+  await answerAsk(page, /原曲换成/);
+  await answerAsk(page, /这个文件打不开/);
   assert.deepEqual(await snapshot(), original);
 
   const project = { ...blank(), revision: uid(), name: '其他工程', bpm: 87.5 };
@@ -185,38 +177,37 @@ try {
     assert.deepEqual(await snapshot(), original);
   }
   for (const pair of [
-    [song, file('坏.lrc', 'bad')],
     [mid, file('坏.wav', 'bad'), second],
     [file('坏.mid', 'bad'), song],
   ]) {
     await drop('#studio', ...pair);
-    assert.match(alerts.shift() ?? '', /无法导入/);
+    await answerAsk(page, /这个文件打不开/);
     assert.deepEqual(await snapshot(), original);
   }
-  approve = false;
-  await drop('#studio', other, second);
+  await replace([other, second], /原曲换成/, false);
   assert.deepEqual(await snapshot(), original);
-  approve = true;
   await page.click('[data-a=play]');
   await page.waitForSelector('[data-play=true]');
-  await drop('#studio', other, second);
+  await replace([other, second], /原曲换成/);
   await page.waitForSelector('[data-play=false]');
   assert.deepEqual(await snapshot(), replacement);
   await page.click('[data-a="mode:mix"]');
-  await open();
-  await pick('[data-pick=lrc]', lrc);
-  await apply();
+  await page.click('.reference b', { button: 'right' });
+  await pick('#popup [data-a=reference]', lrc);
+  await answerAsk(page, /^歌词换成「第一版\.LRC」/);
+  await page.waitForSelector('.lyric:has-text("晚风")');
   assert.deepEqual(await snapshot(), {
     ...replacement,
     mode: 'mix',
     lyrics: original.lyrics,
     history: replacement.history + 1,
   });
-  await drop('#studio', song);
+  await replace([song], /原曲换成/);
   assert.equal((await snapshot()).duration, 1);
   assert.equal(await page.innerText('.lyric'), '晚风');
   await page.click('[data-a="menu:0"]');
   await pick('#popup [data-a=import]', second);
+  await answerAsk(page, /歌词换成/);
   await page.waitForSelector('.lyric:has-text("星光")');
   assert.equal((await snapshot()).duration, 1);
   for (const score of [mid, file('乐谱.nbs', writeNbs(notes, project))]) {
@@ -373,16 +364,17 @@ try {
   await page.click('[data-a=home]');
   await page.waitForSelector('#home');
   const nbs = file('春日.nbs', writeNbs(notes, project));
-  // One card: files, name, a version remembered from the last project, optional track details.
+  // 一张卡：文件、名字、要自己选的版本，还有收起来的音轨调整。
   await drop('#home', nbs, song, lrc);
   assert.equal(await page.inputValue('#new-name'), '春日');
   assert.equal(await page.innerText('#dialog-title'), '还原「春日」');
-  assert.equal(await page.innerText('#version-current'), 'Java 26.1.2');
-  assert.equal(await page.isVisible('#version-panel'), false);
+  assert.equal(await page.inputValue('#version-pick'), '');
+  assert.ok(await page.isDisabled(submit));
   assert.equal(await page.isVisible('#mapping'), false);
   await shot('new');
   await page.keyboard.press('Escape');
   await drop('#home', nbs, song, lrc);
+  await pickVersion(page);
   if (await page.isVisible('#offline')) await page.check('#offline');
   await apply();
   assert.equal((await tracks()).length, 1);
@@ -392,8 +384,7 @@ try {
   await page.click('[data-a=home]');
   await page.waitForSelector('#home');
   await drop('#home', mid, song, lrc);
-  await page.click('#version-toggle');
-  await page.click('#game [data-choice="26.1.2"]');
+  await pickVersion(page);
   if (await page.isVisible('#offline')) await page.check('#offline');
   await page.click('#import-more .disclosure-toggle');
   await page.waitForSelector('#mapping label', { state: 'visible' });

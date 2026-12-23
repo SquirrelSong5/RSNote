@@ -223,6 +223,12 @@ test(
         await page.click('#eng-library');
         await page.waitForSelector('#spatial-editor canvas');
         if (n === 2) {
+          // 先看到这首歌现在的样子，只能看，不能误存误用。
+          assert.equal(await page.inputValue('#spatial-library'), '');
+          for (const hidden of ['#spatial-name', '.spatial-palette', '.spatial-panel', '[data-spatial=check]'])
+            assert.ok(await page.isHidden(hidden), hidden);
+          assert.ok(await page.isDisabled('[data-spatial=apply]'));
+          await page.selectOption('#spatial-library', 'example');
           const spatial = (action: string) => page.click('[data-spatial="' + action + '"]');
           await page.selectOption('#spatial-selected', 'upper');
           assert.match(await page.textContent('.spatial-properties'), /模块高度 · Y = 3/);
@@ -280,93 +286,35 @@ test(
           assert.match(await page.textContent('.spatial-properties'), /模块高度 · Y = 3/);
           await page.fill('#spatial-name', '立体样稿');
           await spatial('save');
-          await page.waitForSelector('#spatial-library option[value=立体样稿]', { state: 'attached' });
-          await spatial('example');
-          await page.selectOption('#spatial-library', '立体样稿');
+          await page.waitForSelector('#spatial-library option[value="saved:立体样稿"]', { state: 'attached' });
+          await page.selectOption('#spatial-library', 'example');
+          await page.selectOption('#spatial-library', 'saved:立体样稿');
           assert.match(await page.textContent('.spatial-diagnostics'), /1 个音符端/);
         }
-        await page.click('[data-spatial=legacy]');
-        await page.waitForSelector('#ly-map svg');
       }
-      const action = (id: string) => page.click('[data-op="' + id + '"]');
       const project = () => page.evaluate(() => (window as any).state.p);
       const shot = async (id: string) => {
         if (process.env.RSNOTE_LAYOUT_SHOTS)
           await page.screenshot({ path: join(process.env.RSNOTE_LAYOUT_SHOTS, id + '.png') });
       };
+      const zones = exampleLayout().zones;
+      const flat = { ...exampleLayout(), facing: 'south' as const, zones: [{ ...zones[0], tracks: [3] }, ...zones.slice(1)] };
+      layoutLibrary({ action: 'save', name: '离线', rule: flat });
       await open(2);
-      await page.locator('[value=south]').locator('..').click();
-      await page.fill('#ly-name', '离线');
-      await action('save');
-      await page.waitForSelector('#ly-list option[value=离线]', { state: 'attached' });
-      assert.equal(cli(['layout', 'library', 'show', '离线']).facing, 'south');
-      await action('export');
-      assert.deepEqual(await page.evaluate(() => (window as any).exported), exampleWithFacing());
-      function exampleWithFacing() {
-        return { ...exampleLayout(), facing: 'south' };
-      }
-      await page.setInputFiles('#ly-file', {
-        name: 'layout.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(exampleWithFacing())),
-      });
-      await page.waitForFunction(() =>
-        document.querySelector('#ly-status').textContent.includes('已导入'),
-      );
-      await page.fill('#ly-name', '副本');
-      await action('copy');
-      await page.waitForSelector('#ly-list option[value=副本]', { state: 'attached' });
-      await page.fill('#ly-name', '改名');
-      await action('rename');
-      await page.waitForSelector('#ly-list option[value=改名]', { state: 'attached' })
-        .catch(async error => { throw Error(error.message + '\n' + await page.textContent('#ly-status')); });
-      await action('delete');
-      await action('delete');
-      await page.waitForSelector('#ly-list option[value=改名]', { state: 'detached' });
-      assert.deepEqual(cli(['layout', 'library', 'list']).names, ['立体样稿', '离线']);
-      await action('cancel');
+      // 这首歌没有第 4 轨，用不上这个旧布局。
+      await page.selectOption('#spatial-library', 'saved:离线');
+      assert.ok(await page.isDisabled('[data-spatial=apply]'));
+      assert.notEqual(await page.textContent('#spatial-status'), '');
+      await page.click('[data-spatial=close]');
       await page.keyboard.press('Escape');
       await page.waitForSelector('#engineering', { state: 'detached' });
       await open(4);
-      await page.selectOption('#ly-list', '离线');
-      await action('load');
-      const endpoint = page.locator('[data-end="0"]');
-      const pt = await endpoint.boundingBox();
-      await page.mouse.move(pt.x + pt.width / 2, pt.y + pt.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(pt.x + pt.width / 2, pt.y + pt.height / 2 + 20);
-      await page.mouse.up();
-      assert.ok(Number(await page.inputValue('[data-field="to:0"]')) > 24);
-      await page.fill('#ly-ids', '5');
-      await page.check('#ly-check');
-      assert.ok(await page.isDisabled('[data-op=apply]'));
+      await page.selectOption('#spatial-library', 'saved:离线');
+      assert.ok(await page.isEnabled('[data-spatial=apply]'), await page.textContent('#spatial-status'));
       assert.equal((await project()).buildRule, undefined);
-      await page.fill('#ly-ids', '4');
-      await page.fill('[data-field="width"]', '64');
-      await page.fill('[data-field="to:0"]', '26');
-      await page.fill('[data-field="z:0"]', '0');
-      await page.fill('[data-field="x:0"]', '0');
-      await page.check('#ly-check');
-      assert.ok(await page.isDisabled('[data-op=apply]'));
-      assert.match(await page.textContent('#ly-issues'), /预留/);
-      await shot('conflict');
-      await page.fill('[data-field="x:0"]', '44');
-      assert.equal(await page.isChecked('#ly-check'), false);
-      await page.selectOption('#ly-route', 'group');
-      await page.check('#ly-check');
-      assert.ok(await page.isEnabled('[data-op=apply]'), await page.textContent('#ly-issues'));
-      await shot('desktop');
-      await page.setViewportSize({ width: 360, height: 640 });
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate((theme) => (document.documentElement.style.colorScheme = theme), theme);
-        await page.locator('#layout-editor').evaluate((e) => (e.scrollTop = 0));
-        await shot('narrow-' + theme);
-        assert.ok(
-          await page.locator('#layout-editor').evaluate((e) => e.scrollWidth <= e.clientWidth),
-        );
-      }
-      await action('apply');
-      await page.waitForSelector('#layout-editor', { state: 'detached' });
+      await shot('flat');
+      await page.click('[data-spatial=apply]');
+      await page.waitForSelector('#spatial-editor', { state: 'detached' });
       const saved = await project();
       assert.equal(saved.buildRule.facing, 'south');
       assert.deepEqual(saved.buildRule.zones[0].tracks, [3]);
@@ -380,10 +328,9 @@ test(
         JSON.parse(readFileSync(path('plan.json'), 'utf8')),
       );
       await page.click('#eng-library');
-      await page.click('[data-spatial=legacy]');
-      await action('reset');
-      await action('reset');
-      await page.waitForSelector('#layout-editor', { state: 'detached' });
+      assert.ok(await page.isDisabled('[data-spatial=apply]'));
+      await page.click('[data-spatial=reset]');
+      await page.waitForSelector('#spatial-editor', { state: 'detached' });
       assert.equal((await project()).buildRule, undefined);
       await page.keyboard.press('Escape');
       await page.evaluate(() => (window as any).undo());

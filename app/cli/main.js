@@ -72,8 +72,8 @@ const help = `RSNote ${manifest.version} · 红石音乐命令行
   rsnote build materials 工程.rsn          查看材料清单
   rsnote build check 工程.rsn [布线选项]   查看 valid、issues 和分线 lanes
   rsnote build bundle 工程.rsn [布线选项] --out 交付包.zip
-  rsnote adapt --help                   整曲变速、移调与音乐体检
-  rsnote cues --help                    人声与独立音效
+  rsnote adapt --help                   变速、移调和音乐体检
+  rsnote cues --help                    人声和音效录音
   rsnote layout --help                  三维模块、连接、校验与跨工程自定义红石布局
   rsnote structure --help               自由编辑方块、带类型 NBT 与离线 Java 世界副本
   rsnote stage --help                   舞台事件与数据包

@@ -39,7 +39,7 @@ samples.push({
   layer: {
     ...samples[0].layer,
     durationMs: [300, 300],
-    source: '测试来源 · 录音详情换行测试：以较长的来源说明检查窄屏展开时文件名、力度、适用谱面时值和来源可以完整阅读。',
+    source: '测试来源 · 来源换行测试：以较长的来源说明检查窄屏展开时文件名、力度、适用谱面时值和来源可以完整阅读。',
   },
   recordedDurationMs: 400,
 });
@@ -106,14 +106,14 @@ try {
   await page.keyboard.press('Control+z');
 
   await click('engineering');
-  assert.ok(await page.isChecked('#eng-range input[value=vanilla]'));
+  assert.equal(await page.inputValue('#eng-legacy-range'), 'vanilla');
   assert.equal(await page.inputValue('#eng-format'), 'bundle');
-  await page.click('#eng-range label:has(input[value=recordings])');
+  await page.selectOption('#eng-legacy-range', 'recordings');
   assert.equal(await page.locator('#eng-detail').count(),0);
   assert.ok(await page.isHidden('#eng-closeup'));
-  await page.click('#eng-range label:has(input[value=hybrid])');
+  await page.selectOption('#eng-legacy-range', 'hybrid');
   assert.ok(await page.isHidden('#eng-closeup'));
-  await page.click('#eng-range label:has(input[value=recording-heads])');
+  await page.selectOption('#eng-legacy-range', 'recording-heads');
   assert.ok(await page.isVisible('#eng-closeup'));
   await page.evaluate(() => {
     const started = [];
@@ -149,7 +149,7 @@ try {
   await page.click('#eng-apply');
   await page.keyboard.press('Escape');
   await click('engineering');
-  assert.ok(await page.isChecked('#eng-range input[value=recording-heads]'));
+  assert.equal(await page.inputValue('#eng-legacy-range'), 'recording-heads');
   await page.keyboard.press('Escape');
   const saved = join(dir, 'recording.rsn');
   await app.evaluate(({ dialog }, filePath) => {
@@ -178,7 +178,7 @@ try {
     ...Array.from({ length: 14 }, (_, j) => note(20 + j, j + 1, 12)),
   ]);
   await click('engineering');
-  await page.click('#eng-range label:has(input[value=recordings])');
+  await page.selectOption('#eng-legacy-range', 'recordings');
   assert.ok(await page.isHidden('#eng-closeup'));
   assert.ok(await page.isDisabled('#eng-export'));
   await page.locator('#engineering').evaluate(el => { el.scrollTop = 0; });
@@ -187,7 +187,7 @@ try {
   await page.locator('#eng-issues button').filter({ hasText: /没有空闲的底座方块放这段录音.*回到乐谱/ }).click();
   await page.waitForSelector('#engineering', { state: 'detached' });
   await click('engineering');
-  await page.click('#eng-range label:has(input[value=hybrid])');
+  await page.selectOption('#eng-legacy-range', 'hybrid');
   assert.ok(await page.isVisible('#eng-closeup'));
   assert.ok(await page.isEnabled('#eng-export'));
   await page.locator('#engineering').evaluate(el => { el.scrollTop = 0; });

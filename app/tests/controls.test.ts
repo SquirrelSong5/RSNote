@@ -14,11 +14,11 @@ test(
       stdin: {
         contents: `
  import {settings} from './ui/preferences.js';
- import {groupDialog,trackRows,toggleGroup} from './ui/groups.js';
+ import {trackRows,toggleGroup} from './ui/groups.js';
  import {state} from './ui/session.js';
  import {disclosure,bindDisclosures,setExpanded} from './ui/disclosure.ts';
  import {modal} from './ui/dom.js';
- Object.assign(window,{settings,groupDialog,trackRows,toggleGroup,state,disclosure,bindDisclosures,setExpanded,modal});
+ Object.assign(window,{settings,trackRows,toggleGroup,state,disclosure,bindDisclosures,setExpanded,modal});
  `,
         resolveDir: process.cwd(),
       },
@@ -86,7 +86,7 @@ test(
       const fits = async () =>
         assert.ok(await page.locator('.dbody').evaluate((e) => e.scrollWidth <= e.clientWidth));
       const draft = page.locator('#pref-draft');
-      assert.match(await page.ariaSnapshot(), /switch "自动备份未保存的修改（推荐开启）" \[checked\]/);
+      assert.match(await page.ariaSnapshot(), /switch "自动备份未保存的修改" \[checked\]/);
       await draft.press('Space');
       assert.ok(!(await draft.isChecked()));
       assert.equal(
@@ -101,12 +101,7 @@ test(
       await page.keyboard.press('Escape');
       await page.evaluate(() => {
         document.documentElement.dataset.theme = 'dark';
-        (window as any).groupDialog();
       });
-      await page.check('.members input[value="1"]');
-      await page.press('.members input[value="0"]', 'Space');
-      assert.equal(await page.locator('.members input:checked').count(), 1);
-      await shot('members');
       assert.deepEqual(
         await page.evaluate(() => {
           const w = window as any;

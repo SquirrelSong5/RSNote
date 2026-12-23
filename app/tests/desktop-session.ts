@@ -58,7 +58,9 @@ const apply = (action: string, revision: string, ops: unknown) =>
   cli(['desktop', action, '--revision', revision, '--ops', '-'], ops);
 const reject = (args: string[], input?: unknown) => cli(['desktop', ...args], input, true).error;
 const disk = () => readFileSync(song, 'utf8');
-cli(['new', '--game', '26.1.2', '--template', 'sample', '--out', song]);
+// 只有分了组的轨才能折叠。
+cli(['new', '--game', '26.1.2', '--template', 'sample', '--out', song + '.seed.rsn']);
+cli(['edit', song + '.seed.rsn', '--ops', '-', '--out', song], [{ op: 'group.add', name: '主奏', tracks: [1] }]);
 const original = disk();
 const source = JSON.parse(original).project;
 const firstClip = source.tracks[0].clips[0];
@@ -142,7 +144,7 @@ try {
   const arrange = apply('view', view.revision, { ...region, page: 'arrange', select: 'clips' });
   assert.deepEqual(arrange.clips, [firstClip.id]);
   const folded = apply('view', arrange.revision, { fold: true, followPlayhead: true });
-  assert.deepEqual(folded.folded, [...arrange.folded, '默认分组']);
+  assert.deepEqual(folded.folded, [...arrange.folded, '主奏']);
   assert.equal(folded.followPlayhead, true);
   const group = page.locator('#trackList [data-a="fold:0"]').first();
   assert.equal(await group.getAttribute('aria-expanded'), 'false');
@@ -150,6 +152,7 @@ try {
     page: 'fit',
     select: 'clear',
     loop: false,
+    track: 1,
     fold: false,
   });
   assert.equal(await group.getAttribute('aria-expanded'), 'true');
@@ -271,19 +274,12 @@ try {
   const blockedDraft = file(`drafts/${beforeFailure.id}.rsn`);
   mkdirSync(blockedDraft);
   try {
-    // Capture the expected alert in the renderer. Packaged Electron may also
-    // dispatch it to a native dialog before Playwright can dismiss it.
-    await page.evaluate(() => {
-      const original = window.alert;
-      window.alert = (message) => {
-        window.alert = original;
-        document.body.dataset.draftAlert = String(message);
-      };
-    });
     const failedSwitch = join(outside, 'failed-switch.rsn');
     cli(['new', '--game', '26.1.2', '--out', failedSwitch]);
-    await page.waitForFunction(() => !!document.body.dataset.draftAlert);
-    assert.match(await page.locator('body').getAttribute('data-draft-alert'), /^自动备份失败，请按 Ctrl\+S 保存工程/);
+    const failed = page.locator('dialog.ask[open]');
+    await failed.waitFor();
+    assert.match(await failed.innerText(), /^自动备份失败，请按 Ctrl\+S 保存工程/);
+    await page.keyboard.press('Escape');
     await opened('CLI 首页打开');
     assert.equal(desktop('status').id, beforeFailure.id);
     assert.ok(existsSync(failedSwitch));

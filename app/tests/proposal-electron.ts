@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
-import { launchElectron } from './headless.ts';
+import { answerAsk, launchElectron } from './headless.ts';
 import { compile } from '../scripts/compile.ts';
 import { all, midi } from '../domain/score.js';
 import { applyProposal } from '../domain/proposal-ops.ts';
@@ -69,7 +69,7 @@ async function session(run: (h: any) => Promise<void>) {
     await click('open');
     await (await chooser).setFiles(song);
     await page.waitForSelector('#grid');
-    await run({ page, click, save, importProposal, settle, alerts });
+    await run({ page, click, save, importProposal });
     assert.deepEqual(errors, []);
     assert.deepEqual(alerts, []);
   } finally {
@@ -80,16 +80,15 @@ async function session(run: (h: any) => Promise<void>) {
 try {
   await session(async ({ page, click, save, importProposal }) => {
     await importProposal();
-    assert.match(await page.innerText('[data-a=trialops]'), /操作 4\/4/);
-    assert.match(await page.innerText('#delta'), /改 6 · 增 3 · 删 1/);
+    assert.equal(await page.innerText('[data-a=trialops]'), '4 处修改');
     // Before and after switch without leaving the trial.
     await click('before');
     await click('after');
     // Partial: drop op 1 in the real dialog.
     await click('trialops');
-    await page.getByRole('switch', { name: /^1 · 修改/ }).uncheck();
-    await page.getByRole('button', { name: '试听所选' }).click();
-    assert.match(await page.innerText('[data-a=trialops]'), /操作 3\/4/);
+    await page.locator('dialog [name=op]').first().uncheck();
+    await page.click('dialog [type=submit]');
+    assert.match(await page.innerText('[data-a=trialops]'), /选了 3 \/ 4 处修改/);
     await click('accept');
     await page.waitForSelector('[data-a=trialops]', { state: 'detached' });
     await save();
@@ -111,14 +110,12 @@ try {
     assert.deepEqual(shape(disk()), shape(expectAll), 'full accept after reopen');
   });
   // Reopen again: the scoped tracks changed, so importing is refused.
-  await session(async ({ page, click, alerts }) => {
+  await session(async ({ page, click }) => {
     const chooser = page.waitForEvent('filechooser');
     await click('menu:3');
     await click('proposal');
     await (await chooser).setFiles(take);
-    await page.waitForFunction(() => true);
-    for (let j = 0; j < 40 && !alerts.length; j++) await page.waitForTimeout(50);
-    assert.match(alerts.splice(0).join("|"), /保护区间.*已变化/);
+    await answerAsk(page, /这个文件打不开.*已变化/s);
     assert.equal(await page.locator('[data-a=trialops]').count(), 0);
   });
   console.log('proposal e2e: import, op picker, partial accept, undo, reopen, full accept, stale refusal OK');

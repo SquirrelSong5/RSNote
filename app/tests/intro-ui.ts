@@ -48,7 +48,7 @@ try {
   await p.waitForFunction(() => document.querySelector('#eng-msg')?.textContent.includes('已取消片头导出'));
   assert.equal(await readProject(), original);
   for (const range of ['vanilla', 'extended', 'heads']) {
-    await p.click('#eng-range label:has(input[value=' + range + '])');
+    await p.selectOption('#eng-legacy-range', range);
     const dest = join(profile, range + '.zip');
     await app.evaluate(({ dialog }, path) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });

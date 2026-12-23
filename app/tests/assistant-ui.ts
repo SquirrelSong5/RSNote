@@ -16,7 +16,7 @@ const file = join(folder, 'ui', 'fixture.html');
 const head = readFileSync('ui/index.html', 'utf8').split('</head>')[0];
 writeFileSync(
   file,
-  head + '</head><body><dialog></dialog><script type="module" src="./fixture.js"></script></body>',
+  head + '</head><body><dialog></dialog><div id="popup" hidden></div><div id="toast" popover="manual" hidden></div><script type="module" src="./fixture.js"></script></body>',
 );
 writeFileSync(
   join(folder, 'ui', 'fixture.js'),
@@ -30,7 +30,8 @@ window.desktop = { skill: async (id, action, name) => {
   const path = 'C:/Users/Demo/' + root + '/skills/' + name;
   if(action === 'install') installed.add(path);
   const old = id==='kiro' && name==='rsnote';
-  return {path, status: id==='cursor'?'conflict':installed.has(path)?'installed':old?'outdated':'missing'};
+  const found = ['claude', 'cursor', 'kiro'].includes(id) || root === '.agents';
+  return {path, found, status: id==='cursor'?'conflict':installed.has(path)?'installed':old?'outdated':'missing'};
 }};
 window.second = text => document.querySelector('.dbody').append(codeBlock(text));
 assistantDialog();
@@ -66,6 +67,11 @@ try {
   assert.equal(await picker.locator('input:checked').count(), 1);
   assert.ok(await picker.evaluate((el) => el.classList.contains('segmented')));
   const choices = page.locator('#skill-target button');
+  // 先只列本机有的，其余点「更多」才出来。
+  await page.waitForFunction(() => document.querySelectorAll('#skill-target button:not([hidden])').length === 4);
+  assert.deepEqual(await page.locator('#skill-target button:visible').allInnerTexts(), ['通用', 'Claude Code', 'Cursor', 'Kiro CLI']);
+  await page.getByRole('button', { name: '更多', exact: true }).click();
+  assert.ok(await page.isHidden('.skill-more'));
   assert.ok(
     await choices.evaluateAll(
       (items) => items[0].getBoundingClientRect().top === items[1].getBoundingClientRect().top,
@@ -133,10 +139,10 @@ try {
   // An untouched older copy is marked in the grid and updated with one click.
   const kiro = page.locator('[data-choice="kiro"]');
   await page.waitForFunction(() => document.querySelector('[data-choice="kiro"]')!.classList.contains('skill-outdated'));
-  assert.equal(await kiro.locator('small').evaluate((el) => getComputedStyle(el, '::before').content), '"可更新 · "');
+  assert.equal(await kiro.locator('span').last().evaluate((el) => getComputedStyle(el, '::after').content), '"可更新"');
   await select('kiro');
   assert.match(await page.locator('.skill-path').innerText(), /比软件里的旧，可以更新/);
-  assert.equal(await submit.innerText(), '更新 Skill');
+  assert.equal(await submit.innerText(), '更新');
   await page.locator('dialog').evaluate((el) => (el.scrollTop = 0));
   await shot('outdated-dark');
   await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));

@@ -6,7 +6,6 @@ import { blank, track, clip, note, uid } from '../domain/score.js';
 import { Drafts } from '../native/storage.js';
 import { compile } from '../scripts/compile.ts';
 import { pcm } from '../cli/audio.js';
-import { unzipSync } from 'fflate';
 
 mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/effects-'));
@@ -38,16 +37,12 @@ try {
     errors.push(d.message());
     await d.dismiss();
   });
-  const file = join(dir, 'saved.rsn'),
-    zip = join(dir, 'stage.zip');
+  const file = join(dir, 'saved.rsn');
   await app.evaluate(
-    ({ dialog }, [file, zip]) => {
-      dialog.showSaveDialog = async (...args: any[]) => ({
-        canceled: false,
-        filePath: args.at(-1).defaultPath.endsWith('.zip') ? zip : file,
-      });
+    ({ dialog }, filePath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath });
     },
-    [file, zip],
+    file,
   );
   const key = (s: string) => p.keyboard.press(s);
   const shot = (s: string) => p.screenshot({ path: join(dir, s + '.png'), animations: 'disabled' });
@@ -262,20 +257,6 @@ try {
   await p.setInputFiles('#file', file);
   await p.waitForFunction((id) => (window as any).s.p.id !== id, prior);
   assert.deepEqual((await snapshot()).events, saved.events);
-  await click('.effects [data-a=stage]');
-  await click('#stage [data-cmd=export]');
-  await p.waitForFunction(() =>
-    document.querySelector('.stage-status').textContent.includes('已导出'),
-  );
-  const files = unzipSync(readFileSync(zip));
-  assert.ok(files['pack.mcmeta']);
-  assert.match(
-    Object.values(files)
-      .map((data) => Buffer.from(data).toString())
-      .join('\n'),
-    /scoreboard players set #pulse \S+ 8/,
-  );
-  await key('Escape');
   await click('[data-a=play]');
   await p.waitForFunction(() => (window as any).s.cursor > 2);
   await click('[data-a=play]');
@@ -306,7 +287,7 @@ try {
   await p.waitForFunction(() => (window as any).s.z < 16);
   await aligned();
   console.log(
-    'old project, Ctrl box, same-tick selection, save, reopen, stage ZIP, play, scroll and zoom passed',
+    'old project, Ctrl box, same-tick selection, save, reopen, play, scroll and zoom passed',
   );
   await p.waitForSelector('#toast', { state: 'hidden' });
   await p.evaluate(async () => {

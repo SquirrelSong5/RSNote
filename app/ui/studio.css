@@ -689,8 +689,7 @@ footer button {
 .instrumentMark {
   flex: none;
 }
-.track-source,
-.bank-heading {
+.track-source {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -701,9 +700,6 @@ footer button {
 }
 #trackName {
   flex: 1;
-}
-#manageSounds {
-  color: var(--tool-accent);
 }
 .bank button {
   gap: 12px;
@@ -749,40 +745,15 @@ footer button {
   justify-content: flex-start;
   min-width: 0;
 }
-.group-rail span,
-.members span,
-.members small {
+.group-rail span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.group-rail small,
-.members small {
+.group-rail small {
   color: light-dark(var(--light-muted), #aaa);
   margin-left: auto;
 }
-#group-name {
-  width: 100%;
-}
-#ungroup {
-  margin-right: auto;
-  color: light-dark(#ae253e, #fa818d);
-}
-.members {
-  max-height: 36vh;
-  overflow: auto;
-}
-.dbody .members label {
-  margin: 0;
-  padding: 9px;
-  cursor: pointer;
-  border-radius: var(--radius-control);
-}
-.members label:hover {
-  background: #8882;
-}
-
-
 .group-rail button:first-child {
   gap: 6px;
 }

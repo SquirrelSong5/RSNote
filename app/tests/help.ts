@@ -68,15 +68,6 @@ try {
         assert.equal(await keys('临时框选'), 'Ctrl + 左键拖动');
         assert.equal(await keys('切换框选'), 'V');
         assert.equal(await keys('取消选择'), 'Esc');
-        assert.equal(await keys('上下浏览'), '滚轮');
-        assert.deepEqual(
-          await page
-            .locator('.operation-help dl div')
-            .filter({ hasText: '左右平移' })
-            .locator('dd')
-            .allTextContents(),
-          ['Shift + 滚轮', '横向滚轮'],
-        );
         assert.deepEqual(
           await page
             .locator('.operation-help dl div')
@@ -87,14 +78,16 @@ try {
           [process.platform === 'darwin' ? '⌘' : 'Ctrl', 'Shift', 'Z'],
         );
       } else if (action === 'feedback') {
-        await page.waitForSelector('.feedback-preview pre');
+        await page.waitForSelector('.feedback-preview pre', { state: 'attached' });
         const text = await page.textContent('.feedback-preview pre');
         assert.ok(text.startsWith('反馈类型：某一步用不了'), text);
         assert.ok(text.includes('软件版本：' + version), text);
         assert.match(text, /来自：桌面/);
         assert.ok(!text.includes(dir), text);
-        assert.equal(await page.textContent('.feedback-log span'), '最近没有出错记录');
-        assert.equal(await page.isDisabled('#feedback-log'), true);
+        assert.ok(await page.isHidden('.feedback-log'));
+        assert.ok(await page.isHidden('.feedback-preview pre'));
+        await page.click('.feedback-preview summary');
+        assert.ok(await page.isVisible('.feedback-preview pre'));
         assert.equal(await page.textContent('dialog button[type=submit]'), '在 GitHub 提交');
       } else {
         assert.equal(await page.textContent('.about-brand span'), '软件版本 ' + version);

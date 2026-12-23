@@ -15,7 +15,7 @@ import { decode } from './audio.js';
 const help = `rsnote adapt <操作> 工程.rsn [选项]
   health                      全工程音乐体检、问题位置与变速建议
   import --file 歌.mid|歌.nbs [--voice ID] [--track N] [--fold|--phrases]   追加原始谱
-  fit [--speed 0.5..2|auto] [--pitch -24..24] [--original] [--gap 8] [--grid] [--fold|--phrases] [--sync-ref]  整曲变速与移调
+  fit [--speed 0.5..2|auto] [--pitch -24..24] [--original] [--gap 8] [--grid] [--fold|--phrases] [--sync-ref]  变速和移调
   ref [--speed 0.5..2] [--pitch -12..12]   仅处理整首原曲
   loop --start 刻 --end 刻     设置循环，配合 play --start ... --end ... --loops N
 写工程需 --out 新.rsn 或 --dry-run。可用 --revision 校验版本。--original 从导入音高重新适配，--grid 忽略起音余量，默认保留音高，--phrases 按乐句移八度，--fold 逐音折回。所有输出禁止覆盖。`;

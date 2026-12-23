@@ -68,6 +68,15 @@ const wav = pcm(
   Float32Array.from({ length: 16000 }, (_, j) => 0.5 * Math.sin(j / 8)),
   32000,
 );
+// 命令行仍可换掉一种乐器在全工程里的声音；界面照样打开、试听、播放和删除。
+const seeded = join(dir, 'seeded.rsn');
+const wavFile = join(dir, 'sine.wav');
+writeFileSync(wavFile, wav);
+execFileSync(
+  process.execPath,
+  [resolve('cli/main.js'), 'samples', 'add', legacy, '--voice', id, '--file', wavFile, '--name', name, '--out', seeded],
+  { windowsHide: true, env: { ...process.env, HOME: dir, USERPROFILE: dir, RSNOTE_PROFILE: join(dir, 'seed-profile') } },
+);
 const errors: string[] = [];
 async function session(reopen: boolean) {
   const profile = join(dir, reopen ? 'offline' : 'edit');
@@ -102,8 +111,8 @@ async function session(reopen: boolean) {
     const brush = p.locator('.brushVoice');
     const waitName = async (value: string) =>
       p.waitForFunction((n) => document.querySelector('.brushVoice')?.textContent === n, value);
-    await p.setInputFiles('#file', reopen ? saved : legacy);
-    await waitName(reopen ? name : vanilla);
+    await p.setInputFiles('#file', reopen ? saved : seeded);
+    await waitName(name);
     await p.evaluate(async () => {
       const path = './audio.js',
         sessionPath = './session.js';
@@ -142,55 +151,33 @@ async function session(reopen: boolean) {
     };
     const tracks = () => p.evaluate(() => (window as any).state.p.tracks);
     const manage = async () => {
-      await click('brush');
-      await p.click('dialog [data-a=samples]');
+      await click('menu:4');
+      await p.click('#popup [data-a=samples]');
       await p.waitForSelector('#samples');
     };
     const first = await banks();
     if (reopen) {
-      await click('menu:4');
-      await p.click('#popup [data-a=samples]');
-      assert.equal(await p.getAttribute('#samples nav .on', 'data-slot'), id);
-      await close();
-      await click('menu:2');
-      await click('triggers');
-      assert.ok((await p.innerText('#hit-list')).includes(name));
+      await manage();
+      assert.ok((await p.innerText('#samples li')).includes(name));
       await close();
     }
     if (!reopen) {
       await manage();
-      assert.match(await p.innerText('#sample-usage'), /2 条轨道.*2 个音符/);
-      await p.click('#sample-detail .disclosure-toggle');
-      await p.fill('#sample-name', name);
-      await p.setInputFiles('#sample-input', {
-        name: 'sine.wav',
-        mimeType: 'audio/wav',
-        buffer: wav,
-      });
-      await p.waitForSelector('[data-op=reset]');
+      assert.equal(await p.locator('#samples li').count(), 1);
       await shot('sample');
-      await p.click('[data-op=preview]');
-      assert.deepEqual(await started(1), [(await banks())[0]]);
+      await p.click('#samples [data-preview]');
+      assert.deepEqual(await started(1), [first[0]]);
+      await p.click('#samples [data-drop]');
+      await p.waitForSelector('#samples', { state: 'detached' });
       await close();
-      await waitName(name);
-      assert.deepEqual(await tracks(), project.tracks);
-      const custom = await banks();
-      assert.notEqual(custom[0], first[0]);
-      assert.equal(custom[1], first[1]);
-      await click('undo');
       await waitName(vanilla);
-      assert.deepEqual(await banks(), first);
-      await click('redo');
-      await waitName(name);
-      assert.deepEqual(await banks(), custom);
-      await manage();
-      await p.click('[data-op=reset]');
-      await p.waitForSelector('[data-op=reset]', { state: 'detached' });
-      await close();
-      assert.deepEqual(await banks(), first);
+      assert.deepEqual(await tracks(), project.tracks);
+      const original = await banks();
+      assert.notEqual(original[0], first[0]);
+      assert.equal(original[1], first[1]);
       await click('undo');
       await waitName(name);
-      assert.deepEqual(await banks(), custom);
+      assert.deepEqual(await banks(), first);
       await p.keyboard.press('Control+Shift+s');
       await p.waitForFunction(() =>
         document.querySelector('#session').textContent.includes('已保存'),
@@ -202,8 +189,8 @@ async function session(reopen: boolean) {
         [id],
       );
       assert.deepEqual(Buffer.from(doc.project.samples[0].original, 'base64'), wav);
-      writeFileSync(join(dir, 'bank.json'), JSON.stringify(custom));
-      console.log({ first, custom });
+      writeFileSync(join(dir, 'bank.json'), JSON.stringify(first));
+      console.log({ first, original });
     }
     const [sample, other] = await banks();
     assert.equal(sample, JSON.parse(readFileSync(join(dir, 'bank.json'), 'utf8'))[0]);
@@ -232,8 +219,8 @@ async function session(reopen: boolean) {
       await p.click('[data-preview="' + i + '"]');
       assert.deepEqual(await started(1), [sample]);
       await close();
-      await p.locator('[data-a^="groupplus:"]').first().click();
-      await p.click('#popup [data-a^="inGroup:"]');
+      await click('add');
+      await p.click('#popup [data-a=addtrack]');
       assert.ok((await p.innerText('[data-sound="' + i + '"]')).includes(name));
       await p.click('[data-sound="' + i + '"]');
       await p.click('dialog button[type=submit]');
@@ -246,7 +233,6 @@ async function session(reopen: boolean) {
       assert.deepEqual((await tracks()).slice(0, 3), project.tracks);
       assert.equal((await tracks())[3].clips[0].ns[0].i, control);
       assert.equal((await banks())[0], sample);
-      await click('menu:0');
       await click('home');
       await p.waitForSelector('#home');
       await p.setInputFiles('#file', separate);

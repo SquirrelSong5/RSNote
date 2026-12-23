@@ -126,7 +126,7 @@ try {
   await checkMenu();
   await shot('menu');
   assert.deepEqual(await p.locator('#grid').boundingBox(), grid);
-  assert.match(await p.locator('#dialog-title').innerText(), /整轨换音色.*主旋律/);
+  assert.match(await p.locator('#dialog-title').innerText(), /换音色.*主旋律/);
   const hear = p.locator('[data-preview="2"]');
   assert.equal(await hear.getAttribute('aria-label'), '试听长笛');
   assert.equal(await hear.locator('svg').getAttribute('fill'), 'none');
@@ -354,7 +354,7 @@ try {
   const firstName = p.locator('#trackList [data-r="0"] .name b');
   const second = p.locator('#trackList [data-r="1"] .rail');
   const popup = p.locator('#popup');
-  const change = popup.locator('[data-a="instrument:1"]');
+  const change = popup.locator('[data-a=brush]');
   const options = second.locator('.options');
   for (const view of ['write', 'arrange']) {
     await click(view);
@@ -408,7 +408,7 @@ try {
     assert.equal((await inspect()).focus, 1);
     assert.deepEqual(
       await popup.locator('button').evaluateAll((buttons) => buttons.map((b) => b.dataset.a)),
-      ['trackname', 'playback-track', 'instrument:1', ...(view === 'write' ? ['visibility:1'] : []), 'group', 'droptrack'],
+      ['trackname', 'brush', ...(view === 'write' ? ['visibility:1'] : []), 'group', 'droptrack'],
     );
     await shot(view + '-more');
     await p.keyboard.press('Escape');
@@ -426,9 +426,8 @@ try {
     assert.equal((await inspect()).focus, 1);
     await shot(view + '-context');
     await change.click();
-    assert.match(await p.innerText('#dialog-title'), /整轨换音色.*伴奏 1/);
-    await p.click('[data-sound="4"]');
-    await p.click('dialog [type=submit]');
+    assert.match(await p.innerText('#dialog-title'), /换音色.*伴奏 1/);
+    await p.click('[data-voice="4"]');
     const changed = await inspect();
     assert.equal(changed.tracks[1].i, 4);
     assert.ok(changed.tracks[1].clips.every((c) => c.ns.every((n) => n.i === 4)));

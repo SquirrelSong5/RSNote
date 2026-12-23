@@ -4,7 +4,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { launchElectron } from './headless.ts';
+import { launchElectron, pickVersion } from './headless.ts';
 import { sampleProject } from '../domain/sample.js';
 import { blank, clip, note, triggers } from '../domain/score.js';
 import { writeMidi } from '../domain/codecs.js';
@@ -77,7 +77,7 @@ try {
     await page.waitForTimeout(300);
     await dialogShot(page, '01-import-step2');
   } else {
-    await page.click('#game [data-choice="26.1.2"]');
+    await pickVersion(page);
     await page.waitForTimeout(300);
     await dialogShot(page, '01-import-version');
     await page.click('#import-more .disclosure-toggle');
@@ -90,7 +90,7 @@ try {
   // 2. 只导入录音：建好工程后出现「让 AI 扒谱」。
   await drop(page, audio);
   await dialogShot(page, '02-recording');
-  if (await page.isVisible('#game [data-choice="26.1.2"]')) await page.click('#game [data-choice="26.1.2"]');
+  await pickVersion(page);
   if (await page.isVisible('#offline')) await page.check('#offline');
   await page.click('dialog [type=submit]');
   await page.waitForSelector('#studio:not([hidden])');
@@ -101,8 +101,7 @@ try {
   } else await page.screenshot({ path: join(out, '02-recording-studio.png') });
 
   // 3. 放进游戏：打开示例工程。
-  await page.click('[data-a="menu:0"]');
-  await page.click('#popup [data-a=home]');
+  await page.click('header [data-a=home]');
   await page.waitForSelector('#home:not([hidden])');
   await page.click('[data-a=sample]');
   await page.waitForSelector('#grid');
@@ -120,11 +119,10 @@ try {
   await page.waitForSelector('dialog[open]', { state: 'hidden' });
 
   // 3b. 一首短曲放得进一个结构方块：导出后的三步说明，悬停存档目录看具体路径。
-  await page.click('[data-a="menu:0"]');
-  await page.click('#popup [data-a=home]');
+  await page.click('header [data-a=home]');
   await page.waitForSelector('#home:not([hidden])');
   await drop(page, tiny);
-  if (await page.isVisible('#game [data-choice="26.1.2"]')) await page.click('#game [data-choice="26.1.2"]');
+  await pickVersion(page);
   if (await page.isVisible('#offline')) await page.check('#offline');
   await page.click('dialog [type=submit]');
   await page.waitForSelector('#project:has-text("小星星")');
@@ -163,7 +161,7 @@ try {
     await page.waitForSelector('dialog[open] #score-import', { timeout: 30000 });
     await page.waitForTimeout(800);
     await page.screenshot({ path: join(out, '04-lesson-import-2.png') });
-    if (await page.isVisible('#game [data-choice="26.1.2"]')) await page.click('#game [data-choice="26.1.2"]');
+    await pickVersion(page);
     await page.waitForTimeout(500);
     await page.screenshot({ path: join(out, '04-lesson-import-3.png') });
     await page.keyboard.press('Escape');

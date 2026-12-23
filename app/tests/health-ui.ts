@@ -90,9 +90,7 @@ try {
   await open();
   const row = page.locator('#ad-issue0');
   assert.equal(await page.locator('#ad-issues li').count(), 1);
-  assert.match(await page.innerText('.health-summary'), /1 处建议听一下.*检查了全曲 1 条音轨/s);
-  assert.match(await row.innerText(), /旋律.*0:00.*0\.2 秒内从 C4 跳到 D5，升 14 个半音/s);
-  assert.equal(await row.locator('.health-hint').count(),0);
+  assert.match(await row.innerText(), /0\.2 秒内从 C4 跳到 D5，升 14 个半音.*旋律.*0:00/s);
   const background = () => row.evaluate(el => getComputedStyle(el).backgroundColor);
   await page.mouse.move(1, 1);
   await shot('after-dark');
@@ -103,7 +101,7 @@ try {
   const hovered = await background();
   assert.notEqual(hovered, rest);
   assert.deepEqual(await row.boundingBox(), rect);
-  await row.locator('.health-locate').hover();
+  await row.locator('.health-where').hover();
   assert.equal(await background(), hovered);
   assert.deepEqual(await row.boundingBox(), rect);
   await shot('after-dark-hover');
@@ -144,9 +142,8 @@ try {
   // Only the preview needs the recording: the exported song plays the original sound here.
   await enter(unrecorded.id);
   await open();
-  assert.equal(await page.innerText('.health-summary strong'), '1 个音缺录音');
   const first = page.locator('#ad-issues button').first();
-  assert.match(await first.innerText(), /缺录音[\s\S]*1 个音没有匹配的录音，试听时不响/);
+  assert.match(await first.innerText(), /1 个音没有匹配的录音，试听时不响/);
   await shot('missing-recording');
   await first.click();
   assert.equal((await view()).cursor, 50);
@@ -155,12 +152,9 @@ try {
   for (const [score, result] of [[empty, '还没有音符'], [clean, '没发现问题']] as const) {
     await enter(score.id);
     await open();
-    assert.equal(await page.innerText('.health-summary strong'), result);
+    assert.equal(await page.innerText('#adapt p'), result);
     assert.equal(await page.locator('#ad-issues button').count(), 0);
-    if (score === clean) {
-      assert.match(await page.innerText('.health-summary'), /材料在「放进游戏」里检查/);
-      await shot('clean-score');
-    }
+    if (score === clean) await shot('clean-score');
     await close();
   }
 
@@ -169,13 +163,12 @@ try {
   assert.ok((await view()).folded.includes('折叠组'));
   const beforeMany = await view();
   await open();
-  assert.equal(await page.innerText('.health-summary strong'), '3 处需要核对，3 处建议听一下');
   const rows = await page.locator('#ad-issues button').allTextContents();
   assert.equal(rows.length, 6);
-  for (const message of [/同时写了两遍/, /截短到 0\.4 秒（原本 0\.8 秒），片段在这里结束/, /早 46 毫秒/, /敲了 11 下.*补敲/s, /静音高音.*力度为 0/s])
+  for (const message of [/同时写了两遍/, /截短到 0\.4 秒（原本 0\.8 秒），片段在这里结束/, /早 46 毫秒/, /敲了 11 下.*补敲/s, /力度为 0.*静音高音/s])
     assert.ok(rows.some(row => message.test(row)), String(message));
   await shot('multiple-rules');
-  await page.getByRole('button', { name: /静音高音.*力度为 0/ }).click();
+  await page.getByRole('button', { name: /力度为 0.*静音高音/ }).click();
   const write = await view();
   assert.deepEqual([write.cursor, write.focus, write.selected, write.history, write.project], [100, 1, [silent.id], 0, beforeMany.project]);
   assert.ok(!write.folded.includes('折叠组'));
@@ -185,8 +178,8 @@ try {
 
   await click('arrange');
   await open();
-  const busy = page.getByRole('button', { name: /合奏 9.*敲了 11 下/ });
-  await busy.locator('.health-locate').click();
+  const busy = page.getByRole('button', { name: /敲了 11 下.*合奏 9/ });
+  await busy.click();
   const arranged = await view();
   const anchor = crowded[8].clips[0];
   assert.deepEqual([arranged.cursor, arranged.focus, arranged.sel, arranged.history, arranged.project], [75, 13, [anchor.id], 0, beforeMany.project]);
@@ -196,7 +189,7 @@ try {
 
   await enter(capped.id);
   await open();
-  assert.match(await page.innerText('.health-summary'), /105 处需要核对.*只列出前 100 处，另有 5 处/s);
+  assert.match(await page.innerText('#adapt > p'), /只列出前 100 处，另有 5 处/);
   assert.equal(await page.locator('#ad-issues button').count(), 100);
   await shot('limit');
   assert.deepEqual(errors, []);
