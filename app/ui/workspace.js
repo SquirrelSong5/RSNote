@@ -63,6 +63,17 @@ function openRoll(id, t) {
   const c = findClip(id);
   changeView(true, t ?? (c ? Math.max(c.a, Math.ceil(state.scroll / state.z)) : undefined));
 }
+function statusText(velocityOf = (part) => part.note.a) {
+  const [part] = state.selected.length === 1 && state.writing ? findParts(state.selected) : [];
+  if (part) return describeNote({ ...part, note: { ...part.note, a: velocityOf(part) } });
+  if (state.selected.length) return '已选 ' + state.selected.length + ' 个音符';
+  return state.sel.length ? '已选 ' + state.sel.length + ' 个片段' : '';
+}
+/** The status line alone, with velocities that are still being dragged. */
+export function drawStatus(velocityOf) {
+  const line = $('footer .status');
+  if (line) line.textContent = statusText(velocityOf);
+}
 function render(reset = false) {
   if (!state.p || $('#studio').hidden) return;
   syncRollTracks();
@@ -90,11 +101,6 @@ function render(reset = false) {
   $('#transport').innerHTML = tools();
   const bottom = $('footer');
   bottom.className = state.trial ? 'trial' : '';
-  const [note] = state.selected.length === 1 && state.writing ? findParts(state.selected) : [];
-  const status = note ? describeNote(note)
-    : state.selected.length ? '已选 ' + state.selected.length + ' 个音符'
-      : state.sel.length ? '已选 ' + state.sel.length + ' 个片段'
-        : '';
   $('#footer-controls').innerHTML = state.trial
     ? '<b>' + esc(state.trial.name) + '</b>' + trialScope(state.trial) +
       '<div class="fill"></div><div class="switch">' +
@@ -104,7 +110,7 @@ function render(reset = false) {
       btn('discard', '不要') +
       btn('accept', '采用', '', 'white')
     : '<span class="status">' +
-      esc(status) +
+      esc(statusText()) +
       '</span><span id="hover"></span><div class="fill"></div>';
   sidebar();
   syncZoom();

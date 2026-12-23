@@ -326,18 +326,20 @@ type SlotGroup = {
   band?: ReturnType<typeof partitionBands>[number];
 };
 
-// Bases are shared by loudness. When heads are not allowed and bases run out,
-// keep every note audible and give up the difference in loudness instead.
+// Bases are shared by loudness. When bases run out and heads cannot help, keep
+// every note audible and give up the difference in loudness instead. The count
+// covers the whole audible song, so exporting a selection decides the same way.
 function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): SoundPlan {
   const { level, max } = loudness(q, rangeForScheme(scheme));
-  const plan = assignScheme(q, scheme, hits, level);
-  const starved = max > 0 && plan.issues.some((issue) => issue.code === 'slots');
-  return starved ? assignScheme(q, scheme, hits, () => undefined) : plan;
+  const { plan, unplaced } = assignScheme(q, scheme, hits, level);
+  if (!max || !unplaced) return plan;
+  const flat = assignScheme(q, scheme, hits, () => undefined);
+  return flat.unplaced < unplaced ? flat.plan : plan;
 }
 
 function assignScheme(
   q: CircuitProject, scheme: SoundScheme, hits: Trigger[], levelOf: (n: Trigger) => number | undefined,
-): SoundPlan {
+): { plan: SoundPlan; unplaced: number } {
   const issues: SoundIssue[] = [];
   const selected = new Set(hits.map((n) => n.id));
   const slots = baseSlots(q.gameVersion);
@@ -418,7 +420,8 @@ function assignScheme(
       const { sample } = selectSample(candidates, e.i, e.midi);
       // A recording the player picked for this voice is never swapped for the original sound.
       // Unpitched recordings play at their own speed for every key, as in the score preview.
-      if (route === 'auto' && native && !sample) {
+      // The game sound is as loud as it gets, so only softer notes have to leave it.
+      if (route === 'auto' && native && !sample && e.level === undefined) {
         keepVanilla();
         return;
       }
@@ -437,7 +440,8 @@ function assignScheme(
     }
     const hash = sample.sha256;
     e.recording = { key: sampleKey(sample), sha256: hash, layer: sample.layer };
-    e.durationMs = request.durationMs;
+    // Natural takes ring out: the written length was not part of the match.
+    e.durationMs = sample.layer.durationMs && request.durationMs;
     e.sampleTarget = e.midi;
     if (e.durationMs !== undefined && sample.recordedDurationMs !== undefined &&
         (q.buildRelease !== 'exact' || sample.recordedDurationMs < e.durationMs) &&
@@ -448,8 +452,10 @@ function assignScheme(
     const pitches = recordingPitches.get(hash) ?? new Set<number>();
     pitches.add(e.midi);
     recordingPitches.set(hash, pitches);
+    const canFade = route !== 'base' && allowHeads && !headProblem;
+    // The optional fade needs a head. A natural take without one simply rings out.
     const exactHead = q.buildRelease === 'exact' && writtenTicks !== undefined &&
-      Math.round(sample.recordedDurationMs) > writtenTicks * 100;
+      Math.round(sample.recordedDurationMs) > writtenTicks * 100 && (canFade || !!sample.layer.durationMs);
     if (exactHead && (route === 'base' || !allowHeads)) {
       report(e, 'recording-release', '这段录音收不住尾音',
         '允许头颅后可以按时淡出，或让它自然结束');
@@ -540,7 +546,7 @@ function assignScheme(
   const firstPacked = events.find((e) => e.event && !e.vanilla);
   if (firstPacked)
     report(firstPacked, 'pack', '要配套资源包才能听到这些声音', '进游戏时一起启用资源包', 'warning');
-  return {
+  const plan: SoundPlan = {
     range: rangeForScheme(scheme), soundScheme: scheme, events, issues, stats,
     allocation: {
       available, remaining,
@@ -549,6 +555,7 @@ function assignScheme(
       heads: new Set(events.filter((e) => e.head).map((e) => e.event)).size,
     },
   };
+  return { plan, unplaced: [...mapped.values()].filter((e) => !e.event).length };
 }
 
 function mapRecordings(
@@ -616,7 +623,8 @@ function mapRecordings(
       continue;
     }
     e.recording = { key: sampleKey(sample), sha256: sample.sha256, layer: sample.layer };
-    e.durationMs = request.durationMs;
+    // Natural takes ring out: the written length was not part of the match.
+    e.durationMs = sample.layer.durationMs && request.durationMs;
     e.sampleTarget = e.midi;
     if (declaredPitch.has(sample.sha256) && declaredPitch.get(sample.sha256) !== e.midi)
       inconsistent.add(sample.sha256);

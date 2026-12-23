@@ -105,6 +105,8 @@ export type CircuitProject = {
     mute?: boolean;
     solo?: boolean;
     soundRoute?: SoundRoute;
+    /** Notes below full loudness leave the game sounds for a base or head. */
+    dynamics?: boolean;
     clips: { a: number; b: number; ns: ScoreNote[] }[];
   }[];
 };

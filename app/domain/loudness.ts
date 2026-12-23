@@ -75,7 +75,8 @@ export function velocityKinds(
     }
     return kind;
   }
-  return (n: Note, track?: Track): VelocityKind => {
+  // `dynamics` asks what a note would be if its track had dynamics.
+  return (n: Note, track?: Track, dynamics = track?.dynamics): VelocityKind => {
     if (!voices[n.i]) return 'missing';
     if (scheme) {
       const { route } = requestedSoundRoute(scheme, track?.soundRoute, n.soundRoute);
@@ -84,7 +85,7 @@ export function velocityKinds(
       if (kind !== 'legacy') return kind;
       // A recording picked for this voice plays instead of the original sound.
       const own = selectSample(q.samples, n.i, midi(n.k, n.i)).sample;
-      return route === 'auto' && !own && bases && n.i < slots && n.k >= 0 && n.k <= 24 ? 'vanilla' : 'gain';
+      return route === 'auto' && !dynamics && !own && bases && n.i < slots && n.k >= 0 && n.k <= 24 ? 'vanilla' : 'gain';
     }
     if (range === 'vanilla') return 'vanilla';
     if (soundMode === 'legacy') return 'gain';
@@ -100,6 +101,8 @@ export function velocityKinds(
  */
 export function loudness(q: CircuitProject, range?: SoundRange, soundMode?: SoundMode) {
   const kindOf = velocityKinds(q, range, soundMode);
+  // On a track with dynamics the loudest notes may stay with the game sound.
+  // They still set the scale, because that sound plays at full loudness.
   // Automatic pulses of a long note arrive with a lowered velocity. The
   // block that repeats keeps the loudness of the written note.
   const written = new Map<string, number>();

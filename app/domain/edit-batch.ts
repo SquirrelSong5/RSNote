@@ -15,7 +15,7 @@ export const batchOperations = {
   'selection.move': scope + ' at to',
   'selection.delete': scope + ' ripple',
   'selection.split': scope + ' at',
-  'selection.set': scope + ' shift transpose voice a tail articulation soundRoute',
+  'selection.set': scope + ' shift transpose voice a tail articulation soundRoute dynamics',
 };
 export const editUsage = [
   'group.add 以 name 和非空 tracks 建组。其余 group 操作用 group 指定原组名（含默认分组、延音辅助）。',
@@ -23,6 +23,7 @@ export const editUsage = [
   'track.voice 用 voice 同步更改轨默认和所有音符（包括裁剪隐藏音），默认保留 MIDI，keepClicks:true 保留调音次数。',
   'selection 需 kind:notes 或 clips，至少提供 tracks、ids、[start,end) 一种，可交集。音符按可见起音，片段按相交整段选择。tracks 是从 1 起的轨号数组，ids 是对象编号数组。',
   'selection.copy/move 以 at 指定目标起刻，to 指定目标首轨，保留相对间距。省略项保持原值，copy 两者均省略时向后紧接复制。selection.delete 可加 ripple:true 波纹删除同轨连续整片段。selection.split 在 at 拆分选中的跨点片段。selection.set 与 note.set 同字段批量修改所选音符。',
+  '改 a 只改音符力度。游戏声音为 auto 时，原版音域里的音用游戏原声，一样响；同时给 dynamics:true（track.set、note.add、note.set、selection.set 都可用）让整条轨分力度，低于满响度的音改由借用方块或头颅发声，工程随之需要资源包。false 或 null 关闭，省略则不变。',
 ].join(' ');
 
 export type Row = Score['tracks'][number];

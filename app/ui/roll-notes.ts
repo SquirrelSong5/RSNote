@@ -12,7 +12,7 @@ type Row = { own: Part[]; rest: Part[] };
 
 let rows: Row[] | undefined;
 let saved: unknown[] = [];
-let kindOf: ((n: Note, track: (typeof state.p)['tracks'][number]) => VelocityKind) | undefined;
+let kindOf: ((n: Note, track: (typeof state.p)['tracks'][number], dynamics?: boolean) => VelocityKind) | undefined;
 
 function shownScore() {
   return state.before && state.trial ? state.trial.s : state.p;
@@ -57,6 +57,13 @@ export function velocityKind(h: Pick<Part, 'note' | 'r'>) {
   noteRows();
   kindOf ??= velocityKinds(state.p);
   return kindOf(h.note, state.p.tracks[h.r]);
+}
+
+/** Whether dragging the velocity of this note can change what the game plays. */
+export function velocityEditable(h: Pick<Part, 'note' | 'r'>) {
+  noteRows();
+  kindOf ??= velocityKinds(state.p);
+  return kindOf(h.note, state.p.tracks[h.r], true) !== 'vanilla';
 }
 
 /** First note that can still reach past `from`. */

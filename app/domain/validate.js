@@ -98,7 +98,7 @@ export function validate(data) {
         (tr.soundRoute === undefined || soundRoutes.includes(tr.soundRoute)) &&
         Array.isArray(tr.clips) &&
         tr.clips.length <= 30000 &&
-        [tr.solo, tr.mute, tr.aux].every((x) => x === undefined || typeof x === 'boolean'),
+        [tr.solo, tr.mute, tr.aux, tr.dynamics].every((x) => x === undefined || typeof x === 'boolean'),
       '音轨',
     );
     let end = 0;

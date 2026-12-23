@@ -112,6 +112,7 @@ function summary({ project: p, view }, start = 0, end = Infinity, r) {
       aux: t.aux,
       group: t.group,
       soundRoute: t.soundRoute,
+      dynamics: t.dynamics,
       notes: notes(t).length,
       clips: t.clips.map((c, k) => ({ index: k + 1, id: c.id, start: c.a, end: c.b })),
     })),
@@ -147,7 +148,7 @@ export async function workflow(cmd, args, v) {
         },
       ],
       units:
-        '1 tick = 0.1s, 1-based track/clip/index, [start,end), midi=0..127 or signed k=midi-54-12*octave (vanilla k=0..24), a=0..1. tail: null | {kind: hold/fade/repeat, ticks: 2..6000, step (repeat only)} | {kind: recording, ticks: 1..6000}. articulation: a recording technique, legacy, or null to clear. buildSoundScheme: vanilla | auto | no-heads | heads | custom | null (legacy). soundRoute: auto | vanilla | base | head | null (inherit), active in custom.',
+        '1 tick = 0.1s, 1-based track/clip/index, [start,end), midi=0..127 or signed k=midi-54-12*octave (vanilla k=0..24), a=0..1. tail: null | {kind: hold/fade/repeat, ticks: 2..6000, step (repeat only)} | {kind: recording, ticks: 1..6000}. articulation: a recording technique, legacy, or null to clear. buildSoundScheme: vanilla | auto | no-heads | heads | custom | null (legacy). soundRoute: auto | vanilla | base | head | null (inherit), active in custom. dynamics: true | false, per track: velocity is heard in the game for notes that would use game sounds under auto; needs the resource pack.',
     };
   if (cmd === 'assets') return assets(profile, ...args);
   const drafts = new Drafts(join(profile, 'drafts'));
