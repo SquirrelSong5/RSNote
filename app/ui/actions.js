@@ -23,7 +23,7 @@ import { brushMenu } from './brush-menu.ts';
 import { nextSilent } from './playback-display.ts';
 import { locatePlaybackNote } from './playback-locate.ts';
 import { versionsDialog } from './project-history.ts';
-import { viewWidth, render, renderViewport, changeView, ink } from './workspace.js';
+import { viewWidth, render, renderViewport, repaint, changeView, ink } from './workspace.js';
 import { prepareZoom } from './time-zoom.ts';
 import { selectRange, pickClips, shiftClips, del, split, moveNotes } from './selection.js';
 import { loadBank, pause, toggle, refreshAudio, mix, preview, seek } from './audio.js';
@@ -612,9 +612,7 @@ window.onresize = () => {
   render();
   // A canvas resized in this frame can stay blank until something draws again.
   clearTimeout(resized);
-  resized = setTimeout(() => {
-    if (state.p && !$('#studio').hidden) renderViewport(true);
-  }, 120);
+  resized = setTimeout(repaint, 120);
 };
 mountRailResize(redrawStudio);
 

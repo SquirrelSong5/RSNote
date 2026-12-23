@@ -144,8 +144,7 @@ function render(reset = false) {
   }
 }
 /** Pan, zoom, playback and drags. Keeps every element that takes input. */
-export function renderViewport(repaint = false) {
-  if (repaint) forgetOverview();
+export function renderViewport() {
   syncZoom();
   syncRollDrag();
   moveTime();
@@ -160,12 +159,15 @@ function finishView() {
   if (d?.resize && d.moved && state.writing) drawResizeHint(d.point, d.resize, d.dt);
 }
 
-// The canvases hold colours of the theme they were drawn in.
-new MutationObserver(() => {
+/** Only the canvases. An open editor in the rows keeps its place. */
+export function repaint() {
   if (!state.p || $('#studio').hidden) return;
+  forgetOverview();
   if (state.writing) drawRollView();
   overview();
-}).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+}
+// The canvases hold colours of the theme they were drawn in.
+new MutationObserver(repaint).observe(document.documentElement, { attributeFilter: ['data-theme'] });
 
 export {
   render,

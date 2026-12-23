@@ -277,8 +277,7 @@ try {
     const rows = page.locator('.trackRows');
     const bounds = (await rows.boundingBox())!;
     await mouse.move(vertical.x, bounds.y + bounds.height - 3);
-    for (let i = 0; i < 6; i++) await frame();
-    assert.ok(await rows.evaluate((el) => el.scrollTop > 0));
+    await page.waitForFunction(() => document.querySelector('.trackRows').scrollTop > 0);
     await key('Escape');
     await mouse.up();
     assert.equal(await rows.evaluate((el) => el.scrollTop), 0);

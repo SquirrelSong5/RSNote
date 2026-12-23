@@ -267,7 +267,9 @@ function follow(rows, redraw) {
     return;
   }
   if (drawn.z === state.z) for (const el of strips) slide(el, drawn.scroll - state.scroll);
-  settle = setTimeout(() => {
+  settle = setTimeout(function rest() {
+    // Redrawing the rows would close an effect that is being edited.
+    if ($('.fx-editor')) return void (settle = setTimeout(rest, 120));
     due = 0;
     if (state.p && !$('#studio').hidden) renderViewport();
   }, 120);
