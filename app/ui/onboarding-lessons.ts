@@ -501,7 +501,7 @@ const buildSteps = (open: Step): Step[] => [
 ];
 export const openStructure = control(
   '打开「放进游戏」',
-  '点右下角的「放进游戏」。引导沿用你打开的工程、游戏声音和游戏版本。',
+  '点右上角的「放进游戏」。引导沿用你打开的工程、游戏声音和游戏版本。',
   '#structure-launch [data-a=engineering]',
   () => present('#engineering'),
 );

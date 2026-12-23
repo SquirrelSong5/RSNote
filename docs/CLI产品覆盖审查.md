@@ -66,7 +66,7 @@
 | 开始页、新建、示例、打开、最近、移除记录、恢复 | `new --game`、`--template sample`、`inspect --full`、`projects list/add/forget/draft`、`drafts/recover`。打开指读取文件，恢复另存。 |
 | 文件菜单的重命名、游戏版本、保存、另存、定位、返回 | `edit` 的 project.name、gameVersion，`--out` 或支持原位写的命令。定位文件夹和返回首页属桌面。 |
 | 文件菜单的导入素材、原曲、歌词、已有声部、适配 | `import --into` 可搭配 `--parts` 或 `--track` 加 `--voice`。支持 `--fit`、`--audio`、`--lyrics`、`--shift`。歌词替换与清除原曲用 lyrics.set、reference.clear。导入预览有上述差异。 |
-| 导入外部修改、试改所选、试听比较、部分采纳、放弃 | `propose`、`triggers/play/export --proposal --side`、`apply --only` 或分轨分段采纳，放弃时保留原件。音符提案含增改复制删除，不能承载任意工程操作。 |
+| 导入外部修改、试听比较、部分采纳、放弃 | `propose`、`triggers/play/export --proposal --side`、`apply --only` 或分轨分段采纳，放弃时保留原件。音符提案含增改复制删除，不能承载任意工程操作。 |
 | 文件菜单导出音频或乐谱 | `export --out` 支持 WAV、MIDI、NBS，可加范围、`--audible`。WAV 可选混音，乐谱交换会损失工程语义，保留 rsn。 |
 | 编辑菜单撤销、重做、历史记录 | 两版切换见复现。无桌面历史列表和多步历史栈。 |
 | 编辑菜单复制、拆分、删除、选择范围、拖移、裁剪 | `clip.add/copy/split/delete/move/trim`，`inspect` 查轨、片段和音符，按范围或 ID 定址。多选需组合，拖放避让需自行计算。 |
