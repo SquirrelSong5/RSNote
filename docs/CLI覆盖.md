@@ -40,7 +40,7 @@
 | 新建、打开、另存、恢复 | `new --game 26.1.2`，小样加 `--template sample`。用 `inspect` 读取，写工程用 `--out 新.rsn`。原位修改用 `--in-place --revision`，可用 `history` 查看 32 步历史，`undo`、`redo` 多步切换，`restore` 按版本恢复 |
 | 最近工程 | `projects list [--search 关键词]` 按名称或路径筛选，`projects add 文件.rsn` 登记已有文件，`projects forget 文件ID --confirm` 仅移除记录 |
 | 历史版本 | `projects history 文件.rsn` 列出，`--entry 编号 --out 新.rsn` 另存为新文件 |
-| 放进游戏 | 右下角「放进游戏」先显示首屏：游戏版本、「有 N 个音需要资源包」一句、「只用游戏原声」和「导出到游戏」，对应 `build diagnose` 的资源包判断与 `build bundle --out 交付.zip`。布线、宽度、布局库、三维预览、演出、材料与调音收在「进阶」里，对应原有的 `build configure/tune/materials`、`layout` 与 `show` 命令，界面不新增工程能力。顶部「只用游戏原声」对应本次生效的 `build bundle --sound-scheme vanilla`，「保存到工程」对应 `build configure --sound-scheme vanilla --out 新.rsn`。桌面新建和小样默认游戏声音「允许资源包」，即 `buildSoundScheme: auto` |
+| 放进游戏 | 右上角「放进游戏」先显示首屏：游戏版本、「有 N 个音需要资源包」一句、「只用游戏原声」和「导出到游戏」，对应 `build diagnose` 的资源包判断与 `build bundle --out 交付.zip`。布线、宽度、布局库、三维预览、演出、材料与调音收在「进阶」里，对应原有的 `build configure/tune/materials`、`layout` 与 `show` 命令，界面不新增工程能力。顶部「只用游戏原声」对应本次生效的 `build bundle --sound-scheme vanilla`，「保存到工程」对应 `build configure --sound-scheme vanilla --out 新.rsn`。桌面新建和小样默认游戏声音「允许资源包」，即 `buildSoundScheme: auto` |
 | 原版可用 / 需资源包 / 3 个音不响 | 工程标题区「游戏声音」旁的标签、混合工程的轨头小图标、「放进游戏」首行。悬停或聚焦显示原因。有音不响时点一下定位，体检也排在最前。对应 `inspect` 和 `build` 输出的 `pack`，用了 TimGM6mb 时另有 `licenseNotices`，见 tests/pack-need.test.ts 和 tests/custom-recording.test.ts |
 | 导入确认卡 | 首页「还原一首曲子」把文件、工程名、游戏声音、游戏版本和可选的音轨调整放在一张卡上，对应 `import 曲子.mid --audio 原曲.mp3 --game 版本 --out 新.rsn`。没选过版本时必须选一个，选过后记住上次的版本。只导入录音时卡片之后出现「让 AI 扒谱」：可复制的提示词、助手选择和「安装扒谱指引」，对应 `skill status/install --name rsnote-transcribe`，AI 用 `desktop status` 找到当前工程 |
 | 新手引导 | `desktop guide` 查看任务与进度，指定课程打开引导。引导复用 `edit`、`import`、`adapt health`、`inspect`、`propose`、`play` 及 `build diagnose/tune/listen/bundle` 所覆盖的现有能力 |
@@ -49,6 +49,8 @@
 | 未保存的工程（本机自动备份） | `projects draft 文件.rsn` 复制成一份未保存的新工程，`drafts` 查看自动备份，`recover 草稿ID --out 恢复.rsn` 导出副本 |
 | 工程参数、标记和循环 | `edit --ops` 的 `project`、`mark.*`、`view`，也可用 `adapt loop` 设置循环 |
 | 轨道、分组、片段、音符和长音 | `edit` 的 `track.*`、`clip.*`、`note.*`。用 `track.set` 的 `group` 分组，传 null 解除。轨道默认音色用 `track.set`，已有音符换声用 `note.set`。用 `triggers` 查补触发 |
+| 力度栏 | `edit` 的 `note.set` 写 `a`（0 到 1）。轻重怎样变成游戏里的响度由 `build pack`、`build bundle`、`export` 和 `play` 用同一份规则处理，见[音色](音色.md)。力度栏的高度和收起对应 `desktop settings` 的 `velocityHeight`、`velocityShown` |
+| 长音怎么响 | `edit` 的 `note.set` 写 `tail`，`kind` 为 `hold`、`fade` 或 `repeat`，传 null 恢复自然。界面里轮奏固定每 2 刻一次，或沿用上次的间隔，别的间隔用命令行写 `step` |
 | 试改与试听 | `propose` 生成单轨或多轨时间段建议，`--tracks`、`--transpose`、`--ops` 见[试改](试改.md)。`play`、`triggers`、`export` 可加 `--proposal`，`--side before\|after` 对比原稿和建议。确认后用 `apply`，`--only`、`--tracks`、`--accept-start/--accept-end` 部分采纳 |
 | MIDI、NBS、原曲和歌词 | `import` 新建或 `--into` 导入。原曲可加 `--lyrics 歌词.lrc` 同步导入歌词。用 `edit` 的 `reference.clear`、`lyrics.set` 清理或替换，`export` 输出 WAV、MIDI、NBS |
 | 体检、适配、原曲处理 | `adapt health/import/fit/ref`。体检探针验证短时大跳的定位、真实前后音及音程。速度和移调见 `adapt --help` |
