@@ -244,6 +244,14 @@ try {
   assert.ok(marked);
   assert.match(await page.locator('#notes .tile[data-tick="2"]').getAttribute('aria-label'), /缺录音$/);
   await page.screenshot({ path: join(dir, 'missing.png') });
+  // 夹具没有真的音频，留着会让退出前的草稿保存失败、应用关不掉。
+  await page.evaluate(async () => {
+    const session = './session.js';
+    const { state } = await import(session);
+    delete state.p.samples;
+    delete state.p.tracks[0].clips[0].ns[0].articulation;
+    state.p.revision = crypto.randomUUID();
+  });
   assert.deepEqual(errors, []);
   console.log('roll feel passed');
 } finally {

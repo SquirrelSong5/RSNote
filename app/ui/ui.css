@@ -967,9 +967,6 @@ pre {
   .bank button {
     font-size: 12px;
   }
-  .detail {
-    font-size: 11px;
-  }
 }
 @media (max-height: 785px) {
   .tr.lane {

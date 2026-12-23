@@ -218,7 +218,7 @@
   }
 }
 @media (max-width: 620px) {
-  footer:not(.trial) #footer-controls :is(.status, #hover, .detail) {
+  footer:not(.trial) #footer-controls :is(.status, #hover) {
     display: none;
   }
 }

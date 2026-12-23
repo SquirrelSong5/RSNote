@@ -1,7 +1,7 @@
 import {onset,releaseVoice} from './preview-envelope.ts';
 import { transport } from '../domain/transport.js';
 import { enc, chunk } from '../domain/codecs.js';
-import { $, dlg, tip } from './dom.js';
+import { dlg, tip } from './dom.js';
 import { viewWidth, render, renderViewport } from './workspace.js';
 import { glide, locatePlayhead } from './playhead-follow.ts';
 import { timelineLength as length } from './history.js';
@@ -291,8 +291,6 @@ function hush() {
   auditionId++;
   for (const s of listening) releaseVoice(s);
   listening = [];
-  const b = $('#audition');
-  if (b) b.textContent = '试听';
 }
 /** A note that is not saved yet can bring the project it will belong to. */
 async function listenNote(n, span, project = state.p) {
@@ -303,10 +301,8 @@ async function listenNote(n, span, project = state.p) {
   await bank;
   if (token !== auditionId) return;
   const at = ctx.currentTime + 0.004;
-  const b = dlg.open && $('#audition');
   const pick = choice(n);
   if (pick.kind === 'missing') return reportMissing(pick);
-  if (b) b.textContent = '停止';
   const gain = n.recording || !project ? 1 : auditionGain(project, n, pick.kind === 'recording');
   const plan = pick.kind === 'recording' ? [{ offset: 0, level: 1 }] : hits(n, span);
   for (const { offset, level } of plan) {
@@ -314,10 +310,7 @@ async function listenNote(n, span, project = state.p) {
     listening.push(s);
   }
   listening.at(-1).onended = () => {
-    if (token === auditionId) {
-      listening = [];
-      if (b) b.textContent = '试听';
-    }
+    if (token === auditionId) listening = [];
   };
 }
 dlg.addEventListener('close', hush);

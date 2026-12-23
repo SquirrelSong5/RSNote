@@ -1,5 +1,7 @@
 // 琴卷帘画在画布上，只有写入轨的音符另有不可见元素。这里按界面自己的索引找任意音符。
-import type { Page } from 'playwright-core';
+import type { launchElectron } from './headless.ts';
+
+type Page = Awaited<ReturnType<Awaited<ReturnType<typeof launchElectron>>['firstWindow']>>;
 
 export type Box = { x: number; y: number; width: number; height: number };
 

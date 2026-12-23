@@ -682,21 +682,6 @@ footer button {
   }
 }
 
-#modeHelp {
-  min-height: 44px;
-  margin: 15px 0 0;
-  line-height: 1.65;
-}
-#audition {
-  background: light-dark(#d1d1d1, #424242);
-  width: 62px;
-}
-#boundary {
-  font-size: 12px;
-  color: light-dark(var(--light-muted), #aaa);
-  margin-top: 10px;
-}
-
 /* Instrument colour always means timbre. White outlines mark selections. */
 #trackList .focused .rail,
 #trackList .focused .rail:hover,
