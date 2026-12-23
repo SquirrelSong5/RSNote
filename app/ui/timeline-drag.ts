@@ -342,7 +342,7 @@ export function cancelDrag(e?: PointerEvent) {
   Object.assign(state, d.previous);
   d.rows.scrollTop = d.top;
   state.scroll = d.start;
-  renderViewport();
+  render();
 }
 window.addEventListener('blur', () => cancelDrag());
 document.addEventListener('lostpointercapture', cancelDrag);

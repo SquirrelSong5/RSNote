@@ -4,7 +4,7 @@ import { leavePiano, limitedByDefault, noteLabel, piano, positionPiano } from '.
 import { between, closeParts, hasNotes, noteRows, ownNotes, partBox, velocityKind, type Part } from './roll-notes.ts';
 import { paintRoll } from './roll-canvas.ts';
 import { trackColor } from './roll-tracks.ts';
-import { drawVelocity } from './velocity-lane.ts';
+import { drawVelocity, placeVelocity } from './velocity-lane.ts';
 import { selBox } from './timeline.js';
 import { ink, viewWidth } from './workspace.js';
 import { $, ic, esc } from './dom.js';
@@ -55,6 +55,7 @@ export function drawRoll() {
 /** Pan, zoom and playback only repaint the canvas. */
 export function drawRollView() {
   const box = $('#lower') as HTMLElement;
+  placeVelocity();
   positionPiano(box);
   const hint = $('.first') as HTMLElement;
   if (hint) hint.style.top = box.scrollTop + box.clientHeight / 2 + 'px';
@@ -87,7 +88,7 @@ function reach() {
   layer.style.transform = '';
   layer.innerHTML = parts.map((h) => {
     const b = partBox(h), n = h.note;
-    return `<i class="tile${chosen.has(n.id) ? ' chosen' : ''}" role="img" data-n="${esc(n.id)}" data-tick="${n.t}" data-key="${n.k}"
+    return `<i class="tile${chosen.has(n.id) ? ' chosen' : ''}" role="img" data-n="${esc(n.id)}" data-tick="${n.t}" data-span="${h.span}" data-voice-name="${esc(voiceName(n.i))}" data-key="${n.k}"
       aria-label="${esc(label(h))}" style="left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px"></i>`;
   }).join('');
 }

@@ -162,7 +162,9 @@ function finishView() {
 
 // The canvases hold colours of the theme they were drawn in.
 new MutationObserver(() => {
-  if (state.p && !$('#studio').hidden) renderViewport();
+  if (!state.p || $('#studio').hidden) return;
+  if (state.writing) drawRollView();
+  overview();
 }).observe(document.documentElement, { attributeFilter: ['data-theme'] });
 
 export {

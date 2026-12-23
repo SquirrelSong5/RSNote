@@ -46,7 +46,8 @@ export function effectsHidden(axis: HTMLElement) {
     focus('[data-layers]');
   };
   restore.onkeydown = (e) => e.stopPropagation();
-  axis.querySelector('#ruler').append(restore);
+  // The ruler itself is rewritten while the view moves.
+  axis.querySelector('.ruler').append(restore);
   return true;
 }
 export function layerControls(count: number) {

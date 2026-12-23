@@ -3,6 +3,7 @@ import { $, dlg } from './dom.js';
 import { renderViewport } from './workspace.js';
 import { scrollTime } from './timeline.js';
 import { clearDrop } from './palette.js';
+import { takeBack } from './history.js';
 import { moveNotes } from './selection.js';
 import { prepareResize, endResize } from './note-length.ts';
 import { preview } from './audio.js';
@@ -246,7 +247,10 @@ export function wireRollDrag() {
     (e) => {
       const d = rollDrag();
       if (!d) return;
-      if (e.key === 'Escape') finish(d);
+      if (e.key === 'Escape') {
+        finish(d);
+        if (d.placed) takeBack();
+      }
       e.preventDefault();
       e.stopImmediatePropagation();
     },

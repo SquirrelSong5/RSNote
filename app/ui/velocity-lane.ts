@@ -32,14 +32,16 @@ const inView = () => ownNotes(state.scroll / state.z - 12 / state.z, (state.scro
   .filter((h) => h.note.t * state.z - state.scroll > -12);
 const barWidth = () => Math.max(2, Math.min(9, state.z - 1));
 
-export function drawVelocity() {
+/** Takes its space before the roll above measures its own height. */
+export function placeVelocity() {
   const box = q('#velocity');
-  if (!box) return;
   box.hidden = !state.writing || state.gallery;
-  if (box.hidden) return;
-  if (!box.childElementCount) build(box);
+  if (!box.hidden && !box.childElementCount) build(box);
+}
+
+export function drawVelocity() {
+  if (q('#velocity').hidden || !shown) return;
   const lane = q('#velocity-lane');
-  if (!shown) return;
   const canvas = q<HTMLCanvasElement>('#velocity-lane canvas');
   const width = viewWidth(), tall = lane.clientHeight;
   const g = fitCanvas(canvas, width, tall);

@@ -177,7 +177,7 @@ function healthDialog(p: Score, report: ReturnType<typeof health>, scope: string
       seek(t);
       revealTrack();
       revealNote(ids);
-      document.querySelector<HTMLButtonElement>('[data-a="adapt:health"]')?.focus({ preventScroll: true });
+      document.querySelector<HTMLButtonElement>('#menus [data-a="menu:4"]')?.focus({ preventScroll: true });
       autosave();
     };
   });

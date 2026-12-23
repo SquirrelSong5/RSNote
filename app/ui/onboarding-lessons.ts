@@ -411,10 +411,13 @@ export const routes: Record<string, Step[]> = {
     done('歌词已可按时间查看', '谱面歌词用于对照。要在游戏里显示，需另外配置演出和歌词图层。'),
   ],
   health: [
+    control('先打开「声音」', '检查整个工程的工具在这个菜单里。', '#menus [data-a="menu:4"]', () =>
+      present('#popup:not([hidden]) [data-a="adapt:health"]'),
+    ),
     control(
       '查查这段乐谱',
-      '点左下角「音乐体检」。检查本身不会改谱。',
-      'footer [data-a="adapt:health"]',
+      '点「音乐体检（整个工程）」。检查本身不会改谱。',
+      '#popup [data-a="adapt:health"]',
       () => present('.health-dialog'),
     ),
     control(

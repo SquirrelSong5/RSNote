@@ -87,6 +87,9 @@
 #axis .tr {
   overflow: hidden;
 }
+#axis .ruler {
+  position: relative;
+}
 #axis .rail {
   position: relative;
   z-index: 5;
@@ -353,6 +356,14 @@
 }
 #trackList .hiddenTrack .rail :is(.name b, .instrument) {
   opacity: 0.5;
+}
+
+:root:not(.rail-wide) #studio #axis .reference .rail {
+  grid-template-columns: 22px minmax(0, 1fr) repeat(4, 22px);
+  column-gap: 3px;
+}
+:root:not(.rail-wide) #studio #axis :is(.reference, .effects) .instrument {
+  width: 22px;
 }
 
 /* The writing track keeps its colour. The others step back but stay legible. */

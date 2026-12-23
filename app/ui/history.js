@@ -104,5 +104,11 @@ async function undo(re = false) {
   revealTrack();
   tip((re ? '重做　' : '撤销　') + label);
 }
+/** Drops the last edit without a redo step, for a gesture cancelled halfway. */
+function takeBack() {
+  Object.assign(state.p, state.historyList.pop().s);
+  state.selected = [];
+  changed();
+}
 
-export { length, curr, update, snap, push, changed, findClip, undo };
+export { takeBack, length, curr, update, snap, push, changed, findClip, undo };

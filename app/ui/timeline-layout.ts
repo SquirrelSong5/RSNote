@@ -24,7 +24,9 @@ export function barNumbers(width: number, x: (t: number) => number) {
 
 // Measure at the CSS minimum, before the fixed lanes take their share of the
 // free space. The scrolling lanes grow via flex and use the same maximum.
+// Writing keeps the minimum: the free space belongs to the piano roll.
 export function shareLaneHeight(axis: HTMLElement) {
+  if (state.writing) return;
   const fixed = axis.querySelectorAll<HTMLElement>('.reference, .effects:not(.fx-compact)');
   const rows = document.querySelector<HTMLElement>('#trackList .trackRows')!;
   const lanes = rows.querySelectorAll('.lane').length;
