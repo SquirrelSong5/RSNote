@@ -71,6 +71,7 @@ export function storedSound(project: CircuitProject) {
       track: index + 1,
       name: tr.name,
       route: tr.soundRoute ?? null,
+      dynamics: tr.dynamics ?? false,
       requested: scheme ? requestedSoundRoute(scheme, tr.soundRoute) : undefined,
       notes: tr.clips.flatMap((clip) =>
         clip.ns.filter((note) => note.soundRoute !== undefined).map((note) => ({

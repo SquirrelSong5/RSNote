@@ -82,7 +82,7 @@ desktop view 可定位。确需导出未保存内容时用 desktop snapshot --re
 ## 创作和校验
 
 1. 从空白工程、小样或导入素材开始。新建工程必须指定 --game，先确认用户目标 Java 版本。工程保存游戏版本，未缓存时用合成试听。默认空白有一条轨，按纯原版写音；`--template sample` 的小样和桌面新建工程默认游戏声音「允许资源包」（`buildSoundScheme: auto`）。用 `rsnote voices` 查音色 ID、索引和底座，用 `rsnote schema` 查操作及允许字段。音轨、片段、标记序号从 1 开始，音符字段 i 和触发字段 r 从 0 开始。t 为红石刻（每刻 0.1 秒），note.add 的 midi（0 到 127）和 k（相对乐器调音值）二选一，纯原版要求 k 为 0 到 24，a 为音量 0 到 1。范围含起点不含终点。
-2. 用 UTF-8 JSON 数组编排操作，按顺序执行。先加片段再写音，可在同轨逐音指定不同 voice。note.set、note.copy、note.delete 指定 ids 或 start 和 end。shift 移拍，transpose 移调。自然音用 tail 为 null，长音用 kind 为 hold、fade 或 repeat，ticks 为 2 到 6000，轮奏还要指定小于 ticks 的正整数 step。view 的 guide 可选参照轨。轨序或片段变化后重新读取。
+2. 用 UTF-8 JSON 数组编排操作，按顺序执行。先加片段再写音，可在同轨逐音指定不同 voice。note.set、note.copy、note.delete 指定 ids 或 start 和 end。shift 移拍，transpose 移调。改力度写 a（0 到 1）；游戏声音为「允许资源包」时，要让轻的音在游戏里真的变轻，同时写 `dynamics:true`，它作用于整条轨，工程可能因此需要资源包，`false` 关闭。自然音用 tail 为 null，长音用 kind 为 hold、fade 或 repeat，ticks 为 2 到 6000，轮奏还要指定小于 ticks 的正整数 step。view 的 guide 可选参照轨。轨序或片段变化后重新读取。
 3. 文件编辑先用相同参数和版本号加 --dry-run 预演，确认后去掉 --dry-run 写回。预演不会保存，不能用其返回的版本代替原版本。history 可查最近 32 步，undo 和 redo 可加 --steps，restore --to 可按历史版本恢复。
 4. 试听建议用 propose 生成新 .rsnp，单轨用 --track 加 --shift、--transpose 或 --voice，多轨时间段用 --tracks 1,3 加 --start、--end，逐音修改用 --ops 操作.json（限 note.set、note.add、note.copy、note.delete）。用 play 或 export 加 --proposal 和 --side before|after 对比改前改后。用户决定采用后才用 apply，可用 --only 序号、--tracks 或 --accept-start、--accept-end 部分采纳。过期时重新读谱评估。
 5. 用 triggers 核对实际触发。play 遵守静音和独奏，export 和 triggers 默认全轨，可加 --audible。WAV 默认含乐谱及独立人声和音效，指定 --track 时排除独立片段。--mix mix 加原曲，--mix ref 仅原曲。MIDI 和 NBS 不保留编辑结构。报告输出路径、轨道、范围、验证结果及未实测项，不要声称听到了实际没有听过的声音。

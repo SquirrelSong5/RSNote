@@ -24,7 +24,7 @@ export const operations = {
   project: 'name bpm meter origin shift gameVersion buildSoundScheme',
   view: 'range loop guide focus cursor writing beat pro z scroll',
   'track.add': 'name voice soundRoute',
-  'track.set': 'track name voice mute solo aux group soundRoute',
+  'track.set': 'track name voice mute solo aux group soundRoute dynamics',
   'track.copy': 'track name',
   'track.move': 'track to',
   'track.delete': 'track',
@@ -34,8 +34,8 @@ export const operations = {
   'clip.move': 'track clip shift to',
   'clip.copy': 'track clip shift to',
   'clip.delete': 'track clip',
-  'note.add': 'track t k midi voice a tail articulation soundRoute',
-  'note.set': 'track ids start end shift transpose voice a tail articulation soundRoute',
+  'note.add': 'track t k midi voice a tail articulation soundRoute dynamics',
+  'note.set': 'track ids start end shift transpose voice a tail articulation soundRoute dynamics',
   'note.copy': 'track ids start end shift transpose to',
   'note.delete': 'track ids start end',
   'mark.add': 't name',
@@ -61,6 +61,13 @@ function at(list, index) {
 }
 function assign(dest, o, keys) {
   for (const k of keys.split(' ')) if (Object.hasOwn(o, k)) dest[k] = o[k];
+}
+// Belongs to the track. note.add and note.set take it too, so one operation
+// can change a velocity and make it heard, like a drag in the velocity lane.
+function setDynamics(tr, value) {
+  requireValue(value === null || typeof value === 'boolean', 'dynamics 须为布尔值或 null');
+  if (value) tr.dynamics = true;
+  else delete tr.dynamics;
 }
 function append(tr, n) {
   requireValue(Number.isInteger(n.t) && Number.isInteger(n.k) && validTail(n.tail));
@@ -142,6 +149,7 @@ function mutate({ project: p, view }, o) {
   if (op === 'track.set') {
     assign(tr, o, 'name mute solo aux');
     if (Object.hasOwn(o, 'soundRoute')) setSoundRoute(tr, o.soundRoute);
+    if (Object.hasOwn(o, 'dynamics')) setDynamics(tr, o.dynamics);
     if (o.group !== undefined) {
       delete tr.aux;
       if (o.group === null) delete tr.group;
@@ -212,6 +220,7 @@ function mutate({ project: p, view }, o) {
     if (o.articulation !== undefined && o.articulation !== null) n.articulation = o.articulation;
     if (Object.hasOwn(o, 'soundRoute')) setSoundRoute(n, o.soundRoute);
     append(tr, n);
+    if (Object.hasOwn(o, 'dynamics')) setDynamics(tr, o.dynamics);
     return;
   }
   requireValue(
@@ -250,6 +259,7 @@ function mutate({ project: p, view }, o) {
     return;
   }
   requireValue(modify(p, [...selected], shift, dk, i ?? null), '音符越界或发生冲突');
+  if (Object.hasOwn(o, 'dynamics')) setDynamics(tr, o.dynamics);
   for (const [c, n] of pairs) {
     if (o.a !== undefined) n.a = o.a;
     if (o.tail !== undefined) duration(tr, c, n, o.tail);
