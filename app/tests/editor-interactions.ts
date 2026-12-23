@@ -304,6 +304,8 @@ try {
     await p.waitForFunction((z) => (window as any).state.z > z, initial.z);
     const scaled = await inspect();
     assert.equal(scaled.y, 20);
+    // 平移和缩放停下后 0.12 秒内，各行重画归位。
+    await p.waitForTimeout(200);
     const origin = await p.locator(strip).first().boundingBox();
     const ruler = await p.locator('#ruler').boundingBox();
     assert.ok(Math.abs(origin.x - ruler.x) < 1);
@@ -311,7 +313,6 @@ try {
       Math.abs((590 - origin.x + 38) / initial.z - (590 - origin.x + scaled.x) / scaled.z) < 0.1,
     );
     if (writing) await p.locator('[data-midi="64"]').evaluate(el=>el.scrollIntoView({block:'center'}));
-    await p.waitForTimeout(200);
     const first = await center(obj);
     const last = await center(writing ? '.tile[data-tick="12"]' : '[data-r="1"] .clip');
     const anchor = await p
