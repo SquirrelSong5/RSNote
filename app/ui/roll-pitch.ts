@@ -17,15 +17,9 @@ export function rangeLock(){
   }
   return freeProject!==state.p;
 }
-export function rangeButton(){
-  const locked=rangeLock();
-  if(locked===undefined)return '';
-  return btn('rollRange',locked?'原版 25 档':'自由写音',locked?'放开写入音高 · 游戏声音不变':'只写原版音域（25 个音）','roll-range',!!state.trial,!locked);
-}
 export function toggleRange(){
  freeProject=freeProject===state.p?undefined:state.p;
  render();
- document.querySelector<HTMLElement>('[data-a=rollRange]')?.focus();
 }
 export function inRange(k:number){return k>=0&&k<=24}
 export function writable(k:number){

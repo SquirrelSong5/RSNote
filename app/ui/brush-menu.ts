@@ -35,23 +35,19 @@ function option(i: number) {
         detail +
         '</small></span>' +
         cube(i),
-      '整轨换为' + name + ' · ' + detail,
+      '换成' + name + ' · ' + detail,
       'tone ' + on(current),
     )}
     ${btn({ 'data-preview': i }, ic('speaker', 17), '试听' + name, 'icon-btn')}
   </div>`;
 }
 
-export function brushMenu() {
+export function voiceDialog() {
   const index = state.focus;
   const track = state.p.tracks[index];
-  const notes = track.clips.flatMap((clip) => clip.ns);
-  const mixed = notes.some((n) => n.i !== track.i);
-  const scope = notes.length ? `本轨全部 ${notes.length} 个音符和后续写音` : '本轨后续写音';
   modal(
-    '整轨换音色 · ' + track.name,
-    `<div id="brush-menu">
-      <p>${mixed ? '当前为混合音色。' : ''}点音色可更换${scope}的音色。点扬声器仅试听。</p>${groups
+    '换音色 · ' + track.name,
+    `<div id="brush-menu">${groups
         .map(
           ([title, indices]) =>
             `<section><h4>${title}</h4><div class="brush-options">${indices.map(option).join('')}</div></section>`,
@@ -70,13 +66,6 @@ export function brushMenu() {
     null,
   );
   const menu = document.querySelector<HTMLElement>('#brush-menu')!;
-  const footer = dlg.querySelector('.dfoot');
-  footer.firstElementChild.textContent = '取消';
-  footer.insertAdjacentHTML(
-    'afterbegin',
-    btn('samples', '录音详情…') +
-      '<div class="fill"></div><label><input type="checkbox" role="switch" id="keep"> 保留调音次数，允许随音色变化八度</label>',
-  );
   const choices = Array.from(menu.querySelectorAll<HTMLButtonElement>('[data-voice]'));
 
   const status = menu.querySelector<HTMLElement>('#recorded-status');
@@ -87,7 +76,7 @@ export function brushMenu() {
     const track = project.tracks[index];
     const slot = recordingSlot(project, index);
     if (slot === undefined) {
-      status.textContent = '原版乐器位都被别的轨占用了。到「录音详情」里替换一种乐器';
+      status.textContent = '每种乐器都有轨在用，腾不出位置放录音。先让两条轨用同一种乐器';
       return;
     }
     const id = voices[slot].id;
@@ -102,7 +91,7 @@ export function brushMenu() {
       let done = false;
       await replaceBank(next, () => {
         if (state.p !== project) return false;
-        update('整轨换成录音 · ' + name, () => {
+        update('换音色 · ' + name, () => {
           project.samples = next;
           retargetTrack(track, slot, voice[track.i]);
           if (named) track.name = name;
@@ -146,7 +135,7 @@ export function brushMenu() {
     }
     if (button.dataset.preview != null) return void preview(Number(button.dataset.preview));
     const value = Number(button.dataset.voice);
-    if (!changeTrackVoice(index, value, dlg.querySelector('#keep').checked)) return;
+    if (!changeTrackVoice(index, value)) return;
     dlg.close();
     document.querySelector<HTMLButtonElement>('[data-a=brush]')?.focus();
   };

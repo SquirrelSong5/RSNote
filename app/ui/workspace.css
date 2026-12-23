@@ -30,6 +30,7 @@ header #project{font-size:13px;font-weight:500;color:var(--fg)}
 #axis .rail.meta small{margin-left:auto;font:12px var(--mono)}
 #axis .rail{border-right:1px solid var(--sep)}
 #axis #ruler{background-color:var(--bed)}
+#ruler [data-range-end]{position:absolute;top:0;width:9px;height:100%;margin-left:-4px;cursor:ew-resize;border-inline:4px solid transparent;background:var(--accent) content-box}
 #axis #ruler span{color:var(--lo);top:11px}
 #axis .labels .reference-span{background:var(--surface)}
 #axis .labels button{color:var(--lo);padding-left:3px;box-shadow:inset 1px 0 var(--edge);border-radius:0}
@@ -62,10 +63,6 @@ header #project{font-size:13px;font-weight:500;color:var(--fg)}
 #studio .rail .instrumentMark{color:var(--lo);height:14px}
 #studio .rail .cube{width:17px;height:20px}
 #studio .rail .base-slot.base-live{filter:none;box-shadow:inset 0 -2px var(--active)}
-#studio .lane .chord-line{grid-area:2/3/3/-1;justify-content:flex-end;padding-right:5px;gap:6px;color:light-dark(#363636,var(--tc))}
-#studio .chord-line output{font:12px var(--mono)}
-#studio .chord-line output:before{display:none}
-#studio .chord-line span{font-weight:600}
 #studio #roll .keyboard .pkey:not(.sounding):not(:hover){background:light-dark(#d5d5d5,#414141);color:light-dark(#333,#d4d4d4);box-shadow:inset 0 -1px var(--sep);font:11px var(--mono);padding-right:7px}
 #studio #roll .keyboard .pkey.sharp:not(.sounding):not(:hover){background:light-dark(#aaa,#262626);color:light-dark(#222,#b7b7b7)}
 #studio #roll .keyboard .pkey[data-midi="60"],#studio #roll .keyboard .pkey[data-midi="72"]{font-weight:bold}
@@ -128,7 +125,6 @@ dialog .dfoot #keep{margin:0;flex:none}
 #studio #trackList .lane .rail button.on{font-weight:700}
 #studio #trackList .roll-eye[aria-pressed=false]{opacity:.72}
 #studio #roll .keyboard .pkey{font:11px var(--mono);padding-right:7px}
-#studio .chord-line output:not(.sounding){color:var(--lo);opacity:1}
 #studio #trackList .group-rail button:first-child{padding-inline:7px}
 #studio #trackList .rail .options svg{stroke-width:2.5}
 #studio .name .voice{white-space:nowrap}
@@ -163,16 +159,8 @@ dialog .dfoot #keep{margin:0;flex:none}
 #studio #axis .reference .name b {grid-area:1/2/2/-2;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #studio #axis .reference .voice {grid-area:2/2/3/-1;justify-self:start}
 #studio #axis .reference .options {grid-area:1/6;width:100%;height:23px;padding:0}
-#studio .lane .chord-line:has(.roll-range) {grid-column:2/-1;gap:4px;padding-right:0;justify-self:end;max-width:124px}
-#studio .lane .chord-line:has(.roll-range) span {font-size:0;gap:0}
-#studio .lane .chord-line:has(.roll-range) output {max-width:34px}
-#studio .lane .chord-line .roll-range {margin:0;width:auto;height:21px;padding:0 3px}
-#studio.writing #trackList .lane .rail:has(.roll-range) .voice {grid-column:2/-1;margin-right:124px}
 #studio #trackList .lane .rail .voice {min-width:0}
-#studio .lane .chord-line {min-width:0}
 /* 写入行和乐器行叠在同一格，空白处让给下面的提醒和资源包图标。 */
-#studio .lane .chord-line {pointer-events:none}
-#studio .lane .chord-line > * {pointer-events:auto}
 #studio #axis .effects .rail {width:var(--rail);margin-right:0}
 #studio #trackList .lane .rail .base-list .cube {width:14px;height:16px}
 #studio #trackList .lane .rail .instrument {width:100%}

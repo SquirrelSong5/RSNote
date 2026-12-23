@@ -3,7 +3,6 @@ import { rangeLock } from './roll-pitch.ts';
 import { pop } from './dom.js';
 import { state } from './session.js';
 import { chooseTrack, render } from './workspace.js';
-import { autosave } from './projects.js';
 
 export function trackMenu(r: number, anchor: HTMLElement) {
   const rect = anchor.getBoundingClientRect();
@@ -21,7 +20,7 @@ export function trackMenu(r: number, anchor: HTMLElement) {
     [
       ['trackname', '重命名音轨'],
       ['playback-track', '这条轨在游戏里的声音…'],
-      ['instrument:' + r, '更换整轨音色'],
+      ['brush', '换音色…'],
       ...(state.writing ? [['visibility:' + r, visibleTrack(r) ? '隐藏音符' : '显示音符']] : []),
       ...(state.writing && locked !== undefined ? [['rollRange', '只写原版音域', '', false, locked]] : []),
       null,
@@ -38,9 +37,8 @@ export function trackMenuKey(e: KeyboardEvent) {
     e.preventDefault();
     if (!state.trial && !e.repeat) {
       const r = Number(target.parentElement.dataset.r);
-      if(state.writing)selectRail(e,r);else{chooseTrack(r);render()}
+      selectRail(r);
       document.querySelector<HTMLElement>(`#trackList [data-r="${r}"] .rail`)?.focus();
-      autosave();
     }
     return true;
   }

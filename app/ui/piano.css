@@ -2,7 +2,7 @@
 #studio #transport .group.right [aria-pressed=true] {background:var(--onbg);box-shadow:inset 0 -2px var(--fg)}
 #studio #trackList .tr.lane .rail {box-shadow:inset 4px 0 var(--tc)}
 #studio #trackList .tr.lane.focused .rail {background:var(--onbg);box-shadow:inset 5px 0 var(--tc),inset 0 0 0 1px light-dark(#0003,#fff3)}
-#studio #trackList .tr.lane.focused .name b,#studio #trackList .focused .chord-line {color:light-dark(color-mix(in srgb,var(--tc) 47%,#101010),var(--tc))}
+#studio #trackList .tr.lane.focused .name b {color:light-dark(color-mix(in srgb,var(--tc) 47%,#101010),var(--tc))}
 #studio #trackList .rail .base-slot.base-live {outline:0;box-shadow:none}
 #studio .lane .rail .instrumentMark {filter:none}
 #studio #trackList .tr.lane .clip {background:color-mix(in srgb,var(--tc) 15%,var(--bed));box-shadow:inset 0 3px var(--tc),inset -1px 0 var(--sep)}
@@ -12,9 +12,6 @@
 #studio #trackList .clip svg {filter:none}
 #studio .headLine{box-shadow:-1px 0 light-dark(#fffd,#111d),1px 0 light-dark(#fffd,#111d)}
 #studio #trackList .tr.lane .rail .voice {overflow:hidden}
-#studio #trackList .tr.lane .rail:has(.roll-range) .voice{margin-right:108px}
-#studio .lane .chord-line:has(.roll-range){max-width:108px}
-#studio .lane .chord-line:has(.roll-range) output{max-width:24px}
 @media(max-width:1080px){#studio #transport .viewBox{width:205px}#studio #transport .brushVoice{max-width:64px}}
 
 /* Piano geometry. Every semitone is anchored to the center of its grid row.
@@ -67,7 +64,7 @@
 #studio .track-summary button{height:26px;width:28px;justify-content:center;padding:0;color:var(--lo);}
 #studio .track-summary button:is(:hover,.on){background:var(--onbg);color:var(--fg)}
 #studio #trackList .group-rail button[data-a^="groupplus"]{width:26px;padding:0;justify-content:center;flex:none}
-#studio:not(.overview-mode) #trackList .tr.lane:not(.focused) :is(.instrument,.chord-line,.rail .name b){filter:grayscale(1)}
+#studio:not(.overview-mode) #trackList .tr.lane:not(.focused) :is(.instrument,.rail .name b){filter:grayscale(1)}
 #studio:not(.overview-mode) #trackList .tr.lane:not(.focused) .rail .instrument{opacity:.63}
 #studio.overview-mode #trackList .tr.lane .rail{box-shadow:inset 4px 0 var(--tc)}
 #studio.overview-mode #trackList .tr.lane .clip:not(.picked){opacity:1}

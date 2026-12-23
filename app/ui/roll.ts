@@ -93,7 +93,7 @@ function reach() {
   }).join('');
 }
 
-/** Keys, chord names and notes at the playhead. Runs once per tick. */
+/** Keys and notes at the playhead. Runs once per tick. */
 export function lightNotes() {
   const tick = Math.floor(state.cursor);
   const next = [tick, state.mode, state.scroll, state.z].join();
@@ -101,25 +101,11 @@ export function lightNotes() {
   const moved = pulse.split(',')[0] !== String(tick);
   pulse = next;
   if (!moved) return;
-  for (const el of document.querySelectorAll<HTMLElement>('#roll .sounding, [data-chord].sounding')) {
-    el.classList.remove('sounding');
-    if (el.hasAttribute('data-chord')) el.textContent = '—';
-  }
-  if (state.mode !== 'ref') {
-    const chords = new Map<number, string[]>();
+  for (const el of document.querySelectorAll('#roll .sounding')) el.classList.remove('sounding');
+  if (state.mode !== 'ref')
     for (const row of noteRows())
       for (const list of [row.own, row.rest])
-        for (const { note: n, r } of between(list, tick, tick + 1)) {
-          if (!heard(r, state.p)) continue;
-          chords.set(r, [pitch(n.k, n.i), ...(chords.get(r) ?? [])]);
-          $('#roll [data-midi="' + midi(n.k, n.i) + '"]')?.classList.add('sounding');
-        }
-    for (const [r, chord] of chords) {
-      const el = $('[data-chord="' + r + '"]');
-      if (!el) continue;
-      el.textContent = chord.join(' ');
-      el.classList.add('sounding');
-    }
-  }
+        for (const { note: n, r } of between(list, tick, tick + 1))
+          if (heard(r, state.p)) $('#roll [data-midi="' + midi(n.k, n.i) + '"]')?.classList.add('sounding');
   paint();
 }

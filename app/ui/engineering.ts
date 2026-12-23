@@ -8,6 +8,7 @@ import { locatePlaybackNote } from './playback-locate.ts';
 import { voices } from '../domain/catalog.js';
 import { hasHeadSkin } from '../domain/head-skin.ts';
 import { deliverProject } from '../domain/delivery.ts';
+import { stagePack, type StageProject } from '../domain/stage.ts';
 import { requireTarget, writePlacement, writeSchematic } from '../domain/schematic.ts';
 import { activeDownload, downloadAssets, progressText } from './asset-download.ts';
 import { openSupportMenu, paintSupport } from './support-menu.ts';
@@ -131,6 +132,7 @@ function template(q: Project, range: [number, number]) {
         <option value="bundle" selected>放进游戏 · 结构和资源包</option>
         <option value="litematic">投影 · .litematic</option>
         <option value="pack" hidden>音色资源包 · .zip</option>
+        ${q.stage?.length ? '<option value="show">演出数据包 · .zip</option>' : ''}
         <option value="intro">片头音色展示区 · .zip</option>
         <option value="schem">WorldEdit · .schem</option>
         <option value="mcfunction">放置函数 · .mcfunction</option>
@@ -1088,6 +1090,13 @@ export function engineering() {
         data = intro.data;
         if (dlg.open && root.isConnected && plan === current)
           message((await output(name, data)) ? intro.message : '已取消片头导出');
+        return;
+      } else if (format === 'show') {
+        const { files, play } = stagePack(project as unknown as StageProject, current.gameVersion);
+        name += '-演出.zip';
+        data = await window.desktop.zip(files);
+        if (dlg.open && root.isConnected && plan === current)
+          message((await output(name, data)) ? '已导出演出数据包。放进存档的 datapacks，在游戏里输入 /reload，再输入 ' + play + ' 播放。' : '已取消导出');
         return;
       } else if (format === 'bundle') {
         name += '-放进游戏.zip';

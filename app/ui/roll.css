@@ -1,11 +1,5 @@
 /* Writing uses track colours. Instrument glyphs still follow the sample bank. */
 .writing .roll-eye[aria-pressed=false] {opacity:.55}
-.writing .chord-line {display:flex;gap:9px;align-items:center;color:var(--accent)}
-.chord-line span {display:flex;gap:4px;align-items:center;font-size:11px}
-.chord-line output {font:13px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.55}
-.chord-line output.sounding {opacity:1}
-.chord-line output::before {content:'';display:inline-block;vertical-align:2px;border-radius:50%;width:6px;height:6px;background:currentColor;margin:0 6px 0 1px}
-.chord-line output.sounding::before {box-shadow:0 0 8px currentColor}
 .writing #trackList .focused .rail {background:color-mix(in srgb,var(--tone) 12%,light-dark(var(--light-panel),#202125));box-shadow:inset 4px 0 var(--tone)}
 .writing #trackList .lane:has(.roll-eye[aria-pressed=false]) .name b {opacity:.62}
 .writing #trackList .mutedTrack :is(.instrument,.name) {opacity:1}
@@ -16,7 +10,6 @@
 .writing #roll .keyboard{height:calc(128 * var(--keyH))}
 .writing #lower {overflow-anchor:none}
 .writing #roll .pkey {min-height:0}
-.writing .lane .rail .roll-range {margin-left:auto;width:auto;flex:none;font-size:11px;border:1px solid currentColor;border-radius:var(--radius-control);height:20px;padding:0 4px;color:var(--accent)}
 .writing .pkey.native-key {box-shadow:inset 3px 0 var(--tool-accent),inset 0 -1px #6665}
 .writing .pkey.outside-key:not(.sounding) {opacity:.55}
 .writing #lower .pkey {font-size:11px}
@@ -39,10 +32,6 @@
  .rail .base-list .base-slot:nth-of-type(n+3){display:none}
  .rail .base-list:has(.base-slot:nth-of-type(3)) .base-count{display:inline}
 }
-.writing .chord-line>span {flex:none;white-space:nowrap}
-.writing .chord-line output {min-width:0}
-.writing .chord-line:has(.roll-range) {gap:5px}
-.writing .chord-line:has(.roll-range) output {font-size:11px}
 #hint:has(.material-detail) {max-width:min(92vw,860px);white-space:normal}
 .rail .voice .base-warning {flex:none;width:20px;height:20px;min-width:0;padding:0;color:light-dark(#9d370c,#ffb670)}
 .rail .voice .base-warning.base-info {color:inherit}

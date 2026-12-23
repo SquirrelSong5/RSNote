@@ -13,7 +13,7 @@ import { state } from './session.js';
 import { rail, axis, arrange, moveTime, overview, forgetOverview, head } from './timeline.js';
 import { $, btn, ic, esc, on } from './dom.js';
 import { curr, findClip } from './history.js';
-import { clamp, fmt } from '../domain/score.js';
+import { clamp } from '../domain/score.js';
 import { syncRollDrag, rollDrag } from './roll-drag.ts';
 import { drawResizeHint } from './note-length.ts';
 const gridX = () => $('#ruler')?.getBoundingClientRect().left ?? rail();
@@ -123,13 +123,7 @@ function render(reset = false) {
       btn('accept', '采用', '', 'white')
     : '<span class="status">' +
       esc(status) +
-      '</span><span id="hover"></span><div class="fill"></div>' +
-      (state.range
-        ? btn('clear', fmt(state.range[0]) + ' – ' + fmt(state.range[1]) + ic('close', 14), '清除时间选区') +
-          btn('loop', '循环试听') +
-          btn('alignrange', '对齐小节') +
-          btn('selectrange', '选择轨道与音符')
-        : '');
+      '</span><span id="hover"></span><div class="fill"></div>';
   sidebar();
   syncZoom();
   state.timeLines = axis();

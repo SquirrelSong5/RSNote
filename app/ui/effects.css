@@ -95,43 +95,6 @@
   bottom: 3px;
   pointer-events: none;
 }
-dialog:has(.layer-form) {
-  --dialog-width: 620px;
-  --dialog-body-height: calc(94vh - 130px);
-}
-.layer-form .btn-row {
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.layer-form > label {
-  display: block;
-}
-.layer-form textarea {
-  margin-top: 6px;
-}
-.layer-form input {
-  width: 110px;
-  display: block;
-}
-.layer-form textarea {
-  display: block;
-  width: 100%;
-  resize: vertical;
-  color: inherit;
-  background: var(--well);
-  border: 1px solid var(--edge);
-  padding: 8px;
-  font: 12px/1.5 var(--mono);
-  user-select: text;
-}
-.layer-form p {
-  font-size: 12px;
-  color: var(--subtle);
-  line-height: 1.6;
-}
-.layer-form [role='status'] {
-  color: light-dark(#a6274c, #f59872);
-}
 .effects .rail b {
   margin-left: 5px;
   font-weight: 500;

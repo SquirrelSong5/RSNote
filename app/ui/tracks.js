@@ -1,9 +1,9 @@
 import { prepareBases, baseDisplay, bindBases } from './track-bases.ts';
-import { rangeButton } from './roll-pitch.ts';
 import { trackPackMark } from './playback-display.ts';
 import { buildDetailsShown } from './build-details.ts';
 import { eyeButton, ownColor, trackColor, visibleTrack } from './roll-tracks.ts';
 import { railWide } from './rail-width.ts';
+import { effectsLaneShown } from './show-lanes.ts';
 import { trackRows } from './groups.js';
 import { esc, btn, tool, on, ic, $ } from './dom.js';
 import { instrumentMark, voiceName } from './instruments.js';
@@ -70,14 +70,14 @@ function trackHead(r) {
     (state.writing ? eyeButton(r) : '') +
     buttons +
     btn('options:' + r, ic('more', 16), '音轨选项', 'options') +
-    (state.writing
-      ? '<div class="chord-line"><output data-chord="' + r + '">—</output>' + (writing && details ? rangeButton() : '') + '</div>'
-      : '') +
     '</div>'
   );
 }
 function listHeader(){
-    return '<div class="btn-row track-summary"><span>音轨 <small>'+state.p.tracks.length+'</small></span>'+
+    const {p,collapsed}=state;
+    const extra=p.ref||p.lyrics.length||p.cues?.length||effectsLaneShown();
+    return '<div class="btn-row track-summary"><span>音轨 <small>'+p.tracks.length+'</small></span>'+
+      (extra?tool('collapse','',{icon:collapsed?'down':'up',size:15,hint:(collapsed?'展开':'收起')+'原曲、歌词、录音和特效',expanded:!collapsed}):'')+
       tool('overview','',{icon:'layers',size:17,hint:state.gallery?'退出叠层，回到上次编辑的音轨':'叠层 · 取消选轨，按原色查看各声部',name:'叠层',pressed:!!state.gallery,disabled:!!state.trial})+'</div>'
  }
 let trackScroll = 0;

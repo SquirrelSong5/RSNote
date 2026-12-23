@@ -5,7 +5,6 @@ import { autosave } from './projects.js';
 import { groupName } from './groups.js';
 
 let hidden = new Set<number>();
-let previous: Set<number> | undefined;
 let project: object, count: number;
 
 // View-only. Indexes survive history snapshots, but not insertions/removals.
@@ -14,7 +13,6 @@ export function syncRollTracks() {
     project = state.p;
     count = state.p.tracks.length;
     hidden = new Set();
-    previous = undefined;
   }
   if (!state.writing) {
     return;
@@ -24,10 +22,7 @@ export function syncRollTracks() {
     state.folded.delete(groupName(state.p.tracks[state.focus]));
     tip('请先切换到其他组，再折叠写入轨所在的组');
   }
-  if (hidden.has(state.focus)) {
-    if (previous) restore();
-    hidden.delete(state.focus);
-  }
+  hidden.delete(state.focus);
 }
 export function visibleTrack(r: number) {
   return (
@@ -70,27 +65,6 @@ export function eyeButton(r: number) {
     show,
   );
 }
-// The View menu owns this command; the label says what the next click does.
-export function focusLabel() {
-  return previous ? '恢复显示所有轨' : '专注当前轨';
-}
-function restore() {
-  hidden = previous!;
-  previous = undefined;
-}
-export function toggleFocus() {
-  if (previous) restore();
-  else {
-    previous = hidden;
-    hidden = new Set<number>();
-    state.p.tracks.forEach((_, i: number) => {
-      if (i !== state.focus) hidden.add(i);
-    });
-  }
-  state.selected = [];
-  state.sel = [];
-  render(true);
-}
 export function toggleVisibility(r: number) {
   if (!hidden.has(r)) {
     if (!state.gallery && r === state.focus) {
@@ -102,23 +76,13 @@ export function toggleVisibility(r: number) {
     state.selected = [];
     state.sel = [];
   } else hidden.delete(r);
-  previous = undefined;
   render();
   document.querySelector<HTMLElement>(`[data-a="visibility:${r}"]`)?.focus({ preventScroll: true });
   autosave();
 }
-export function restoreIsolate() {
-  if (previous) restore();
-}
-export function selectRail(e: PointerEvent | KeyboardEvent, r: number) {
-  if (!state.gallery && r === state.focus) {
-    restoreIsolate();
-    state.gallery = true;
-    state.selected = [];
-    state.sel = [];
-    state.edit = null;
-    state.range = null;
-  } else chooseTrack(r);
+
+export function selectRail(r: number) {
+  chooseTrack(r);
   render();
   autosave();
 }

@@ -797,27 +797,6 @@ footer button {
   flex: none;
 }
 
-/* Explicit multi-track selection and complete-note trials. */
-.range-tracks {
-  display: grid;
-  gap: 6px;
-  max-height: 38vh;
-  overflow-y: auto;
-}
-.range-tracks label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 12px;
-  border: 1px solid light-dark(var(--light-edge), var(--line, #46505d));
-  border-radius: var(--radius-control);
-}
-.range-tracks span {
-  flex: 1;
-}
-.range-tracks small {
-  opacity: 0.8;
-}
 footer.trial {
   flex-wrap: wrap;
   height: auto;
@@ -832,67 +811,6 @@ footer.trial {
   white-space: nowrap;
 }
 
-dialog:has(#hit-list) {
-  width: min(670px, 92vw);
-}
-.pulse-browse {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-.pulse-browse button,
-.range-buttons button {
-  border: 1px solid light-dark(#0002, #fff2);
-  padding: 0 12px;
-}
-#hit-list {
-  max-height: 48vh;
-  overflow: auto;
-}
-.hit-row {
-  display: grid;
-  grid-template-columns: minmax(85px, 1fr) 30px 175px 78px 82px;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  border-top: 1px solid light-dark(#0001, #fff1);
-}
-.hit-row span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hit-row b {
-  font: 13px var(--mono);
-}
-.hit-row.muted {
-  opacity: 0.55;
-}
-.range-buttons {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin: 14px 0 8px;
-}
-.range-buttons span {
-  margin-right: auto;
-}
-.dbody .range-tracks label {
-  margin: 0;
-  min-height: 40px;
-  padding: 7px 12px;
-  border-color: light-dark(#0002, #fff2);
-  cursor: pointer;
-}
-.range-tracks span {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-.range-tracks small {
-  flex-shrink: 0;
-}
 footer.trial b {
   max-width: 175px;
   overflow: hidden;

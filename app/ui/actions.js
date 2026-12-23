@@ -1,5 +1,5 @@
 import {toggleOverview,addMenu,newGroup,addTo,newMark} from './track-controls.ts';
-import { toggleVisibility, toggleFocus, focusLabel } from './roll-tracks.ts';
+import { toggleVisibility } from './roll-tracks.ts';
 import { effectsLaneShown, toggleEffectsLane } from './show-lanes.ts';
 import { buildDetailsReady, buildDetailsShown, toggleBuildDetails } from './build-details.ts';
 import { applyRailWidth, mountRailResize, railWidthReady } from './rail-width.ts';
@@ -9,7 +9,6 @@ import { trackMenu, trackMenuKey } from './track-menu.ts';
 import { aboutDialog, shortcutsDialog } from './help.ts';
 import { feedbackDialog } from './feedback.ts';
 import { editKey } from './edit-keys.ts';
-import { alignRange } from '../domain/range-selection.js';
 import { groupDialog, muteGroup, toggleGroup } from './groups.js';
 import { settings, locateProject } from './preferences.js';
 import { D } from './media.js';
@@ -18,24 +17,22 @@ import { assistantDialog } from './assistant.ts';
 import { finishTrial, pickProposalOps } from './trial.js';
 import { lengthMenuAtSelection, setLength } from './note-length.ts';
 import { setVelocityLane, velocityLane, velocityReady } from './velocity-lane.ts';
-import { soundPicker } from './picker.js';
-import { brushMenu } from './brush-menu.ts';
+import { voiceDialog } from './brush-menu.ts';
 import { nextSilent } from './playback-display.ts';
 import { locatePlaybackNote } from './playback-locate.ts';
 import { versionsDialog } from './project-history.ts';
 import { viewWidth, render, renderViewport, repaint, changeView, ink } from './workspace.js';
 import { prepareZoom } from './time-zoom.ts';
-import { selectRange, pickClips, shiftClips, del, split, moveNotes } from './selection.js';
+import { pickClips, shiftClips, del, split, moveNotes } from './selection.js';
 import { loadBank, pause, toggle, refreshAudio, mix, preview, seek } from './audio.js';
 import { exportDlg, importFile } from './files.js';
 import { update, undo, timelineLength as length, curr } from './history.js';
 import { scale } from './timeline.js';
-import { blank, clamp, pad } from '../domain/score.js';
+import { blank, clamp } from '../domain/score.js';
 import { createProject, enter, recover, home, save, autosave } from './projects.js';
 import { sampleProject } from '../domain/sample.js';
-import { showTriggers } from './triggers.js';
 import { state } from './session.js';
-import { $, btn, ic, pop, tip, dlg, promptText, modal, esc } from './dom.js';
+import { $, btn, ic, pop, tip, dlg, promptText, modal } from './dom.js';
 import { drawLandscape } from './landscape.js';
 import { stopShowcase } from './showcase.js';
 import { guideDirectory, setupOnboarding } from './onboarding.ts';
@@ -73,46 +70,33 @@ function menus(j, el) {
       ['save', '保存工程文件', save],
       ['saveas', '另存为…', window.desktop.platform === 'darwin' ? '⌘ Shift S' : 'Ctrl Shift S'],
       ['versions', '历史版本…'],
-      ['rename', '重命名'],
       ['locate', '打开工程所在文件夹'],
       null,
-      ['engineering', '放进游戏…', '', !!state.trial],
       ['export', '导出试听音频或乐谱…'],
       ['community', '作品与分享…'],
       null,
       ['game', '游戏版本', state.p.gameVersion ?? '未设置'],
       ['settings', '设置', 'Ctrl ,'],
-      ['home', '返回开始页'],
     ],
     [
       ['undo', '撤销', 'Ctrl Z', !state.historyList.length],
       ['redo', '重做', 'Ctrl Shift Z', !state.future.length],
-      ['history', '历史记录'],
       null,
       ['dup', '复制片段', 'Ctrl D', !state.sel.length],
       ['split', '在播放头处拆分', 'S', !state.sel.length],
       ['del', '删除所选', 'Del', !state.sel.length && !state.selected.length],
-      ['selectrange', '选择范围内的轨道与音符', '', !state.range],
       null,
       fitCommand,
       ['tempo', '速度和拍号…'],
       null,
       ['mark', '添加标记', 'M'],
-      ['origin', '将播放位置设为第一拍'],
     ],
     [
-      ['write', '写音'],
-      ['arrange', '编排'],
-      ['fit', '在编排中显示全曲'],
-      null,
-      ['isolate', focusLabel(), '', !state.writing || state.p.tracks.length < 2 || state.gallery],
       ['fxlane', effectsLaneShown() ? '隐藏特效轨' : '显示特效轨'],
       ['builddetails', buildDetailsShown() ? '隐藏建造细节' : '显示建造细节'],
-      ['collapse', state.collapsed ? '显示参考区与特效' : '折叠参考区与特效'],
       null,
       ['beat', state.beat ? '时间线改用红石刻' : '时间线改用节拍'],
       ['pro', state.pro ? '隐藏调音次数' : '显示调音次数'],
-      ['triggers', '这一刻敲了哪些音符盒'],
     ],
     [
       ['onboarding', '我想… · 新手引导'],
@@ -128,7 +112,7 @@ function menus(j, el) {
       ['playback-plan', '游戏声音…', '', !!state.trial],
       healthCommand,
       null,
-      ['instrument:' + state.focus, '更换当前轨音色…'],
+      ['brush', '换音色…'],
       ['samples', '录音详情…'],
       null,
       ['reference', '原曲与歌词…', '', !state.p.ref],
@@ -164,7 +148,7 @@ function act(action, el) {
     ].includes(a)
   )
     return tip('请先采用或放弃当前试改');
-  if(state.gallery&&state.writing&&['brush','pencil','pointer','del','dup','split','selectrange','rollRange','isolate'].includes(a))return tip('先选择音轨')
+  if(state.gallery&&state.writing&&['brush','pencil','pointer','del','dup','split','rollRange'].includes(a))return tip('先选择音轨')
   switch (a) {
     case 'overview':return toggleOverview();
     case 'groupplus':return addMenu(r,el);
@@ -174,8 +158,6 @@ function act(action, el) {
       return toggleVisibility(r);
     case 'rollRange':
       return toggleRange();
-    case 'isolate':
-      return toggleFocus();
     case 'fxlane':
       return toggleEffectsLane();
     case 'builddetails':
@@ -203,12 +185,8 @@ function act(action, el) {
       return import('./samples.ts').then((m) => m.samplesDialog());
     case 'cues':
       return import('./cues.ts').then((m) => m.cuesDialog(r, b === 'effect' ? 'effect' : 'vocal'));
-    case 'stage':
-      return import('./stage.ts').then((m) => m.stageDialog());
     case 'community':
       return import('./community.ts').then((m) => m.communityDialog());
-    case 'triggers':
-      return showTriggers();
     case 'game':
       pause();
       return versionDialog(
@@ -342,24 +320,6 @@ function act(action, el) {
       refreshAudio();
       break;
     }
-    case 'clear':
-      state.range = null;
-      break;
-    case 'alignrange':
-      if (state.range) {
-        state.range = alignRange(state.p, state.range);
-        state.sel = [];
-        state.selected = [];
-        if (state.loop) {
-          state.loop = [...state.range];
-          state.cursor = state.loop[0];
-          refreshAudio();
-        }
-      }
-      break;
-    case 'selectrange':
-      pause();
-      return selectRange();
     case 'more':
     case 'less':
       return scale(state.z * (a === 'more' ? 1.35 : 0.74));
@@ -390,14 +350,10 @@ function act(action, el) {
       state.p.tracks[r][a] = !state.p.tracks[r][a];
       refreshAudio();
       break;
-    case 'instrument':
-      return soundPicker('instrument', r);
     case 'brush':
-      return brushMenu();
+      return voiceDialog();
     case 'options':
       return trackMenu(r, el);
-    case 'add':
-      return soundPicker(a);
     case 'trackname':
       return promptText('音轨名称', curr().name, (v) =>
         update('重命名音轨', () => (curr().name = v)),
@@ -459,16 +415,6 @@ function act(action, el) {
     case 'accept':
     case 'discard':
       return finishTrial(a === 'accept');
-    case 'history':
-      return modal(
-        '历史记录',
-        state.historyList.length
-          ? state.historyList
-              .map((h, i) => '<p>' + pad(i + 1) + '　' + esc(h.label) + '</p>')
-              .reverse()
-              .join('')
-          : '还没有修改。',
-      );
     case 'proposal':
       $('#file').value = '';
       $('#file').accept = '.rsnp';
@@ -533,7 +479,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (
     (k === 'enter' || k === ' ') &&
-    e.target.closest('[data-a="brush"], [data-a="isolate"], .ruler [data-a="overview"], .reference button, #trackList .rail button, #transport button, #structure-launch button, [data-a="velocity"], #menus button')
+    e.target.closest('[data-a="brush"], .ruler [data-a], .reference button, #trackList .rail button, #transport button, #structure-launch button, [data-a="velocity"], #menus button')
   ) return;
   if (k === 'escape' && !$('#popup').hidden) {
     $('#popup').hidden = true;

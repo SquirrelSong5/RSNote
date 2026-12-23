@@ -205,7 +205,7 @@ function axis() {
   $('#axis').innerHTML =
     '<div class="tr ruler"><div class="rail">' +
     listHeader() +
-    '</div><div class="strip" id="ruler" data-tip="拖动选择时间段 · 右键添加标记或整曲变速与移调"></div></div>' +
+    '</div><div class="strip" id="ruler" data-tip="拖动选一段 · 右键添加标记"></div></div>' +
     (state.p.marks.length
       ? '<div class="tr" role="group" aria-label="标记" data-tip="双击空白处添加标记">' + metadata('标记', state.p.marks.length) + '<div class="strip labels">' +
         lines +
@@ -244,7 +244,8 @@ function ruler() {
     ticks += '<span style="left:' + x(t) + 'px">' + fmt(t) + '</span>';
   el.style.backgroundPosition = -state.scroll + 'px bottom';
   el.style.setProperty('--steps', (step * state.z) / 5 + 'px');
-  el.innerHTML = ticks + (state.loop ? '<b class="loop" style="' + bar(state.loop[0], state.loop[1] - state.loop[0]) + '"></b>' : '') + selBox();
+  el.innerHTML = ticks + (state.loop ? '<b class="loop" style="' + bar(state.loop[0], state.loop[1] - state.loop[0]) + '"></b>' : '') + selBox() +
+    (state.range ? ['a', 'b'].map((end, i) => '<i data-range-end="' + end + '" style="left:' + x(state.range[i]) + 'px"></i>').join('') : '');
 }
 
 // While the view moves, rows slide as they are. They are redrawn as often as

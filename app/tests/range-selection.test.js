@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rangeSelection, alignRange, trialTransform } from '../domain/range-selection.js';
+import { trialTransform } from '../domain/range-selection.js';
 const n = (id, t, k = 12, tail) => ({
   id,
   t,
@@ -22,18 +22,6 @@ const project = () => ({
     },
     { name: '和声', clips: [{ id: 'c2', a: 0, b: 40, ns: [n('h', 10, 8)] }] },
   ],
-});
-test('explicit tracks and onset selection preserve cross-boundary notes', () => {
-  const p = project();
-  assert.deepEqual(
-    rangeSelection(p, [], [5, 15]).flatMap((r) => r.ids),
-    [],
-  );
-  assert.deepEqual(
-    rangeSelection(p, [0, 1], [5, 15]).flatMap((r) => r.ids),
-    ['long', 'h'],
-  );
-  assert.deepEqual(rangeSelection(p, [0], [5, 15], 'clips')[0].ids, ['before', 'long', 'end']);
 });
 test('batch changes preserve source and tails', () => {
   const p = project(),
@@ -59,4 +47,3 @@ test('protect selected and unselected tails', () => {
   p.tracks[0].clips.push({ id: 'next', a: 40, b: 50, ns: [n('next', 41)] });
   assert.equal(trialTransform(p, ['long'], { d: 25 }), null);
 });
-test('align to complete bars', () => assert.deepEqual(alignRange(project(), [5, 25]), [0, 48]));

@@ -5,7 +5,6 @@ import { selectRail } from './roll-tracks.ts';
 import { closeParts, hoverParts, noteAt, onEdge } from './roll-notes.ts';
 import { beginErase, wireErase } from './erase.ts';
 import { lengthMenu, rememberLength } from './note-length.ts';
-import { fitCommand } from './adapt-context.ts';
 import { referenceMenu } from './actions.js';
 import { trackMenu } from './track-menu.ts';
 import { update } from './history.js';
@@ -66,7 +65,9 @@ function pointer(e, clickOnly = false) {
   }
   if (clickOnly && el.classList.contains('trackRows')) return seek(t);
   if ((el.closest('#ruler') || (!state.writing && el.classList.contains('trackRows') && e.clientX>=gridX())) && !state.trial) {
-    state.drag = { kind: 'range', t };
+    // The ends of a marked span move on their own. Anywhere else starts a new one.
+    const end = el.dataset.rangeEnd;
+    state.drag = { kind: 'range', t: end ? state.range[end === 'a' ? 1 : 0] : t, end };
     return;
   }
   if (state.trial) return;
@@ -105,7 +106,7 @@ function pointer(e, clickOnly = false) {
   if (!r) return;
   let j = +r.dataset.r;
   if (state.writing) {
-    selectRail(e,j);
+    selectRail(j);
     return;
   }
   const stamp = performance.now(),
@@ -254,7 +255,7 @@ document.addEventListener('pointerup', (e) => {
     case 'range':
       if (!dt) {
         state.range = null;
-        seek(t);
+        d.end ? render() : seek(t);
       } else {
         state.range = [Math.min(t, d.t), Math.max(t, d.t)];
         state.selected = [];
@@ -304,9 +305,6 @@ document.addEventListener('contextmenu', (e) => {
     return pop(e.clientX, e.clientY, [
       ['mark:' + t, '添加标记'],
       ['origin:' + t, '设为第一拍'],
-      ['loop', '循环选区', 'L', !state.range],
-      null,
-      fitCommand,
     ]);
   if (r && (state.writing || el.closest('.rail'))) return trackMenu(+r.dataset.r, r);
   if (r) {
@@ -322,14 +320,12 @@ document.addEventListener('contextmenu', (e) => {
       e.clientX,
       e.clientY,
       [
-        ['selectrange', '选择范围内的轨道与音符', '', !state.range],
-        null,
         c && ['split:' + t, '在这里拆分'],
         ['dup', '复制片段', 'Ctrl D', !state.sel.length],
         ['del', '删除所选', 'Del', !state.sel.length && !state.selected.length],
         null,
         ['trackname', '重命名音轨'],
-        ['instrument:' + state.focus, '整轨换音色'],
+        ['brush', '换音色…'],
         ['droptrack', '删除音轨', '', state.p.tracks.length === 1],
       ].filter((v) => v !== undefined && v !== false),
     );

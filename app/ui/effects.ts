@@ -58,8 +58,7 @@ export function mountEffects(
   row.ariaLabel = '特效';
   row.innerHTML = `<div class="rail"><span class="instrument" aria-hidden="true">${ic('stage', 18)}</span>
     ${layerControls(events.length + (state.p.show?.layers.length ?? 0))}
-    ${btn({ 'data-fx-add': '' }, ic('plus', 16), '在播放头添加特效', 'icon-btn', disabled)}
-    ${btn('stage', ic('more', 16), '舞台网格、版本与导出', 'options', disabled)}</div>
+    ${btn({ 'data-fx-add': '' }, ic('plus', 16), '在播放头添加特效', 'icon-btn', disabled)}</div>
     <div class="strip fx-strip" data-tip="点击空白添加特效 · 拖动事件移拍">${lines}${overlay}
     ${events.length ? '' : '<span class="fx-empty">点击添加特效</span>'}</div>`;
   axis.insertBefore(row, axis.querySelector('.cue-stack'));

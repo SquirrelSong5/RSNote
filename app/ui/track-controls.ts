@@ -3,15 +3,13 @@ import { render, chooseTrack, revealTrack, gridX } from './workspace.js';
 import { update } from './history.js';
 import { pop, tip } from './dom.js';
 import { groupName } from './groups.js';
-import { soundPicker } from './picker.js';
+import { addTrackDialog } from './picker.js';
 import { track, pad } from '../domain/score.js';
 import { x, tickAt } from './timeline.js';
-import { restoreIsolate } from './roll-tracks.ts';
 
 const q = (sel: string) => document.querySelector<HTMLElement>(sel);
 export function toggleOverview() {
   if (s.drag || s.trial) return;
-  restoreIsolate();
   s.gallery = !s.gallery;
   s.selected = [];
   s.sel = [];
@@ -52,7 +50,7 @@ export function newGroup(r: number) {
   q('[data-r="' + s.focus + '"] .rail')?.focus({ preventScroll: true });
 }
 export function addTo(r: number) {
-  soundPicker('add', r, groupName(s.p.tracks[r]));
+  addTrackDialog(groupName(s.p.tracks[r]));
 }
 export function newMark(t: number) {
   if (s.trial || s.drag || q('#new-marker')) return;
