@@ -318,7 +318,7 @@ async function wav(ns, dur, start = 0, warnings = []) {
     if (pick.kind === 'missing') throw Error(pick.diagnostic);
     if (pick.kind === 'recording') {
       end = Math.max(end, n.t / 10 + pick.buffer.duration);
-      const warning = recordingTail(recordingRequest(n), pick.buffer.duration * 1000);
+      const warning = recordingTail(recordingRequest(n), pick.buffer.duration * 1000, pick.sample.layer);
       if (warning && !warnings.includes(warning)) warnings.push(warning);
     }
     return { n, pick };

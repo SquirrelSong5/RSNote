@@ -90,7 +90,7 @@ export async function renderMix(ns, p, media, start, end, mix = 'score', warning
         p.samples, n.i, request,
       );
       if (kind === 'missing') throw Error(diagnostic + ' · 第 ' + (n.t + start) + ' 刻');
-      const warning = kind === 'recording' && recordingTail(request, sample.recordedDurationMs);
+      const warning = kind === 'recording' && recordingTail(request, sample.recordedDurationMs, sample.layer);
       if (warning && !warnings.includes(warning)) warnings.push(warning);
       const key = sample ?? n.i;
       if (!buffers.has(key)) {

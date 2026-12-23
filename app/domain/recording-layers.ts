@@ -122,8 +122,9 @@ export function recordingRequest(n: Note): RecordingRequest {
   };
 }
 
-export function recordingTail({ pitch, durationMs }: RecordingRequest, actualMs: number) {
-  if (durationMs === undefined || !Number.isFinite(actualMs) || Math.round(actualMs) === durationMs)
+// Only a take recorded for a written length can miss it. Natural takes are meant to ring out.
+export function recordingTail({ pitch, durationMs }: RecordingRequest, actualMs: number, layer: RecordingLayer) {
+  if (!layer.durationMs || durationMs === undefined || !Number.isFinite(actualMs) || Math.round(actualMs) === durationMs)
     return undefined;
   return `${pitchName(pitch)} 的录音长 ${seconds(actualMs)}，谱面写了 ${seconds(durationMs)}，按录音原样收尾`;
 }
@@ -159,11 +160,10 @@ export function selectRecording<T extends Entry>(
   );
   const performed = pitched.filter((s) => s.layer.articulation === technique);
   const played = performed.filter((s) => contains(s.layer.velocity, velocity));
-  const matched = played.filter(({ layer }) =>
-    durationMs === undefined
-      ? layer.durationMs === undefined
-      : layer.durationMs !== undefined && contains(layer.durationMs, durationMs),
-  );
+  // A take made for this length wins. Otherwise the natural take rings out once, unchanged.
+  const fitted = durationMs === undefined ? []
+    : played.filter(({ layer }) => layer.durationMs && contains(layer.durationMs, durationMs));
+  const matched = fitted.length ? fitted : played.filter(({ layer }) => !layer.durationMs);
   matched.sort(
     ({ layer: a }, { layer: b }) =>
       width(a.velocity) - width(b.velocity) ||

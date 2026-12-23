@@ -92,9 +92,10 @@ export function recordingChecks(cli: Cli, out: (name: string) => string, reopene
     }
     // CP80's published takes have natural tails. Explicit project mappings bind those same
     // originals to score durations so exact-release behavior can be exercised without relabeling the catalog.
-    const missingDuration = cli(['samples', 'preview', sampled, '--voice', voice, '--midi', String(pitch),
-      '--velocity', String(cases[0].velocity), '--duration-ms', '300', '--out', out('15-未映射时值.wav')], true);
-    assert.match(missingDuration.error, /没有长约 .* 秒的录音|缺一段自然收尾的录音/);
+    // 没映射时长时用自然尾音录音，不算缺录音。
+    const unmapped = cli(['samples', 'preview', sampled, '--voice', voice, '--midi', String(pitch),
+      '--velocity', String(cases[0].velocity), '--duration-ms', '300', '--out', out('15-未映射时值.wav')]);
+    assert.equal(unmapped.kind, 'recording');
     const mapping = out('15-实录时值映射.json');
     writeFileSync(mapping, JSON.stringify(mappedLayers, null, 2));
     const mapped = out('15-已映射时值.rsn');

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { decode, pcm } from '../cli/audio.js';
-import { selectRecording, type RecordingLayer } from '../domain/recording-layers.ts';
+import { recordingTail, selectRecording, type RecordingLayer } from '../domain/recording-layers.ts';
 import { blank, clip, note, splitGesture, triggers, uid } from '../domain/score.js';
 import { validateSamples } from '../domain/samples.ts';
 import { serialize } from '../native/storage.js';
@@ -38,7 +38,17 @@ test('strict recording selection separates natural release from short takes', ()
   assert.match(selectRecording(samples, 0, { ...req, pitch: 61 }).diagnostic, /音高/);
   assert.match(selectRecording(samples, 0, { ...req, articulation: 'sustain' }).diagnostic, /没有「持续音」的录音/);
   assert.match(selectRecording(samples.slice(2, 3), 0, req).diagnostic, /力度/);
-  assert.match(selectRecording(samples, 0, { ...req, durationMs: 400 }).diagnostic, /没有长约 0\.4 秒的录音/);
+  // 没有这个时长的录音：用同音高、同力度、同奏法的自然尾音录音。
+  const natural = selectRecording(samples, 0, { ...req, durationMs: 400 });
+  assert.deepEqual([natural.kind, natural.sample, natural.shift], ['recording', samples[1], 0]);
+  // 自然尾音也没有，或者只在别的力度、奏法里有，才算缺录音。
+  assert.match(selectRecording(samples.slice(2), 0, { ...req, durationMs: 400 }).diagnostic, /没有长约 0\.4 秒的录音/);
+  assert.equal(selectRecording(samples, 0, { ...req, durationMs: 400, articulation: 'staccato' }).kind, 'missing');
+  const loudOnly = [{ id: 'harp', root: 60, layer: layer('natural', [0.6, 1]) }, samples[3]];
+  assert.equal(selectRecording(loudOnly, 0, { ...req, durationMs: 400 }).kind, 'missing');
+  // 只有自然尾音，写短了、写长了都不提示音尾不同。
+  assert.equal(recordingTail({ ...req, durationMs: 400 }, 2600, samples[1].layer), undefined);
+  assert.match(recordingTail({ ...req, durationMs: 200 }, 300, samples[3].layer)!, /录音长 0\.3 秒/);
   const n = { ...note(0, 0, 6), tail: { kind: 'repeat', ticks: 8, step: 2 } };
   assert.equal(splitGesture(clip(0, 10, [n]), 3, samples).ns.length, 0);
   assert.equal(splitGesture(clip(0, 10, [n]), 3).ns.length, 2);

@@ -250,7 +250,7 @@ export async function run(args: string[]) {
       target, velocity, root: selected.root, shift: selected.shift,
       kind: selected.kind === 'legacy' ? selected.legacyKind : selected.kind,
       sample: selected.sample && sampleInfo([selected.sample])[0],
-      timing: selected.kind === 'recording' ? recordingTail(recording, selected.sample.recordedDurationMs) : undefined,
+      timing: selected.kind === 'recording' ? recordingTail(recording, selected.sample.recordedDurationMs, selected.sample.layer) : undefined,
     };
     const data = await render([{ i, k: keyFor(target, i), t: 0, a: velocity, recording }], p, {}, 0, 150);
     if (!v.out) {

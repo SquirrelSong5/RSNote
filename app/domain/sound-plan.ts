@@ -400,7 +400,8 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
     }
     const hash = sample.sha256;
     e.recording = { key: sampleKey(sample), sha256: hash, layer: sample.layer };
-    e.durationMs = request.durationMs;
+    // Natural takes ring out: the written length was not part of the match.
+    e.durationMs = sample.layer.durationMs && request.durationMs;
     e.sampleTarget = e.midi;
     if (e.durationMs !== undefined && sample.recordedDurationMs !== undefined &&
         (q.buildRelease !== 'exact' || sample.recordedDurationMs < e.durationMs) &&
@@ -411,8 +412,10 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
     const pitches = recordingPitches.get(hash) ?? new Set<number>();
     pitches.add(e.midi);
     recordingPitches.set(hash, pitches);
+    const canFade = route !== 'base' && allowHeads && !headProblem;
+    // The optional fade needs a head. A natural take without one simply rings out.
     const exactHead = q.buildRelease === 'exact' && writtenTicks !== undefined &&
-      Math.round(sample.recordedDurationMs) > writtenTicks * 100;
+      Math.round(sample.recordedDurationMs) > writtenTicks * 100 && (canFade || !!sample.layer.durationMs);
     if (exactHead && (route === 'base' || !allowHeads)) {
       report(e, 'recording-release', '这段录音收不住尾音',
         '允许头颅后可以按时淡出，或让它自然结束');
@@ -578,7 +581,8 @@ function mapRecordings(
       continue;
     }
     e.recording = { key: sampleKey(sample), sha256: sample.sha256, layer: sample.layer };
-    e.durationMs = request.durationMs;
+    // Natural takes ring out: the written length was not part of the match.
+    e.durationMs = sample.layer.durationMs && request.durationMs;
     e.sampleTarget = e.midi;
     if (declaredPitch.has(sample.sha256) && declaredPitch.get(sample.sha256) !== e.midi)
       inconsistent.add(sample.sha256);
