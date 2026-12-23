@@ -19,9 +19,10 @@ const song = (scheme: string) => {
   q.tracks[1].clips = [clip(0, 80, [note(2, 4, 12, 1)])];
   return q;
 };
-const heads = song('heads'), vanilla = song('vanilla');
+const heads = song('heads'), vanilla = song('vanilla'), auto = song('auto');
+for (const n of auto.tracks[0].clips[0].ns) n.a = 1;
 const drafts = new Drafts(join(dir, 'drafts'));
-for (const q of [heads, vanilla])
+for (const q of [heads, vanilla, auto])
   await drafts.write({ format: 'RSNote-prototype-1', schema: 1, project: q, view: { z: 20, cursor: 0, writing: true } } as any);
 
 const app = await launchElectron({ profile: dir });
@@ -59,6 +60,7 @@ try {
     assert.equal(got.length, want.length);
     for (const [i, v] of got.entries()) assert.ok(Math.abs(v - want[i]) < 0.02, `${text} ${got} ≠ ${want}`);
   };
+  const footer = () => page.locator('footer .status').innerText();
   const half = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
 
   await open(heads.id);
@@ -72,11 +74,15 @@ try {
       return Reflect.apply(start, this, args);
     };
   });
+  const second = await page.locator('#notes .tile[data-tick="4"]').boundingBox();
+  await page.mouse.click(second.x + 6, second.y + second.height / 2);
+  assert.match(await footer(), /力度 50%/);
   await page.mouse.move(...(await at(4, 0.5)));
   await page.mouse.down();
   await page.mouse.move(...(await at(4, 0.8)), { steps: 5 });
   near(await lead(), half, '拖动中');
   assert.match(await page.locator('#velocity-lane output').innerText(), /^(79|80|81)%$/);
+  assert.match(await footer(), /力度 (79|80|81)%/, '底栏跟着拖动变');
   await page.mouse.up();
   near(await lead(), [0.5, 0.8, 0.5, 0.5, 0.5, 0.5], '拖一根');
   assert.equal((await read()).history, 1);
@@ -117,6 +123,15 @@ try {
   await page.keyboard.press('Escape');
   const third = await page.locator('#notes .tile[data-tick="8"]').boundingBox();
   await page.mouse.click(third.x + 6, third.y + third.height / 2);
+  // 底栏跟着拖动变，取消后回到原值。
+  const shown = await footer();
+  await page.mouse.move(...(await at(8, 0.6)));
+  await page.mouse.down();
+  await page.mouse.move(...(await at(8, 0.1)), { steps: 3 });
+  assert.match(await footer(), /力度 (9|10|11)%/);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  assert.equal(await footer(), shown);
   await lane.focus();
   const value = Number(await lane.getAttribute('aria-valuenow'));
   await page.keyboard.down('ArrowUp');
@@ -135,6 +150,35 @@ try {
   await page.mouse.up();
   near((await read()).a[1], [0.4], '换轨');
   assert.deepEqual((await read()).a[0], kept);
+
+  // 这一段放在重新加载之前：离屏窗口重新加载后，截图里没有画布内容。
+  // 允许资源包：没拖过时用游戏原声，栏照样能拖；第一次拖动让这条轨分力度，一步撤销全部还原。
+  await page.click('header [data-a=home]');
+  await open(auto.id);
+  const split = () => page.evaluate(async () => {
+    const path = './session.js';
+    const { state: s } = await import(path);
+    return s.p.tracks.map((t) => t.dynamics ?? null);
+  });
+  const need = page.locator('.pack-badge').first();
+  const full = [1, 1, 1, 1, 1, 1];
+  assert.ok(await page.locator('.velocity-off').isHidden());
+  assert.doesNotMatch(await lane.getAttribute('class') ?? '', /off/);
+  assert.match(await need.innerText(), /原版可用/);
+  await page.mouse.move(...(await at(4, 1)));
+  await page.mouse.down();
+  await page.mouse.move(...(await at(4, 0.5)), { steps: 4 });
+  assert.deepEqual(await split(), [null, null], '松手前工程不变');
+  await page.mouse.up();
+  near(await lead(), [1, 0.5, 1, 1, 1, 1], '允许资源包');
+  assert.deepEqual(await split(), [true, null]);
+  assert.equal((await read()).history, 1);
+  await page.waitForFunction(() => /需资源包/.test(document.querySelector('.pack-badge').textContent));
+  await page.screenshot({ path: join(dir, 'auto.png') });
+  await page.click('[data-a=undo]');
+  near(await lead(), full, '允许资源包撤销');
+  assert.deepEqual(await split(), [null, null]);
+  await page.waitForFunction(() => /原版可用/.test(document.querySelector('.pack-badge').textContent));
 
   // 高度和收起都记住。
   const box = await lane.boundingBox();

@@ -49,7 +49,7 @@
 | 未保存的工程（本机自动备份） | `projects draft 文件.rsn` 复制成一份未保存的新工程，`drafts` 查看自动备份，`recover 草稿ID --out 恢复.rsn` 导出副本 |
 | 工程参数、标记和循环 | `edit --ops` 的 `project`、`mark.*`、`view`，也可用 `adapt loop` 设置循环 |
 | 轨道、分组、片段、音符和长音 | `edit` 的 `track.*`、`clip.*`、`note.*`。用 `track.set` 的 `group` 分组，传 null 解除。轨道默认音色用 `track.set`，已有音符换声用 `note.set`。用 `triggers` 查补触发 |
-| 力度栏 | `edit` 的 `note.set` 写 `a`（0 到 1）。轻重怎样变成游戏里的响度由 `build pack`、`build bundle`、`export` 和 `play` 用同一份规则处理，见[音色](音色.md)。力度栏的高度和收起对应 `desktop settings` 的 `velocityHeight`、`velocityShown` |
+| 力度栏 | `edit` 的 `note.set` 写 `a`（0 到 1），加 `dynamics:true` 等同在「允许资源包」下拖动力度，让整条轨分力度，`false` 关闭。轻重怎样变成游戏里的响度由 `build pack`、`build bundle`、`export` 和 `play` 用同一份规则处理，见[音色](音色.md)。力度栏的高度和收起对应 `desktop settings` 的 `velocityHeight`、`velocityShown` |
 | 长音怎么响 | `edit` 的 `note.set` 写 `tail`，`kind` 为 `hold`、`fade` 或 `repeat`，传 null 恢复自然。界面里轮奏固定每 2 刻一次，或沿用上次的间隔，别的间隔用命令行写 `step` |
 | 试改与试听 | `propose` 生成单轨或多轨时间段建议，`--tracks`、`--transpose`、`--ops` 见[试改](试改.md)。`play`、`triggers`、`export` 可加 `--proposal`，`--side before\|after` 对比原稿和建议。确认后用 `apply`，`--only`、`--tracks`、`--accept-start/--accept-end` 部分采纳 |
 | MIDI、NBS、原曲和歌词 | `import` 新建或 `--into` 导入。原曲可加 `--lyrics 歌词.lrc` 同步导入歌词。用 `edit` 的 `reference.clear`、`lyrics.set` 清理或替换，`export` 输出 WAV、MIDI、NBS |

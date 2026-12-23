@@ -1,8 +1,8 @@
 import { listenNote, playing } from './audio.js';
 import { fitCanvas, rollPalette, timeLines } from './roll-canvas.ts';
-import { findParts, ownNotes, velocityKind, type Part } from './roll-notes.ts';
+import { findParts, ownNotes, velocityEditable as editable, type Part } from './roll-notes.ts';
 import { trackColor } from './roll-tracks.ts';
-import { viewWidth } from './workspace.js';
+import { drawStatus, viewWidth } from './workspace.js';
 import { update } from './history.js';
 import { btn, ic } from './dom.js';
 import { state } from './session.js';
@@ -26,7 +26,6 @@ let gesture: {
 let audition = 0;
 let latest: Part | undefined;
 
-const editable = (h: Part) => velocityKind(h) !== 'vanilla';
 const valueOf = (h: Part) => draft?.get(h.note.id) ?? h.note.a;
 const inView = () => ownNotes(state.scroll / state.z - 12 / state.z, (state.scroll + viewWidth()) / state.z)
   .filter((h) => h.note.t * state.z - state.scroll > -12);
@@ -136,7 +135,7 @@ function listen() {
     ...state.p,
     revision: undefined,
     tracks: state.p.tracks.map((tr, r) => r !== state.focus ? tr : {
-      ...tr,
+      ...tr, dynamics: true,
       clips: tr.clips.map((c) => ({ ...c, ns: c.ns.map((n) => (values.has(n.id) ? { ...n, a: values.get(n.id) } : n)) })),
     }),
   };
@@ -148,6 +147,12 @@ function touch(h: Part, a: number) {
   latest = h;
   clearTimeout(audition);
   audition = window.setTimeout(listen, 140);
+}
+
+/** The lane and the footer show the same number while it changes. */
+function showDraft() {
+  drawVelocity();
+  drawStatus((h: Part) => valueOf(h));
 }
 
 function value(clientY: number) {
@@ -183,7 +188,7 @@ function move(e: PointerEvent) {
   }
   g.x = px;
   g.y = a;
-  drawVelocity();
+  showDraft();
 }
 function begin(e: PointerEvent) {
   if (e.button !== 0 || gesture || state.drag || state.trial) return;
@@ -214,8 +219,11 @@ function commit(label = '调整力度') {
   draft = undefined;
   if (!values) return;
   const changed = findParts(values.keys()).filter((h) => h.note.a !== values.get(h.note.id));
-  if (!changed.length) return drawVelocity();
+  if (!changed.length) return showDraft();
   update(label, () => {
+    // Setting velocities by hand asks to hear them, also from notes that a
+    // game sound would play at one level.
+    state.p.tracks[changed[0].r].dynamics = true;
     for (const h of changed) h.note.a = Number(values.get(h.note.id).toFixed(3));
   }, true);
 }
@@ -230,7 +238,7 @@ function finish(ok: boolean) {
   if (ok && state.p === g.project && state.p.revision === g.revision && state.focus === g.track) return commit();
   clearTimeout(audition);
   draft = undefined;
-  drawVelocity();
+  showDraft();
 }
 
 function wire(box: HTMLElement) {
@@ -264,7 +272,7 @@ function wire(box: HTMLElement) {
     if (!picked.length) return;
     draft ??= new Map();
     for (const h of picked) touch(h, clamp(valueOf(h) + step));
-    drawVelocity();
+    showDraft();
   });
   // A held key is one change.
   lane.addEventListener('keyup', () => {
