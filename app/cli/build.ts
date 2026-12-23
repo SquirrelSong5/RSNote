@@ -353,8 +353,10 @@ export async function run(args: string[]) {
       // 清单 .json 没有乐谱，判定不了，不输出。
       ...('clips' in (project.tracks[0] ?? {}) || !project.tracks.length ? (() => {
         const q = project as unknown as Parameters<typeof packReport>[0];
-        return packReport({ ...q, buildSoundScheme: p.sounds?.soundScheme ?? q.buildSoundScheme,
-          buildRange: p.range ?? q.buildRange });
+        if (!p.sounds) return packReport(q);
+        // 没存音域的旧工程按原版音域建，但录音照样进资源包。只有 pureVanilla 才是「只用游戏原声」。
+        const buildRange = p.pureVanilla ? 'vanilla' : p.range === 'vanilla' ? undefined : p.range;
+        return packReport({ ...q, buildSoundScheme: p.sounds.soundScheme, buildSoundMode: p.sounds.soundMode, buildRange });
       })() : {}),
     };
   if (['validate', 'check'].includes(cmd)) return info;

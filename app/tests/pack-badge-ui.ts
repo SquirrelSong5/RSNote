@@ -1,4 +1,4 @@
-// 「原版可用 / 需资源包」与 GPL 音色提醒：工程标题区、轨头、放进游戏。
+// 「原版可用 / 需资源包 / 几个音不响」与 GPL 音色提醒：工程标题区、轨头、放进游戏。
 // 隐藏离屏 Electron、临时配置和合成工程。用法：npm run compile 后 node tests/pack-badge-ui.ts
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -102,13 +102,53 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForSelector('dialog[open]', { state: 'hidden' });
 
-  // 4. 只用游戏原声：标签换成原版可用，轨头不再加记号。
+  // 4. 只用游戏原声：3 个音超出原版范围。直接说不响，点一下定位，再点到下一个。
   await page.click('[data-a=playback-plan]');
   await page.waitForSelector('dialog[open] #playback-main');
   await page.locator('#playback-main input[value=vanilla]').check();
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.querySelector('#transport .pack-badge')?.textContent?.trim() === '原版可用');
+  const loud = page.locator('#transport .pack-badge[data-a=silent]');
+  await loud.waitFor();
+  const silent = packNeed({ ...mixed, buildSoundScheme: 'vanilla' }).silent;
+  assert.equal(silent.length, 3);
+  assert.equal((await loud.innerText()).trim(), '3 个音不响');
+  assert.doesNotMatch(await page.innerText('#transport'), /原版可用/);
+  // 轨头只留原有的提醒三角，不叠第二个图标。
   assert.equal(await page.locator('#trackList .pack-mark').count(), 0);
+  assert.equal(await page.locator('#trackList .base-warning').count(), 1);
+  const picked = () => page.evaluate(async () => {
+    const { state } = await import(new URL('session.js', location.href).href);
+    return state.selected as string[];
+  });
+  const located = async (id: string) => {
+    assert.deepEqual(await picked(), [id]);
+    const seen = await page.locator(`.tile.chosen[data-n="${id}"]`).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const roll = document.querySelector('#lower')!.getBoundingClientRect();
+      return box.top >= roll.top && box.bottom <= roll.bottom && box.right > roll.left && box.left < roll.right;
+    });
+    assert.ok(seen, '定位后看得见这个音');
+  };
+  for (const { noteId } of [...silent, silent[0]]) {
+    await loud.click();
+    await located(noteId);
+  }
+  // 体检同一个数，排在最前，点了能定位。
+  await page.click('footer [data-a="adapt:health"]');
+  assert.match(await page.innerText('.health-summary strong'), /^3 个音不响/);
+  const first = page.locator('#ad-issues button').first();
+  assert.match(await first.innerText(), /3 个音在游戏里不响：超出原版音域（25 个音）/);
+  await page.screenshot({ animations: 'disabled', path: join(dir, '05b-health.png') });
+  await first.click();
+  await located(silent[0].noteId);
+  // 放进游戏：同一句，点「定位」回到乐谱。
+  await page.click('[data-a=engineering]');
+  await page.waitForFunction(() => /3 个音不响/.test(document.querySelector('#eng-pack-note')?.textContent ?? ''));
+  assert.doesNotMatch(await page.innerText('.eng-summary'), /原版可用|全部用游戏原声/);
+  await page.screenshot({ animations: 'disabled', path: join(dir, '05c-export.png') });
+  await page.click('#eng-silent');
+  await page.waitForSelector('dialog[open]', { state: 'hidden' });
+  await located(silent[0].noteId);
   await page.screenshot({ path: join(dir, '05-vanilla.png'), clip: { x: 0, y: 0, width: 1440, height: 160 } });
 
   // 5. TimGM6mb：打开时提示一次，标题区留一个「GPL 音色」提醒，悬停说许可和影响。

@@ -11,7 +11,21 @@ async function existing(path) {
     if (e.code !== 'ENOENT') throw e;
   }
 }
-async function replace(path, data) {
+// Windows scanners, sync clients and readers can hold a file for a moment.
+const busy = new Set(['EPERM', 'EACCES', 'EBUSY']);
+const waits = [10, 20, 40, 80, 160, 300, 400];
+export async function retryBusy(action, before) {
+  for (let i = 0; ; i++) {
+    try {
+      return await action();
+    } catch (e) {
+      if (!busy.has(e.code) || i === waits.length) throw e;
+      await new Promise((done) => setTimeout(done, waits[i]));
+      await before?.();
+    }
+  }
+}
+async function replace(path, data, unchanged) {
   const tmp = path + '.' + crypto.randomUUID() + '.tmp';
   const file = await open(tmp, 'wx', 0o600);
   try {
@@ -21,7 +35,7 @@ async function replace(path, data) {
     } finally {
       await file.close();
     }
-    await rename(tmp, path);
+    await retryBusy(() => rename(tmp, path), unchanged);
   } finally {
     await unlink(tmp).catch(() => {});
   }
@@ -42,7 +56,7 @@ export async function atomic(path, data, options = {}) {
     return await commit(path, data, options);
   } finally {
     await handle.close();
-    await unlink(lock);
+    await retryBusy(() => unlink(lock));
   }
 }
 async function commit(path, data, { backup = false, expected, prepare } = {}) {
@@ -65,7 +79,18 @@ async function commit(path, data, { backup = false, expected, prepare } = {}) {
   // A non-cooperating editor may have saved during snapshot compression.
   if (prepare && expected && !(await existing(path))?.equals(prior))
     throw Error('文件已在外部修改或移动，请另存为');
-  await replace(path, data);
+  // Someone else may save while a busy file is being retried. Never overwrite that.
+  const unchanged = async () => {
+    let now;
+    try {
+      now = await existing(path);
+    } catch (e) {
+      if (busy.has(e.code)) return;
+      throw e;
+    }
+    if (!now?.equals(prior)) throw Error('文件已在外部修改或移动，请另存为');
+  };
+  await replace(path, data, expected ? unchanged : undefined);
   if (afterCommit) await afterCommit().catch(() => {});
 }
 export function serialize(data) {

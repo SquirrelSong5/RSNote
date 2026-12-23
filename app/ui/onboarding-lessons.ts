@@ -5,6 +5,8 @@ export type Receipt = { version?: string; files: string[] };
 export type Construction = {
   version?: string;
   pack: boolean;
+  /** 游戏里不响的音数。 */
+  silent?: number;
   heads: number;
   issues: string[];
 };
@@ -326,7 +328,7 @@ export const routes: Record<string, Step[]> = {
     ),
     control(
       '在下方新建分组',
-      '这个动作会新建分组，并在其中添加一条空轨。',
+      '点「下方新建分组」，会新建分组并添加一条空轨。',
       '#popup [data-a^="below:"]',
       (f, b) => f.groups > b.groups,
     ),
@@ -362,7 +364,7 @@ export const routes: Record<string, Step[]> = {
     ),
     control(
       '选一份参考音频',
-      '点「导入素材…」，选本地音频。已有同类素材时，软件会先询问是否替换。',
+      '点「还原一首曲子…」，选本地音频。已有同类素材时，软件会先询问是否替换。',
       '#popup [data-a=import]',
       (f, b) => !!f.ref && f.ref !== b.ref,
     ),
@@ -395,7 +397,7 @@ export const routes: Record<string, Step[]> = {
     ),
     control(
       '选择歌词文件',
-      '「导入素材…」可直接选 LRC。走「原曲与歌词…」时可单独添加歌词。',
+      '点「还原一首曲子…」可直接选 LRC。从「原曲与歌词…」进去，可单独添加歌词。',
       '#popup :is([data-a=import],[data-a=reference])',
       (f, b) => present('#reference-editor') || f.lyrics !== b.lyrics,
     ),
@@ -428,7 +430,7 @@ export const routes: Record<string, Step[]> = {
       present('#popup:not([hidden]) [data-a=help]'),
     ),
     control(
-      '打开操作与快捷键',
+      '点「操作与快捷键」',
       '说明里有保存、撤销、时间选区和常用写音操作。',
       '#popup [data-a=help]',
       () => present('.operation-help'),
@@ -439,7 +441,7 @@ export const routes: Record<string, Step[]> = {
     control('先打开「帮助」', 'CLI 已随软件安装。要让 AI 了解怎么用它，可以再装 Skill。', '#menus [data-a="menu:3"]', () =>
       present('#popup:not([hidden]) [data-a=patch]'),
     ),
-    control('打开「命令行与 Skill」', '写曲、加伴奏选「基础编曲」。听录音写谱、校对已有谱选「扒谱与改编」。', '#popup [data-a=patch]', () =>
+    control('点「让 AI 帮忙编曲或扒谱…」', '写曲、加伴奏选「基础编曲」。听录音写谱、校对已有谱选「扒谱与改编」。', '#popup [data-a=patch]', () =>
       present('#skill-name'),
     ),
     control(
@@ -480,7 +482,9 @@ const buildSteps = (open: Step): Step[] => [
     target: '#eng-pack-note',
     next: true,
     copy: (f) =>
-      f.build?.pack
+      f.build?.silent
+        ? '<p>这一句告诉你有几个音在游戏里不响。点「定位」跳到那个音，改好再导出。</p>'
+        : f.build?.pack
         ? '<p>这一句告诉你有几个音要靠资源包。玩家没装资源包，这些音在游戏里不会响。</p><p>不想让玩家装资源包，点上方的「只用游戏原声」。</p>'
         : '<p>这一句告诉你要不要资源包。现在全部用游戏原声，玩家直接就能听。</p>',
   },

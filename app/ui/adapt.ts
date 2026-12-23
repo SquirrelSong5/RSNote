@@ -10,7 +10,8 @@ import { audioRef, decodeRef, pause, seek, audition } from './audio.js';
 import { fmt, trackNotes, clamp } from '../domain/score.js';
 import { validate } from '../domain/validate.js';
 import { adaptScore, health, precise, scaleView, suggest } from '../domain/adapt.ts';
-import { recordingWarnings } from '../domain/recording-layers.ts';
+import { missingRecordingNotes } from '../domain/recording-layers.ts';
+import { silentSounds, trackSounds } from '../domain/sound-plan.ts';
 import { transform, wave } from '../domain/adapt-audio.ts';
 
 import type { Score, View } from '../domain/adapt.ts';
@@ -81,16 +82,37 @@ function healthDialog(p: Score, report: ReturnType<typeof health>, scope: string
   const revision = p.revision;
   const { issues, factCount, listenCount, notes } = report;
   issues.sort((a, b) => Math.abs(a.t - state.cursor) - Math.abs(b.t - state.cursor));
-  // Missing recordings silence notes in game, so they come before score facts.
-  const missing = recordingWarnings(p).missingRecordings ?? [];
-  const silent = missing.reduce((sum, item) => sum + item.missing, 0);
+  // Notes that stay silent in game come first: the same list as the title badge.
+  // A note without a matching recording can still sound in game (original sounds only),
+  // it is then only silent in the score preview.
+  const silentNotes = silentSounds(trackSounds(p as unknown as Parameters<typeof trackSounds>[0]));
+  const quiet = new Set(silentNotes.map((s) => s.noteId));
+  const unrecorded = p.tracks.flatMap((_, r) => missingRecordingNotes(p, r)
+    .filter(({ n }) => !quiet.has(n.id)).map(({ n }) => ({ r, t: n.t, noteId: n.id })));
+  const silent = silentNotes.length;
+  type Missing = { r: number; t: number; ids: string[]; count: number; tag: string; text: (n: number) => string };
+  const causes = new Map<string, Missing>();
+  const add = ({ r, t, noteId }: { r: number; t: number; noteId: string }, tag: string, key: string, text: Missing['text']) => {
+    const id = [r, tag, key].join('/');
+    const row = causes.get(id);
+    if (!row || t < row.t) causes.set(id, { r, t, ids: [noteId], count: (row?.count ?? 0) + 1, tag, text });
+    else {
+      row.count++;
+      if (t === row.t) row.ids.push(noteId);
+    }
+  };
+  for (const s of silentNotes) add(s, '不响', s.code, (n) =>
+    // 缺录音的原因带着音高，逐个音列会刷屏，每条轨只列一行。
+    `${n} 个音在游戏里不响：${s.code === 'recording-missing' ? '没有匹配的录音' : s.message}`);
+  for (const s of unrecorded) add(s, '缺录音', '', (n) => `${n} 个音没有匹配的录音，试听时不响`);
+  const missing = [...causes.values()];
   const total = factCount + listenCount;
-  const summary = total || silent
-    ? [silent && `${silent} 个音不会响`, factCount && `${factCount} 处需要核对`, listenCount && `${listenCount} 处建议听一下`].filter(Boolean).join('，')
+  const summary = total || missing.length
+    ? [silent && `${silent} 个音不响`, unrecorded.length && `${unrecorded.length} 个音缺录音`, factCount && `${factCount} 处需要核对`, listenCount && `${listenCount} 处建议听一下`].filter(Boolean).join('，')
     : notes ? '没发现问题' : '还没有音符';
-  const missingRows = missing.map(({ track, missing: count, firstTick }, i) => `<li>${action('missing' + i, `
-      <span class="health-where"><strong>${esc(healthTrackName(p, track))}</strong><span class="health-time"><span aria-hidden="true">·</span> ${listTime(firstTick)}</span><small class="health-alert">不会响</small></span>
-      <span class="health-copy">${count} 个音没有匹配的录音，游戏里不会响</span>
+  const missingRows = missing.map(({ r, t, count, tag, text }, i) => `<li>${action('missing' + i, `
+      <span class="health-where"><strong>${esc(healthTrackName(p, r + 1))}</strong><span class="health-time"><span aria-hidden="true">·</span> ${listTime(t)}</span><small class="health-alert">${tag}</small></span>
+      <span class="health-copy">${esc(text(count))}</span>
       <span class="health-locate">${ic('arrow', 14)}定位</span>`, 'health-row')}</li>`).join('');
   const rows = missingRows + issues.map((issue, i) => {
     const { t, track } = issue;
@@ -104,25 +126,23 @@ function healthDialog(p: Score, report: ReturnType<typeof health>, scope: string
   modal('音乐体检', `<div id="adapt" class="health-dialog">
     <div class="health-summary"><strong>${summary}</strong>
       <div id="ad-scope">${scope}</div>
-      ${notes && !total && !silent ? '<div>音域和材料在「放进游戏」里检查</div>' : ''}
+      ${notes && !total && !missing.length ? '<div>材料在「放进游戏」里检查</div>' : ''}
       ${total > issues.length ? `<div>只列出前 ${issues.length} 处，另有 ${total - issues.length} 处</div>` : ''}
     </div>
     ${rows ? `<ul id="ad-issues" aria-label="检查结果">${rows}</ul>` : ''}
   </div>`);
   dlg.querySelector('.dfoot').remove();
-  missing.forEach(({ track, firstTick }, i) => {
+  missing.forEach(({ r, t, ids }, i) => {
     (dlg as HTMLDialogElement).querySelector<HTMLButtonElement>('#ad-missing' + i).onclick = () => {
       if (p !== state.p || p.revision !== revision) return tip('工程已变化，请重新检查');
-      const tr = p.tracks[track - 1];
-      const ids = tr.clips.flatMap((c) => c.ns.filter((n) => n.t === firstTick).map((n) => n.id));
-      chooseTrack(track - 1);
-      state.folded.delete(groupName(tr));
+      chooseTrack(r);
+      state.folded.delete(groupName(p.tracks[r]));
       state.selected = state.writing ? ids : [];
       state.edit = null;
       state.range = null;
       dlg.close();
-      state.scroll = Math.max(0, firstTick * state.z - viewWidth() / 2);
-      seek(firstTick);
+      state.scroll = Math.max(0, t * state.z - viewWidth() / 2);
+      seek(t);
       revealTrack();
       revealNote(ids);
       autosave();

@@ -18,10 +18,37 @@ test('借用方块和头颅：需资源包，逐轨给原因', () => {
   assert.equal(status.message, '需资源包：借用方块 2 个音 · 头颅 1 个音');
   assert.deepEqual(status.reasons.map((r) => [r.code, r.count]), [['base', 2], ['head', 1]]);
   assert.equal(status.tracks[0]?.message, '本轨需资源包：借用方块 2 个音 · 头颅 1 个音');
-  // 只用游戏原声：超出音域的音另有提示，但不需要资源包。
-  const vanilla = packNeed({ ...q, buildSoundScheme: 'vanilla' });
-  assert.equal(vanilla.label, vanillaLabel);
-  assert.equal(vanilla.message, '原版可用：只放结构就能听到这些声音');
+});
+
+test('有音在游戏里不响：不写「原版可用」，直接说几个音不响', () => {
+  const q = { ...threeRouteProject(), buildSoundScheme: 'vanilla' as const };
+  const status = packNeed(q);
+  assert.equal(status.label, '3 个音不响');
+  assert.equal(status.needsPack, false);
+  assert.equal(status.message, '3 个音不响：超出原版音域（25 个音）');
+  assert.equal(status.tracks[0]?.message, '本轨 3 个音不响：超出原版音域（25 个音）');
+  assert.deepEqual(status.silent.map((s) => s.t), status.silent.map((s) => s.t).toSorted((a, b) => a - b));
+  const { silent } = packReport(q).pack;
+  assert.deepEqual([silent.count, silent.track, silent.noteId], [3, 1, status.silent[0].noteId]);
+  // 把这些音删掉，就是原版可用。
+  const quiet = new Set(status.silent.map((s) => s.noteId));
+  const tracks = q.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => ({ ...c, ns: c.ns.filter((n) => !quiet.has(n.id)) })) }));
+  const clean = packNeed({ ...q, tracks });
+  assert.equal(clean.label, vanillaLabel);
+  assert.equal(clean.message, '原版可用：只放结构就能听到这些声音');
+  assert.equal('silent' in packReport({ ...q, tracks }).pack, false);
+  // 静音轨不进游戏，不算不响。
+  assert.equal(packNeed({ ...q, tracks: q.tracks.map((t) => ({ ...t, mute: true })) }).silent.length, 0);
+});
+
+test('一部分不响、其余要资源包：两件事都说，不响在前', () => {
+  const q = { ...threeRouteProject(), buildSoundScheme: 'custom' as const };
+  const [first] = q.tracks[0].clips[0].ns;
+  Object.assign(first, { k: 40, soundRoute: 'vanilla' });
+  const status = packNeed(q);
+  assert.equal(status.label, '1 个音不响');
+  assert.equal(status.needsPack, true);
+  assert.match(status.message, /^1 个音不响：超出原版音域（25 个音）。其余需资源包：/);
 });
 
 test('人声音效和舞台演出算在全曲，只用游戏原声时不算', () => {
@@ -96,5 +123,6 @@ test('CLI inspect 和 build 返回同一判定和原因', (t) => {
   const bundle = call(['build', 'bundle', 'a.rsn', '--out', 'a.zip']);
   assert.equal(bundle.pack.message, expected.message);
   const plain = call(['build', 'check', 'a.rsn', '--sound-scheme', 'vanilla']);
-  assert.equal(plain.pack.status, '原版可用');
+  assert.equal(plain.pack.status, '3 个音不响');
+  assert.equal(plain.pack.silent.count, 3);
 });

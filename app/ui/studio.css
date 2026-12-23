@@ -137,6 +137,7 @@ dialog:has(.playback-panel) .dfoot {display:none}
 #transport .group [data-a=playback-plan]:hover {background:var(--onbg)}
 #transport .group .pack-badge {gap:4px;white-space:nowrap;font-size:12px;color:var(--lo);padding-inline:6px}
 #transport .group .pack-badge:hover {background:var(--onbg)}
+#transport .group .pack-badge.has-silent,#eng-pack-note.has-silent :is(svg,b) {color:light-dark(#9d370c,#ffb670)}
 .rail .voice .pack-mark {flex:none;width:20px;height:20px;min-width:0;padding:0;color:inherit;opacity:.75}
 .rail .voice .pack-mark:hover,.rail .voice .pack-mark:focus-visible {opacity:1}
 .mode-label {color:var(--lo)}

@@ -44,12 +44,6 @@
         <div class="startbody">
           <h1>把一首曲子变成红石音乐</h1>
           <div id="entries"></div>
-          <ol class="home-steps" aria-label="还原一首曲子的步骤">
-            <li>导入曲子</li>
-            <li>听听像不像</li>
-            <li>放进游戏</li>
-          </ol>
-          <button type="button" id="onboarding-offer" hidden>新手引导 · 把示例放进游戏</button>
           <h3>
             最近工程<button id="all-projects" data-tip="查找打开过、保存过或通过命令行写入的工程">
               全部工程
@@ -59,6 +53,7 @@
         </div>
         <div class="bottomline">
           <button data-a="new" data-tip="新建空白工程 · Ctrl N">从空白开始写</button
+          ><button type="button" id="onboarding-offer" data-tip="打开示例，跟着做一遍放进游戏" hidden>新手引导</button
           ><button id="settings" data-a="settings">设置</button>
         </div>
       </section>

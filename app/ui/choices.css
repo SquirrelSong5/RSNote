@@ -12,6 +12,9 @@
 .bottomline {
   gap: 10px;
 }
+.bottomline #settings {
+  margin-left: auto;
+}
 .bottomline > span {
   margin-left: auto;
   white-space: nowrap;
