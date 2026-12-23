@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { build } from 'esbuild';
-import { launchBrowser } from './headless.ts';
+import { answerAsk, launchBrowser } from './headless.ts';
 import { pcm } from '../cli/audio.js';
 import { Drafts } from '../native/storage.js';
 
@@ -33,7 +33,7 @@ const bundle = await build({
         }
         if(name) p.ref = {name, data: window.wav};
         await decodeRef(p.ref);
-        Object.assign(state,{p, writing, trial:trial ? {d:0,k:0,ids:[],counts:'',name:'试改'}:null, cursor:4, z:16});
+        Object.assign(state,{p, writing, trial:trial ? {d:0,k:0,ids:[],ops:[],proposal:{},counts:'',name:'试改'}:null, cursor:4, z:16});
         window.snapshot = () => JSON.stringify([state.writing,state.cursor,state.drag,state.historyList.length,p.tracks,p.shift,document.querySelector('[data-a=play]').dataset.play]);
         window.position = () => [state.cursor, state.p.shift];
         render();
@@ -159,11 +159,10 @@ try {
     assert.equal(await page.locator('.reference,#refwave').count(), 0);
     await page.setViewportSize({ width: 1024, height: 720 });
     await setup(writing, 14, '');
-    assert.deepEqual(await page.locator('.ruler .rail button').allTextContents(), ['']);
-    assert.equal(await page.locator('.ruler .rail button svg:visible').count(), 1);
+    assert.deepEqual(await page.locator('.ruler .rail button').allTextContents(), ['', '']);
+    assert.equal(await page.locator('.ruler .rail button svg:visible').count(), 2);
     assert.ok(await overview.isVisible());
-    assert.ok(await page.locator('[data-a="groupplus:0"]').isVisible());
-    assert.equal(await page.locator('.ruler [data-a=mark],.ruler [data-a=group],.ruler [data-a=add]').count(),0);
+    assert.equal(await page.locator('.ruler [data-a=mark],.ruler [data-a=group]').count(),0);
     await shot(writing ? 'write-empty' : 'arrange-empty');
     await page.click('[data-a="menu:0"]');
     assert.equal(await popup.locator('[data-a=reference]').count(), 0);
@@ -267,7 +266,7 @@ try {
     await trigger.focus();
     await page.keyboard.press('Space');
     await popup.waitFor();
-    assert.deepEqual(await popup.locator('button').allTextContents(), ['原曲与歌词…', '分离声部']);
+    assert.deepEqual(await popup.locator('button').allTextContents(), ['原曲和歌词…', '分离声部']);
     await shot(writing ? 'menu-write' : 'menu');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Escape');
@@ -277,20 +276,18 @@ try {
     await trigger.click();
     await page.locator('.reference b').click();
     assert.ok(await popup.isHidden());
-    for (const [index, target] of ['#reference-editor', '#stems'].entries()) {
-      if (writing) {
-        await trigger.press('Enter');
-        for (let i = 0; i < index; i++) await page.keyboard.press('ArrowDown');
-        await page.keyboard.press(index === 1 ? 'Space' : 'Enter');
-      } else {
-        await trigger.click();
-        await popup.locator('button').nth(index).click();
-      }
-      await page.locator('dialog[open] ' + target).waitFor();
-      await page.keyboard.press('Escape');
-      await page.locator('dialog[open]').waitFor({ state: 'hidden' });
-      assert.equal(await snap(), before);
+    if (writing) {
+      await trigger.press('Enter');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Space');
+    } else {
+      await trigger.click();
+      await popup.locator('button').nth(1).click();
     }
+    await page.locator('dialog[open] #stems').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('dialog[open]').waitFor({ state: 'hidden' });
+    assert.equal(await snap(), before);
     for (const area of ['.reference b', '#refwave']) {
       const box = await page.locator(area).boundingBox();
       const rightClick = () =>
@@ -298,7 +295,7 @@ try {
       await rightClick();
       const menu = await popup.boundingBox();
       assert.ok(menu.x >= 0 && menu.x + menu.width <= 1360 && menu.y + menu.height <= 880);
-      assert.equal(await popup.locator('button').first().textContent(), '原曲与歌词…');
+      assert.equal(await popup.locator('button').first().textContent(), '原曲和歌词…');
       await shot(
         (writing ? 'write' : 'arrange') + (area === '#refwave' ? '-wave-right' : '-head-right'),
       );
@@ -308,23 +305,22 @@ try {
       await page.locator('.reference b').click();
       assert.ok(await popup.isHidden());
       await rightClick();
-      await popup.locator('[data-a=reference]').click();
-      await page.locator('#reference-editor').waitFor();
-      const input = page.locator('[data-pick=audio] + input');
-      const replacement = {
-        name: '新原曲.wav',
-        mimeType: 'audio/wav',
-        buffer: pcm(new Float32Array(16000), 16000),
+      const replace = async (answer: boolean) => {
+        const chooser = page.waitForEvent('filechooser');
+        await popup.locator('[data-a=reference]').click();
+        await (await chooser).setFiles({
+          name: '新原曲.wav',
+          mimeType: 'audio/wav',
+          buffer: pcm(new Float32Array(16000), 16000),
+        });
+        await answerAsk(page, /原曲换成「新原曲\.wav」/, answer);
       };
-      await input.setInputFiles(replacement);
-      await page.keyboard.press('Escape');
+      await replace(false);
       assert.equal(await snap(), before);
       assert.equal(await page.innerText('.reference b'), '山谷来信.wav');
       if (area === '#refwave') {
         await rightClick();
-        await popup.locator('[data-a=reference]').click();
-        await input.setInputFiles(replacement);
-        await page.click('dialog [type=submit]');
+        await replace(true);
         await page.locator('.reference b:has-text("新原曲.wav")').waitFor();
         assert.ok(await page.locator('#refwave').isVisible());
       }
@@ -343,15 +339,15 @@ try {
     await nameMark('间奏');
     assert.deepEqual(await savedMarks(), [{ t: 12, name: '间奏' }]);
     await page.click('#trackList .lane .rail', { button: 'right' });
-    assert.ok(await popup.locator('[data-a^="instrument:"]').isVisible());
+    assert.ok(await popup.locator('[data-a=brush]').isVisible());
     await page.keyboard.press('Escape');
     await setup(writing, 12, name, true);
     assert.ok(await overview.isDisabled());
-    assert.ok(await page.locator('[data-a="groupplus:0"]').isDisabled());
+    assert.ok(await page.locator('.ruler [data-a=add]').isDisabled());
     await page.click('#refwave', { button: 'right' });
     assert.ok(await popup.isHidden());
     assert.ok(await trigger.isDisabled());
-    assert.ok(await page.locator('.reference [data-a=shift]').isDisabled());
+    assert.ok(await page.locator('.reference [data-a=referenceOptions]').isDisabled());
   }
   await page.setViewportSize({ width: 1024, height: 720 });
   await setup(true, 2, '');
@@ -369,8 +365,10 @@ try {
   });
   const ruler = page.locator('#ruler');
   await ruler.click({ button: 'right', position: { x: 700, y: 10 } });
-  await shot('ruler-fit');
-  assert.equal(await popup.locator('[data-a^="adapt:"]').count(), 1);
+  await shot('ruler-menu');
+  assert.deepEqual(await popup.locator('button').allTextContents(), ['添加标记', '设为第一拍']);
+  await page.keyboard.press('Escape');
+  await page.click('[data-a="menu:1"]');
   await popup.locator('[data-a="adapt:fit"]').click();
   await page.waitForSelector('#ad-speed');
   assert.equal(await page.locator('#ad-sync, #adapt nav').count(), 0);

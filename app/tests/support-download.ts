@@ -1,5 +1,5 @@
 ﻿// Run after npm run compile. Only fetch is simulated in the disposable main process.
-import { launchElectron, structureAdvanced } from './headless.ts';
+import { launchElectron, structureAdvanced, pickVersion } from './headless.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -86,7 +86,7 @@ try {
     await page.waitForSelector('#engineering', { state: 'detached' });
     await click('menu:0');
     await click('game');
-    await page.click('[data-choice="' + v + '"]');
+    await pickVersion(page, v);
   }
   async function version(v: string) {
     await chooseVersion(v);

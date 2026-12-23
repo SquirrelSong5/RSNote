@@ -220,6 +220,11 @@ export async function pickVersion(page: Page, version = '26.1.2') {
   await page.click(`#game [data-choice="${version}"]`);
 }
 
+/** 「让 AI 帮忙」默认只列出找到的助手，测试要用别的就先点「更多」。 */
+export async function showAllTargets(page: Page) {
+  if (await page.isVisible('.skill-more')) await page.click('.skill-more');
+}
+
 /** 等软件自己的提示框，核对文字后点掉。answer 为 false 时点「取消」。 */
 export async function answerAsk(page: Page, text: RegExp, answer = true) {
   const box = page.locator('dialog.ask[open]');

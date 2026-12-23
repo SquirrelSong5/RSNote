@@ -51,15 +51,18 @@ def open_file(name):
     click('home');page.wait_for_selector('[data-a=new]');page.locator('#file').set_input_files(out/name)
     if not name.endswith('.rsn'):
         page.wait_for_selector('dialog[open] button[type=submit]')
-        if page.locator('[data-choice="26.1.2"]').is_visible(): page.click('[data-choice="26.1.2"]')
-        if page.locator('#offline').is_visible(): page.check('#offline')
+        pick_version()
         submit()
     page.wait_for_selector('#grid')
+def pick_version():
+    if page.locator('#version-pick').is_visible():
+        page.fill('#version-pick','26.1.2')
+        page.click('#game [data-choice="26.1.2"]')
+    if page.locator('#offline').is_visible(): page.check('#offline')
 def run():
     global z
     click('new')
-    page.click('[data-choice="26.1.2"]')
-    if page.locator('#offline').is_visible(): page.check('#offline')
+    pick_version()
     page.click('dialog button[type=submit]')
     page.wait_for_selector('#grid')
     z=page.evaluate("async()=>(await import('./session.js')).state.z")
@@ -140,8 +143,7 @@ def run():
     assert page.locator('[data-voice="2"]').get_attribute('data-tip').find('黏土块')>=0
     page.keyboard.press('Escape');click('arrange');click('fit');shot('彩色编排')
     assert page.locator('[data-r="0"] .clip path').count()==4
-    page.locator('[data-a^="groupplus:"]').first.click()
-    page.locator('#popup [data-a^="inGroup:"]').click()
+    click('add');click('addtrack')
     assert sorted(page.locator('.bank .instrumentMark').evaluate_all('els=>els.map(e=>e.getAttribute("stroke"))'))==sorted(colors)
     assert page.locator('.bank small').all_text_contents()==labels
     assert page.locator('.bank .cube').count()==20

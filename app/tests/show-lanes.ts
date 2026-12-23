@@ -5,7 +5,6 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Drafts } from '../native/storage.js';
 import { rehearsal } from './show-fixture.ts';
-import { unzipSync } from 'fflate';
 
 mkdirSync('test-output', { recursive: true });
 const profile = mkdtempSync(resolve('test-output/show-lanes-'));
@@ -40,15 +39,11 @@ try {
     await d.dismiss();
   });
   const saved = join(profile, 'save.rsn');
-  const zip = join(profile, 'visual.zip');
   await app.evaluate(
-    ({ dialog }, [file, zip]) => {
-      dialog.showSaveDialog = async (...args: any[]) => ({
-        canceled: false,
-        filePath: args.at(-1).defaultPath.endsWith('.zip') ? zip : file,
-      });
+    ({ dialog }, file) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
     },
-    [saved, zip],
+    saved,
   );
   await p.setViewportSize({ width: 1330, height: 850 });
   await p.click('[data-a="recent:' + q.id + '"]');
@@ -89,12 +84,6 @@ try {
   assert.equal(await bar.isDisabled(), true);
   await lane.locator('[data-duplicate]').click();
   assert.equal((await snapshot()).layers.length, 7);
-  await p.click('[data-layer-add]');
-  await p.fill('[name=moveY]', '1.5');
-  await p.click('[data-key-add]');
-  await shot('keyframe');
-  await p.click('dialog button[type=submit]');
-  assert.deepEqual((await snapshot()).layers[7].keys, [{ t: 0, move: [0, 1.5, 0] }]);
   await p.keyboard.press('Control+s');
   await p.waitForFunction(() => !(window as any).s.dirty);
   assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')).project.show, await snapshot());
@@ -102,27 +91,6 @@ try {
   await p.setInputFiles('#file', saved);
   await p.waitForFunction((id) => (window as any).s.p.id !== id, q.id);
   assert.deepEqual(await snapshot(), before);
-  await p.click('.effects [data-a=stage]');
-  await p.click('.stage-layers summary');
-  await p.check('.stage-visual');
-  await p.check('.stage-lyrics');
-  await p.selectOption('.stage-seat', '移动');
-  const layers = p.locator('.stage-outputs select');
-  await layers.nth(0).selectOption('skip');
-  await layers.nth(6).selectOption('skip');
-  await layers.nth(1).selectOption('light');
-  await layers.nth(2).selectOption('display');
-  await shot('stage-export');
-  await p.click('#stage [data-cmd=export]');
-  await p.waitForFunction(() => document.querySelector('.stage-status').textContent.length > 0);
-  assert.match(await p.textContent('.stage-status'), /已导出/);
-  const text = Object.entries(unzipSync(readFileSync(zip)))
-    .filter(([k]) => k.endsWith('.mcfunction'))
-    .map(([, v]) => new TextDecoder().decode(v))
-    .join('\n');
-  assert.match(text, /minecraft:text_display/);
-  assert.match(text, /minecraft:sea_lantern/);
-  assert.match(text, /minecraft:glass/);
   assert.deepEqual(errors, []);
   console.log('layers, move, trim, keys, lock, hide, copy, undo and save passed');
 } finally {

@@ -353,6 +353,7 @@ try {
   assert.equal((await song()).buildSoundScheme, undefined);
   await close();
   await page.click('[data-a=engineering]');
+  await page.waitForSelector('#eng-legacy-range');
   assert.ok(await page.locator('#eng-legacy-range option').count() >= 5);
   await close();
   const multi = fixture('multi.rsn', { ...project, name: '分轨设置',

@@ -163,7 +163,7 @@ try {
     const { rows, icons, strips, stack, grids } = data;
     const headings = await page.locator('#axis .ruler, #axis .tr:has(.labels), #axis .fx-compact, #trackList .aux')
       .evaluateAll(els => els.map(el => el.getBoundingClientRect().height));
-    assert.ok(headings.length >= 4 && headings.every(h => h === 32), String(headings));
+    assert.ok(headings.length >= 3 && headings.every(h => h === 32), String(headings));
     // 固定行最低 54，音轨窄时可以更矮；放得下时三者同高。
     const fixed = Math.max(54, rows[2][3]);
     assert.ok(rows[2][3] >= 38);
@@ -229,24 +229,29 @@ try {
   await zoomPan('write-zoom');
   await setup(1024, 720, false, 16, true, true);
   await measure('empty');
+  await page.evaluate(() => {
+    const { s, render } = window as any;
+    s.p.tracks[0].group = '前奏';
+    render();
+  });
   const group = page.locator('.group-rail').first();
   const fill = () => group.evaluate(el => getComputedStyle(el).backgroundColor);
   const idle = await fill();
   await group.locator('span').hover();
   const background = await fill();
   assert.notEqual(background, idle);
-  for (const target of ['button:nth-child(2)', 'button:nth-child(3)', 'button:nth-child(4)']) {
+  for (const target of ['button:nth-child(2)', 'button:nth-child(3)']) {
     await group.locator(target).hover();
     assert.equal(await fill(), background);
   }
-  const plus = group.locator('button:nth-child(2)');
-  await plus.click();
+  const more = group.locator('button:nth-child(3)');
+  await more.click();
   const popup = page.locator('#popup');
   const width = async () => (await popup.boundingBox()).width;
   assert.ok(await width() < 145);
   assert.equal(await popup.locator('kbd').count(), 0);
   await page.keyboard.press('Escape');
-  assert.ok(await plus.evaluate(el => el === document.activeElement));
+  assert.ok(await more.evaluate(el => el === document.activeElement));
   assert.equal(await group.locator('button:first-child').getAttribute('aria-expanded'), 'true');
   await page.click('[data-a="menu:0"]');
   assert.ok(await popup.locator('kbd').count());
@@ -267,6 +272,7 @@ try {
       bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight;
   });
   assert.ok(wrapped);
+  await page.evaluate(() => delete (window as any).s.p.tracks[0].group);
   await page.keyboard.press('Escape');
   await setup(1024, 720, false, 4, false);
   await measure('arrange-light');

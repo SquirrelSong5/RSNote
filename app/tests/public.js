@@ -1,4 +1,4 @@
-import { launchElectron } from './headless.ts';
+import { launchElectron, pickVersion, showAllTargets } from './headless.ts';
 import { resolve, join } from 'node:path';
 import { mkdtempSync, mkdirSync, readFileSync, existsSync, copyFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -93,6 +93,7 @@ try {
   // The home page has no CLI entry; AI help lives in 帮助 (menu:3).
   await click('menu:3');
   await click('patch');
+  await showAllTargets(page);
   for (const target of ['claude', 'cursor', 'agents', 'codex']) {
     await page.click('#skill-target [data-choice=' + target + ']');
     await page.waitForFunction(() => !document.querySelector('#skill-target').inert);
@@ -104,18 +105,15 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   assert.equal(await page.locator('#home [data-a=game]').count(), 0);
   await click('new');
-  await page.waitForSelector('[data-choice="26.1.2"]');
+  await page.waitForSelector('#version-pick');
+  assert.equal(await page.inputValue('#version-pick'), '');
   assert.ok(await page.isDisabled('dialog [type=submit]'));
-  if (process.env.RSNOTE_ONLINE) {
-    await page.click('#online');
-    await page.getByText('已刷新').waitFor();
-  }
   const longName = '山谷回声 · 木琴与钟琴的二重奏 · 第二乐章 · 低音与和声修改版';
   await page.fill('#new-name', longName);
-  await page.click('[data-choice="26.1.2"]');
-  await shot('选择游戏版本');
-  await page.fill('#query', '26.1.2');
+  await page.fill('#version-pick', '26.1.2');
   assert.equal(await page.locator('#game button').count(), 1);
+  await shot('选择游戏版本');
+  await pickVersion(page);
   await page.check('#offline');
   await page.click('dialog [type=submit]');
   await page.waitForSelector('#grid');
@@ -198,13 +196,6 @@ try {
   await page.waitForTimeout(350);
   await click('play');
   await shot('内置音色试听');
-  await click('menu:2');
-  await click('triggers');
-  await page.click('#next-hit');
-  await page.waitForSelector('.hit-row .cube');
-  assert.match(await page.innerText('#hit-list'), /调音 \d+ 次/);
-  await shot('同刻触发');
-  await click('dismiss');
   assert.equal(await page.locator('.rail .cube').count(), 8);
   const path = join(profile, 'mix.wav');
   await app.evaluate(({ dialog }, filePath) => {
@@ -222,10 +213,11 @@ try {
   );
   await click('options:0');
   await page.locator('#popup [data-a=group]').click();
-  await page.fill('#group-name', '旋律组');
-  await page.check('.members input[value="2"]');
+  await page.fill('#text', '旋律组');
   await shot('新建分组');
   await page.click('dialog [type=submit]');
+  await click('options:2');
+  await page.click('#popup [data-a="togroup:0"]');
   await click('fold:0');
   assert.equal(await page.locator('.rail .cube').count(), 6);
   await click('fold:0');
@@ -239,9 +231,7 @@ try {
   await (await chooser).setFiles(path);
   await page.waitForSelector('#refwave');
   await click('referenceOptions');
-  await click('reference');
-  await page.waitForSelector('#reference-editor [data-pick=audio]');
-  assert.match(await page.innerText('#reference-audio'), /mix\.wav/);
+  assert.ok(await page.isVisible('#popup [data-a=reference]'));
   await page.keyboard.press('Escape');
   await click('mode:mix');
   await page.mouse.move(20,300);
@@ -250,11 +240,9 @@ try {
   assert.match(await page.innerText('#hint'), /编曲和原曲/);
   assert.equal(await page.locator('[title]').count(), 0);
   await shot('原曲与分组');
-  await click('menu:2');
   await click('collapse');
   await click('mode:ref');
   assert.equal(await page.locator('[data-a="mode:ref"]').getAttribute('aria-pressed'), 'true');
-  await click('menu:2');
   await click('collapse');
   await click('write');
   await click('menu:2');
@@ -278,16 +266,14 @@ try {
   await page.waitForSelector('#recent button');
   await page.locator('#recent button').first().click();
   await page.waitForSelector('#refwave');
-  await click('groupedit:0');
-  await page.fill('#group-name', '编曲');
+  await click('groupoptions:0');
+  await page.click('#popup [data-a="groupname:0"]');
+  await page.fill('#text', '编曲');
   await page.click('dialog [type=submit]');
-  await page.getByText('编曲', { exact: true }).waitFor();
-  await click('groupedit:0');
-  await page.click('#ungroup');
-  const groups = page.locator('.group-rail');
-  assert.equal(await groups.count(), 1);
-  assert.equal(await groups.locator('[data-a^="fold:"] span').innerText(), '默认分组');
-  assert.equal(await groups.filter({ hasText: '编曲' }).count(), 0);
+  await page.locator('.group-rail').filter({ hasText: '编曲' }).waitFor();
+  await click('groupoptions:0');
+  await page.click('#popup [data-a="ungroup:0"]');
+  await page.waitForSelector('.group-rail', { state: 'detached' });
   assert.equal(await page.locator('.rail .cube').count(), 8);
   await click('home');
   await page.waitForSelector('[data-a=new]');
@@ -298,8 +284,8 @@ try {
       join(profile, 'versions/26.1.2.json'),
     );
     await click('new');
-    await page.click('[data-choice="26.1.2"]');
-    await page.getByText(/已有本地采样/).waitFor();
+    await pickVersion(page);
+    await page.waitForSelector('#offline-row', { state: 'hidden' });
     await shot('官方缓存');
     await page.click('dialog [type=submit]');
     await page.waitForSelector('#grid');

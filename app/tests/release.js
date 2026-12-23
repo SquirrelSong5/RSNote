@@ -1,5 +1,5 @@
 import { sketch } from './legacy.js';
-import { launchElectron, useTestMedia } from './headless.ts';
+import { launchElectron, useTestMedia, showAllTargets } from './headless.ts';
 import { resolve, join } from 'node:path';
 import {
   existsSync,
@@ -85,6 +85,7 @@ try {
   // AI help lives in 帮助 (menu:3), not on the home page.
   await click('menu:3');
   await click('patch');
+  await showAllTargets(page);
   await page.click('#skill-target [data-choice=codex]');
   await page.click('dialog button[type=submit]');
   await page.getByRole('button', { name: '已安装', exact: true }).waitFor();
@@ -127,7 +128,7 @@ try {
   await wait(() => existsSync(rsn + '.bak') && all(saved())[0].t === 1);
   assert.equal(all(saved())[0].i, 2);
   await load(proposal);
-  await wait(() => dialogs.some((t) => t.includes('版本不一致')));
+  await page.getByText(/版本不一致/).first().waitFor();
   await click('undo');
   await click('menu:0');
   await click('save');
@@ -147,8 +148,8 @@ try {
   await page.waitForSelector('.lyric');
   await page.setViewportSize({ width: 1050, height: 680 });
   await shot('小屏歌词');
-  await page.locator('[data-a^="groupplus:"]').first().click();
-  await page.click('#popup [data-a^="inGroup:"]');
+  await click('add');
+  await page.click('#popup [data-a=addtrack]');
   await page.click('[data-sound="19"]');
   await page.click('dialog button[type=submit]');
   await page.waitForSelector('[data-r="4"]');

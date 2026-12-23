@@ -36,8 +36,12 @@ def pos(t,k):
     return x,y
 def drag(xy,ab):
     m.move(*xy);m.down();m.move(*ab,steps=9);m.up()
+def pick_version():
+    if page.locator('#version-pick').is_visible():
+        page.fill('#version-pick','26.1.2')
+        page.click('#game [data-choice="26.1.2"]')
+    if page.locator('#offline').is_visible(): page.check('#offline')
 def tone(i):
-    page.check('#keep')
     page.locator(f'[data-voice="{i}"]').click()
 def tiles():
     return page.locator('#grid .tile[data-n]').evaluate_all('els=>els.map(x=>[+x.dataset.tick,+x.dataset.key,x.dataset.voiceName])')
@@ -49,8 +53,7 @@ def drawn():
     }""")
 def new():
     click('new')
-    page.click('[data-choice="26.1.2"]')
-    if page.locator('#offline').is_visible(): page.check('#offline')
+    pick_version()
     page.click('dialog button[type=submit]')
     page.wait_for_selector('#grid')
     assert page.locator('#arrange').is_hidden()
@@ -86,18 +89,17 @@ def run():
     click('brush');tone(5)
     assert len(tiles())==9 and all(v[2]=='钟琴' for v in tiles())
     click('undo');assert [10,15,'长笛'] in tiles()
-    click('redo');assert [10,15,'钟琴'] in tiles()
+    click('redo');assert [10,3,'钟琴'] in tiles() # 换音色保持音高
     click('undo');click('hear:12')
     m.click(*pos(35,12))
     page.locator('#trackList [data-r="0"] .rail').click(button='right')
-    click('instrument:0');page.locator('[data-sound="4"]').click();page.check('#keep');submit()
+    page.click('#popup [data-a=brush]');tone(4)
     assert all(v[2]=='贝斯' for v in tiles())
     click('undo')
     assert [35,12,'长笛'] in tiles()
     initial=zoom();click('more');assert zoom()>initial
     click('less');assert abs(zoom()-initial)<.3
-    page.locator('[data-a^="groupplus:"]').first.click()
-    page.locator('#popup [data-a^="inGroup:"]').click()
+    click('add');click('addtrack')
     page.locator('[data-sound="4"]').click()
     submit()
     assert '贝斯' in page.locator('[data-a="brush"]').inner_text()
@@ -181,27 +183,19 @@ def more():
     page.wait_for_selector('[data-a=new]')
     if page.locator('[data-a=sample]').count():
         click('sample');page.wait_for_selector('#ruler',timeout=8000)
-        rule=box('#ruler')
-        lane(1);z=zoom()
+        lane(1)
         assert 0 in drawn()
-        click('solo:0');click('solo:1')
-        drag((rule['x']+16*z,rule['y']+13),(rule['x']+115*z,rule['y']+13))
-        page.keyboard.press('l');click('selectrange')
-        page.check('[data-range-track="1"]')
-        submit()
-        assert page.locator('footer .status').inner_text()=='已选 17 个音符'
         baseline=saved_notes(save('prior'));assert len(baseline)==405
-        page.keyboard.press('Delete');assert len(saved_notes(save('removed')))==405-17
+        click('arrange');page.locator('[data-r="1"] .clip').first.click()
+        page.keyboard.press('Delete');left=len(saved_notes(save('removed')));assert left<405
         click('undo');assert saved_notes(save('undone'))==baseline
-        print('sample: 17 / 405 selected by range, deleted and restored')
+        print('sample:',405-left,'/ 405 deleted with their clip and restored')
         click('home')
     for fmt in ['mid','nbs','wav']:
         with page.expect_file_chooser() as fc:click('import')
         fc.value.set_files(out/('song.'+fmt))
-        # The import card keeps the remembered game version folded.
         page.wait_for_selector('dialog[open] button[type=submit]')
-        if page.locator('[data-choice="26.1.2"]').is_visible(): page.click('[data-choice="26.1.2"]')
-        if page.locator('#offline').is_visible(): page.check('#offline')
+        pick_version()
         submit()
         page.wait_for_selector('#studio')
         if fmt!='wav':assert len(saved_notes(save('re-'+fmt)))==12

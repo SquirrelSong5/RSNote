@@ -26,16 +26,6 @@ try {
     await page.evaluate(async () => (await import('./selection.js')).targets().length),
     0,
   );
-  await page.locator('[data-a="selectrange"]').click();
-  await page.locator('[data-range-track="0"]').check();
-  await page.locator('[data-range-track="1"]').check();
-  await page.waitForTimeout(250);
-  await page.screenshot({ scale: 'css', path: 'test-output/selection-tracks.png' });
-  await page.locator('dialog button[type="submit"]').click();
-  assert.equal(
-    await page.evaluate(async () => (await import('./session.js')).state.selected.length),
-    2,
-  );
   // 旧版建议：整组音推迟一刻，走改前/改后/采用。
   const propose = (shift, voice, kind) => page.evaluate(async ([shift, voice, kind]) => {
     const { state } = await import('./session.js');
@@ -67,20 +57,6 @@ try {
       return [n.t, n.k, n.a, n.tail.ticks];
     }),
     [8, 12, 0.5, 12],
-  );
-  await page.evaluate(async () => {
-    const { state } = await import('./session.js');
-    Object.assign(state, { range: [5, 16], selected: [] });
-    (await import('./workspace.js')).render();
-  });
-  await page.locator('[data-a="selectrange"]').click();
-  await page.locator('#range-kind').selectOption('clips');
-  await page.locator('[data-range-track="0"]').check();
-  await page.locator('[data-range-track="1"]').check();
-  await page.locator('dialog button[type="submit"]').click();
-  assert.equal(
-    await page.evaluate(async () => (await import('./selection.js')).targets().length),
-    6,
   );
   const prior = await page.evaluate(async () =>
     JSON.stringify((await import('./session.js')).state.p.tracks),

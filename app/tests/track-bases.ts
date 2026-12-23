@@ -161,13 +161,12 @@ try{
  for(const method of ['more','context']){
   if(method==='more')await click('options:0');
   else await first.locator('.rail').click({button:'right'});
-  await p.waitForSelector('#popup [data-a="instrument:0"]');
+  await p.waitForSelector('#popup [data-a="brush"]');
   if(!expectedMenu)expectedMenu=await entries();
   assert.deepEqual(await entries(),expectedMenu);
   await shot('track-menu-'+method);
-  await click('instrument:0');
-  await p.click('dialog [data-sound="0"]');
-  await p.click('dialog [type=submit]');
+  await p.click('#popup [data-a="brush"]');
+  await p.click('dialog [data-voice="0"]');
   await p.locator('dialog:open').waitFor({state:'hidden'});
   const tracks=(await projectSnapshot()).tracks;
   assert.equal(tracks[0].i,0);
@@ -179,7 +178,7 @@ try{
  await first.locator('.base-list').focus();
  assert.equal(await first.locator('.base-list').evaluate(el => el === document.activeElement), true);
  await first.locator('.base-list').press('Shift+F10');
- assert.ok(await p.locator('[data-a="instrument:0"]').isVisible());
+ assert.ok(await p.locator('#popup [data-a="brush"]').isVisible());
  assert.deepEqual(await entries(),expectedMenu);
  await p.keyboard.press('Escape');
  await p.locator('#popup').waitFor({ state: 'hidden' });

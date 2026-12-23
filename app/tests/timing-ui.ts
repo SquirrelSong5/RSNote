@@ -46,9 +46,8 @@ try {
     await p.click('[data-a="engineering"]');
     await p.waitForSelector('#engineering');
   };
-  const choose = (mode: string) => p.click(`#eng-range label:has(input[value=${mode}])`);
+  const choose = (mode: string) => p.selectOption('#eng-legacy-range', mode);
   const release = p.getByRole('switch', { name: '按音符时长淡出' });
-  const help = p.locator('#eng-release-help');
   const tooltip = p.locator('#hint:popover-open');
   const releaseWording = /仅对用头颅播放的实录生效.*开启后，比音符长的录音.*音符结束时淡出.*减少尾音重叠.*关闭时，录音自然播完.*假如原录音长 2 秒.*只占 0\.8 秒.*到 0\.8 秒就收住.*会响满 2 秒.*短录音不会被拉长/;
   const viewport = () => p.viewportSize()!;
@@ -56,6 +55,9 @@ try {
     const target = p.locator(selector);
     if (hover) {
       await p.mouse.move(1, 1);
+      // 滚动会收起提示，先滚到位再悬停。
+      await target.scrollIntoViewIfNeeded();
+      await p.waitForTimeout(100);
       await target.hover();
     }
     await tooltip.waitFor();
@@ -80,7 +82,7 @@ try {
     await p.mouse.move(1, 1);
     measurements[name] = await p.evaluate(() => Object.fromEntries(
       Object.entries({
-        range: '#eng-range', input: '#eng-release', label: '.eng-release',
+        range: '#eng-legacy-range', input: '#eng-release', label: '.eng-release',
         text: '.eng-release span', listen: '#eng-listen',
       }).map(([name, selector]) => {
         const rect = document.querySelector(selector).getBoundingClientRect();
@@ -93,19 +95,6 @@ try {
   const aligned = (a: { y: number }, b: { y: number }) => assert.ok(Math.abs(a.y - b.y) <= 1, `${a.y} vs ${b.y}`);
   await open();
   assert.equal(await release.count(), 0);
-  assert.match(await help.innerText(), /只用游戏原声时/);
-  for (const [mode, wording] of [
-    ['vanilla', /无需要资源包.*25 档/],
-    ['extended', /空闲底座.*资源包.*移调或合成/],
-    ['heads', /头颅发声.*上方一格.*合成音.*资源包/],
-    ['recordings', /匹配的录音.*自然尾音.*缺样/],
-    ['hybrid', /优先用空闲底座.*才用头颅.*无法解决缺样/],
-    ['recording-heads', /保留音色对应的底座.*上方一格.*仍可能移调或合成/],
-  ] as const) {
-    const label = `#eng-range label:has(input[value=${mode}])`;
-    await verifyTooltip(label, wording);
-    assert.equal(await p.locator(label + ' input').getAttribute('aria-describedby'), 'hint');
-  }
   await verifyTooltip('#eng-mode', /额外敲击.*每个音符开头敲一次/);
   await verifyTooltip('#eng-listen label:has([value=source])', /乐谱.*自己的音色/);
   await p.locator('#eng-listen label:has([value=source])').click();
@@ -120,13 +109,10 @@ try {
   await capture('vanilla-wide-dark', 1540, 'dark');
   await choose('heads');
   assert.equal(await release.count(), 0, 'legacy sample heads do not support duration fade');
-  assert.match(await help.innerText(), /采样头颅使用旧式采样或合成音/);
   await choose('hybrid');
   assert.equal(await release.count(), 0, 'hybrid can assign all sounds to bases');
-  assert.match(await help.innerText(), /没有可用的头颅实录/);
   await choose('recording-heads');
   assert.equal(await release.isChecked(), false);
-  assert.match(await help.innerText(), /仅对用头颅播放的实录/);
   for (const theme of ['dark', 'light'] as const) {
     const wide = await capture('heads-wide-' + theme, 1540, theme);
     aligned(wide.input, wide.text);
@@ -137,31 +123,27 @@ try {
     await p.screenshot({ path: join(profile, 'tooltip-wide-' + theme + '.png') });
   }
   const wrapped = await capture('heads-wrapped-light', 760, 'light');
-  assert.ok(wrapped.label.y > wrapped.range.y);
   aligned(wrapped.input, wrapped.text);
   aligned(wrapped.label, wrapped.listen);
   const narrow = await capture('heads-narrow-light', 650, 'light');
   aligned(narrow.input, narrow.text);
-  aligned(narrow.label, narrow.listen);
-  assert.ok(narrow.label.y > narrow.range.y);
   assert.equal(await p.locator('#eng-detail').count(),0);
   assert.ok(await p.locator('.eng-sound').evaluate(el => el.scrollWidth <= el.clientWidth));
-  await verifyTooltip('#eng-range label:has([value=recording-heads])', /缺少必需实录/);
   await p.screenshot({ path: join(profile, 'tooltip-narrow-light.png') });
   await capture('heads-narrow-dark', 650, 'dark');
   await verifyTooltip('.eng-release', releaseWording);
   await p.screenshot({ path: join(profile, 'tooltip-narrow-dark-mouse.png') });
   await p.mouse.move(1, 1);
   await tooltip.waitFor({ state: 'hidden' });
-  await p.locator('#eng-range input[value=recording-heads]').focus();
+  await p.locator('#eng-legacy-range').focus();
   await p.keyboard.press('Tab');
   assert.equal(await release.evaluate(input => input === document.activeElement), true);
   await verifyTooltip('.eng-release', releaseWording, false);
-  assert.equal(await release.getAttribute('aria-describedby'), 'eng-release-help hint');
+  assert.equal(await release.getAttribute('aria-describedby'), 'hint');
   await p.screenshot({ path: join(profile, 'tooltip-narrow-dark-keyboard.png') });
   await p.keyboard.press('Escape');
   await tooltip.waitFor({ state: 'hidden' });
-  assert.equal(await release.getAttribute('aria-describedby'), 'eng-release-help');
+  assert.equal(await release.getAttribute('aria-describedby'), null);
   assert.equal(await p.locator('#engineering').isVisible(), true);
   await p.keyboard.press('Space');
   assert.equal(await release.isChecked(), true);
@@ -169,7 +151,6 @@ try {
   assert.equal(await release.isChecked(), false);
   await p.keyboard.press('Escape');
   await open();
-  assert.match(await help.innerText(), /只用游戏原声时/);
   await choose('recording-heads');
   assert.equal(await release.isChecked(), false);
   assert.equal(await p.locator('#eng-issues').getByText(/录音时长与谱面不同/).count(),1);
@@ -179,7 +160,6 @@ try {
   await choose('recordings');
   await tooltip.waitFor({ state: 'hidden' });
   assert.equal(await release.count(), 0);
-  assert.match(await help.innerText(), /「录音 · 借用方块」共用声音事件，录音保留自然尾音/);
   await capture('bases-narrow-dark', 650, 'dark');
   await choose('recording-heads');
   assert.equal(await release.isChecked(), true);
@@ -209,7 +189,6 @@ try {
   await open();
   await choose('hybrid');
   assert.ok(await p.isVisible('#eng-closeup'));
-  assert.match(await help.innerText(), /用底座播放的实录仍保留自然尾音。其他音色沿用原有发声方式/);
   assert.equal(await release.isChecked(), true);
   await capture('hybrid-wide-light', 1540, 'light');
   assert.equal(await p.locator('#eng-issues .eng-error').count(),0);

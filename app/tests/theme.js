@@ -26,8 +26,8 @@ try {
   await p.click('[data-a=sample]');
   await p.waitForSelector('#grid');
   await shot('浅色编辑器');
-  await p.locator('[data-a^="groupplus:"]').first().click();
-  await p.click('#popup [data-a^="inGroup:"]');
+  await p.click('[data-a=add]');
+  await p.click('#popup [data-a=addtrack]');
   await shot('浅色音色');
   await p.keyboard.press('Escape');
   await p.click('header .theme-switch');
