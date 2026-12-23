@@ -41,14 +41,14 @@
 | 最近工程 | `projects list [--search 关键词]` 按名称或路径筛选，`projects add 文件.rsn` 登记已有文件，`projects forget 文件ID --confirm` 仅移除记录 |
 | 历史版本 | `projects history 文件.rsn` 列出，`--entry 编号 --out 新.rsn` 另存为新文件 |
 | 放进游戏 | 右上角「放进游戏」先显示首屏：游戏版本、「有 N 个音需要资源包」一句、「只用游戏原声」和「导出到游戏」，对应 `build diagnose` 的资源包判断与 `build bundle --out 交付.zip`。布线、宽度、布局库、三维预览、演出、材料与调音收在「进阶」里，对应原有的 `build configure/tune/materials`、`layout` 与 `show` 命令，界面不新增工程能力。顶部「只用游戏原声」对应本次生效的 `build bundle --sound-scheme vanilla`，「保存到工程」对应 `build configure --sound-scheme vanilla --out 新.rsn`。桌面新建和小样默认游戏声音「允许资源包」，即 `buildSoundScheme: auto` |
-| 原版可用 / 需要资源包 / 3 个音不响 | 工程标题区「游戏声音」旁的标签、混合工程的轨头小图标、「放进游戏」首行。悬停或聚焦显示原因。有音不响时点一下定位，体检也排在最前。对应 `inspect` 和 `build` 输出的 `pack`，用了 TimGM6mb 时另有 `licenseNotices`，见 tests/pack-need.test.ts 和 tests/custom-recording.test.ts |
-| 导入确认卡 | 首页「还原一首曲子」把文件、工程名、游戏声音、游戏版本和可选的音轨调整放在一张卡上，对应 `import 曲子.mid --audio 原曲.mp3 --game 版本 --out 新.rsn`。没选过版本时必须选一个，选过后记住上次的版本。只导入录音时卡片之后出现「让 AI 扒谱」：可复制的提示词、助手选择和「安装扒谱指引」，对应 `skill status/install --name rsnote-transcribe`，AI 用 `desktop status` 找到当前工程 |
+| 原版可用 / 需要资源包 / 3 个音不响 | 顶栏按钮、混合工程的轨头小图标、「放进游戏」首行。悬停或聚焦显示原因。有音不响时点一下定位，体检也排在最前。对应 `inspect` 和 `build` 输出的 `pack`，用了 TimGM6mb 时另有 `licenseNotices`，见 tests/pack-need.test.ts 和 tests/custom-recording.test.ts |
+| 导入确认卡 | 首页「还原一首曲子」把文件、工程名、游戏声音、游戏版本和可选的音轨调整放在一张卡上，对应 `import 曲子.mid --audio 原曲.mp3 --game 版本 --out 新.rsn`。版本每次都要自己选。只导入录音时卡片之后出现「让 AI 扒谱」：可复制的提示词、助手选择和「安装」，对应 `skill status/install --name rsnote-transcribe`，AI 用 `desktop status` 找到当前工程 |
 | 新手引导 | `desktop guide` 查看任务与进度，指定课程打开引导。引导复用 `edit`、`import`、`adapt health`、`inspect`、`propose`、`play` 及 `build diagnose/tune/listen/bundle` 所覆盖的现有能力 |
 | 完整音高和线路音域 | `import --fit preserve` 默认保留音高，`note.add` 支持 `midi`。用 `build diagnose` 或 `build configure` 搭配 `--range` 检查或保存 `vanilla`、`extended`、`heads` 方案，`build tune` 查底座和调音，`build listen --out 试听.wav` 试听，`build pack` 或 `build bundle` 导出配套资源 |
-| 本机布局库 | `layout library list/show/save/save-as/replace/rename/delete/import/export/map`，跨歌先核对轨序和余轨，`layout preview/apply/clear` 预览、写入独立快照、恢复内置 |
+| 本机布局库 | `layout library list/show/save/save-as/replace/rename/delete/import/export/map`，跨歌先核对轨序和余轨，`layout preview/apply/clear` 预览、写入独立快照、恢复内置。桌面只有一个编辑器，改名、删除、导入导出和换轨在 CLI |
 | 未保存的工程（本机自动备份） | `projects draft 文件.rsn` 复制成一份未保存的新工程，`drafts` 查看自动备份，`recover 草稿ID --out 恢复.rsn` 导出副本 |
 | 工程参数、标记和循环 | `edit --ops` 的 `project`、`mark.*`、`view`，也可用 `adapt loop` 设置循环 |
-| 轨道、分组、片段、音符和长音 | `edit` 的 `track.*`、`clip.*`、`note.*`。用 `track.set` 的 `group` 分组，传 null 解除。轨道默认音色用 `track.set`，已有音符换声用 `note.set`。用 `triggers` 查补触发 |
+| 轨道、分组、片段、音符和长音 | `edit` 的 `track.*`、`clip.*`、`note.*`。用 `track.set` 的 `group` 分组，传 null 解除，对应界面里拖轨头换组和轨道菜单的「移到」「移出分组」。轨道默认音色用 `track.set`，已有音符换声用 `note.set`。用 `triggers` 查补触发 |
 | 力度栏 | `edit` 的 `note.set` 写 `a`（0 到 1）。轻重怎样变成游戏里的响度由 `build pack`、`build bundle`、`export` 和 `play` 用同一份规则处理，见[音色](音色.md)。力度栏的高度和收起对应 `desktop settings` 的 `velocityHeight`、`velocityShown` |
 | 长音怎么响 | `edit` 的 `note.set` 写 `tail`，`kind` 为 `hold`、`fade` 或 `repeat`，传 null 恢复自然。界面里轮奏固定每 2 刻一次，或沿用上次的间隔，别的间隔用命令行写 `step` |
 | 试改与试听 | `propose` 生成单轨或多轨时间段建议，`--tracks`、`--transpose`、`--ops` 见[试改](试改.md)。`play`、`triggers`、`export` 可加 `--proposal`，`--side before\|after` 对比原稿和建议。确认后用 `apply`，`--only`、`--tracks`、`--accept-start/--accept-end` 部分采纳 |
@@ -60,10 +60,10 @@
 | [民族乐器实录](民族乐器实录.md) | `samples gaps [音色ID]` 查看实录覆盖和缺口，`samples fetch 音色ID --from 源档目录 --out 音色.zip` 核验取次并生成可导入的 ZIP |
 | [Meta Piano](P0实录音源.md) | `samples prepare-meta-piano --root MIDI [--from 原版WAV.zip] --out 音色.zip --json` 按键准备四档原 WAV，单条超过 4 MiB 时拒绝生成。用 `samples import` 离线导入，用 `samples preview --velocity` 核对各档。离线同步验收实际运行参数、错误原档和输出保护探针 |
 | 本地实录层 | `samples map --file 映射.json` 批量导入自有录音与层元数据，`samples list` 列出各层与源时长，`samples preview` 可输入实际音高、力度、奏法和时值，力度默认 0.5，与界面试听和新音符一致，`samples original/remove --sample-key` 精确操作某层，`samples pack/import` 转移原录音。通过 `edit` 持久化音符的 `articulation` 和 `tail.kind=recording`，`export --out 试听.wav` 复用选样 |
-| 人声、音效、舞台 | `cues list/add/set/remove/preview`，`stage list/edit/export`。实体线路配合附加演出用 `build bundle` |
-| 特效轨与演出 | [show inspect / propose / frame / review / apply](观众预览.md)。`ops` 移动、复制、裁剪、关键帧和显隐。提案可锁对象，解锁由人在编辑器中操作。`stage export --show` 选择粒子、展示实体、灯光、歌词。`build bundle --show` 将图层与歌词按同一实体蓝图和启动延迟写入 `performance.zip`，回读确认包中无音符盒播放命令。外部函数另需 `--allow-functions`。轨道展开与整体隐藏仅属界面状态 |
+| 人声、音效、舞台 | `cues list/add/set/remove/preview`，`stage list/edit/export`。实体线路配合附加演出用 `build bundle`。桌面点录音片段调音量、类型和删除，起点靠拖动，舞台单独导出是「放进游戏」里的「演出数据包」 |
+| 特效轨与演出 | [show inspect / propose / frame / review / apply](观众预览.md)。`ops` 移动、复制、裁剪、关键帧和显隐。提案可锁对象，解锁由人在编辑器中操作。`stage export --show` 选择粒子、展示实体、灯光、歌词。`build bundle --show` 将图层与歌词按同一实体蓝图和启动延迟写入 `performance.zip`，回读确认包中无音符盒播放命令。外部函数另需 `--allow-functions`。轨道展开与整体隐藏仅属界面状态。新增图层、关键帧和属性编辑只在 CLI，桌面可移动、裁剪、复制、锁定、显隐和删除图层 |
 | 舞台视频 | [`show video`](舞台视频.md) 接受本地 RGB24、屏位、尺寸、旋转、裁切和绝对刻。`show frame / review` 返回每刻视频帧、遮挡与出框量。`show apply` 另存后可在结构编辑器播放、拖动时间及切换观众视角。游戏导出报告屏幕视频仅供预览 |
-| 作品库、改编与分享 | `community add/list/show/preview/download/open/favorite/collect/comment/publish/remove`。远程操作需显式指定连接，发布和移除需确认 |
+| 作品库、改编与分享 | `community add/list/show/preview/download/open/favorite/collect/comment/publish/remove`。远程操作需显式指定连接，发布和移除需确认。桌面只保留存入、打开、导出分享文件和删除 |
 
 ## 游戏资源
 
@@ -88,7 +88,7 @@
 | 自由方块与离线世界副本 | `structure schema/inspect/edit/export/world-read/world-write`。CLI 探针覆盖从空白开始、相对坐标、移动清除、带类型 NBT、跨负坐标区块、世界覆盖预览与指纹、授权、写入回读及原世界逐区文件不变。独立 CLI 复用同一探针；源码 CLI 另跑蓝图、实录时序和布局库复用。见[自由结构](命令行.md#自由结构与离线世界副本) |
 | 保存工程布线选项 | `build configure 工程.rsn --routing group --support bricks --layout snake --width 48 --out 新.rsn`，至少一项，可指定 `--revision` |
 | 工程播放方案和覆盖 | `build sound` 返回保存的方案与覆盖、实际分配及诊断。用 `build configure --sound-scheme` 保存方案，`--track` 和 `--notes` 指定目标，`--sound-route` 设置或清除覆盖。工程建造命令可临时覆盖，原谱和输出用 `build listen --source score\|output --out`。时序命令接受临时方案。 |
-| 一步换成录音乐器 | 「整轨换音色」的「录音乐器」「用自己的录音…」对应 `samples add 工程.rsn --track 轨号 (--public 音色ID \| --file 单音.wav) --out 新.rsn`，自动挑不影响其他轨的乐器位并整轨移过去；「录音详情…」对应 `samples` 的其他子命令。 |
+| 一步换成录音乐器 | 「换音色」的「录音乐器」「用自己的录音…」对应 `samples add 工程.rsn --track 轨号 (--public 音色ID \| --file 单音.wav) --out 新.rsn`，自动挑不影响其他轨的乐器位并整轨移过去；「这首歌用到的录音…」对应 `samples list/preview/remove`。批量和分层导入、改名、音色包和安装到存档只在 CLI。 |
 | 游戏声音与原地试听 | 新建工程和工具栏的「游戏声音」（只用游戏原声 / 允许资源包，进阶三项）对应 `build configure --sound-scheme vanilla\|auto\|no-heads\|heads\|custom`，「试听乐谱 / 试听游戏里」对应 `build listen --source score\|output`。「视图 → 显示建造细节」（默认打开）只切换轨头的借用方块列表，开关对应 `desktop settings` 的 `buildDetails`，建造细节用 `build sound` 读取。拖动轨头右边缘调整宽度对应 `desktop settings` 的 `railWidth`。 轨头、音符与多选菜单的焦点和定位、滚动到诊断位置、即时扬声器切换是桌面操作。当前窗口的历史可用 `desktop undo/redo`。CLI 用音符 ID 与轨号定址，诊断返回位置，试听可写 WAV，配置副本可回退到原文件，原位批量 edit 可用 undo。 |
 | 校验、诊断、清单和差异 | `build check/diagnose/plan/diff`，`validate` 同 check，`generate` 同 plan。`build supports` 列出可用支撑方块。检查 `valid`、`issues`、实际 `layout` 和 `lanes` |
 | 材料、分层、调音 | `build materials/layers/tune`，可导出 CSV，后两者支持 `--layer Y` |
