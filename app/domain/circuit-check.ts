@@ -270,7 +270,7 @@ function inspect(plan: CircuitPlan, connect: boolean): CircuitIssue[] {
   const binding=(s:SoundEvent)=>s.noteId+'@'+s.t;
   const same = (a: SoundEvent, b: SoundEvent) =>
     a && b &&
-    ['t', 'r', 'noteId', 'k', 'i', 'midi', 'shift', 'slot', 'clicks', 'event', 'sampleTarget', 'unpitched', 'head', 'vanilla', 'durationMs',
+    ['t', 'r', 'noteId', 'k', 'i', 'midi', 'shift', 'slot', 'clicks', 'event', 'sampleTarget', 'unpitched', 'head', 'vanilla', 'durationMs', 'level',
       'route', 'requestedRoute', 'routeSource'].every((k) => a[k] === b[k]) &&
     a.release?.ms === b.release?.ms && a.release?.fadeMs === b.release?.fadeMs &&
     recordingIdentity(a.recording) === recordingIdentity(b.recording);

@@ -12,6 +12,7 @@ import { bytes, hits, clamp, defaultVelocity } from '../domain/score.js';
 import { D, prepareMedia } from './media.js';
 import { decodeZones, pickRecording } from './sample-bank.ts';
 import { recordingRequest, recordingTail } from '../domain/recording-layers.ts';
+import { auditionGain, playbackGains } from '../domain/playback-gain.ts';
 import { synth } from '../domain/synth.js';
 import { voices as catalog } from '../domain/catalog.js';
 const ctx = new AudioContext();
@@ -96,7 +97,7 @@ function fire(c, n, at, dst, skip = 0, buffers = sounds, pick = null, level = 1,
     g = c.createGain();
   s.buffer = n ? (pick?.buffer ?? buffers[n.i]) : audioRef;
   s.playbackRate.value = 2 ** ((pick?.shift ?? 0) / 12);
-  g.gain.value = level * (n && pick?.kind !== 'recording' ? n.a : 1);
+  g.gain.value = level;
   s.connect(g).connect(dst);
   if(audition) onset(s,g,at);
   s.start(at, skip);
@@ -121,7 +122,7 @@ function cuePass(c, cues, buffers, dst, first, at, until, now) {
     const origin = at + (cue.t - first) / 10;
     const begin = Math.max(at, origin, now);
     if (begin >= until || begin - origin >= buffers[i].duration) return;
-    const source = fire(c, { i, k: 12, a: cue.volume }, begin, dst, begin - origin, buffers);
+    const source = fire(c, { i }, begin, dst, begin - origin, buffers, null, cue.volume);
     if (Number.isFinite(until)) source.stop(until);
   });
 }
@@ -155,7 +156,7 @@ export async function audition(project, cursor) {
       if (n?.a && at >= now - 0.08) {
         const pick = choice(n, buffers);
         if (pick.kind === 'missing') reportMissing(pick, missing);
-        else fire(ctx, n, Math.max(at, now), bus, 0, buffers, pick);
+        else fire(ctx, n, Math.max(at, now), bus, 0, buffers, pick, n.gain(pick.kind === 'recording'));
       }
     });
   }
@@ -198,7 +199,7 @@ function queue() {
       const pick = choice(n);
       if (pick.kind === 'missing') return reportMissing(pick, playbackMissing);
       const begin = Math.max(now, at);
-      source = fire(ctx, n, begin, buses[n.bus], 0, sounds, pick);
+      source = fire(ctx, n, begin, buses[n.bus], 0, sounds, pick, n.gain(pick.kind === 'recording'));
       if (pick.kind === 'recording') {
         recordingEnd = Math.max(recordingEnd, begin + pick.buffer.duration);
         return;
@@ -295,9 +296,10 @@ async function listenNote(n, span) {
   const pick = choice(n);
   if (pick.kind === 'missing') return reportMissing(pick);
   if (b) b.textContent = '停止';
+  const gain = n.recording || !state.p ? 1 : auditionGain(state.p, n, pick.kind === 'recording');
   const plan = pick.kind === 'recording' ? [{ offset: 0, level: 1 }] : hits(n, span);
   for (const { offset, level } of plan) {
-    const s = fire(ctx, n, at + offset / 10, ctx.destination, 0, sounds, pick, level, true);
+    const s = fire(ctx, n, at + offset / 10, ctx.destination, 0, sounds, pick, gain * level, true);
     listening.push(s);
   }
   listening.at(-1).onended = () => {
@@ -313,6 +315,7 @@ async function wav(ns, dur, start = 0, warnings = []) {
   if (dur > 18000) throw Error('单次渲染不超过 30 分钟，请缩小选区');
   await bank;
   let end = dur / 10 + 2;
+  const gains = playbackGains(state.p);
   const scheduled = ns.filter((n) => n.a !== 0).map((n) => {
     const pick = choice(n);
     if (pick.kind === 'missing') throw Error(pick.diagnostic);
@@ -321,7 +324,7 @@ async function wav(ns, dur, start = 0, warnings = []) {
       const warning = recordingTail(recordingRequest(n), pick.buffer.duration * 1000);
       if (warning && !warnings.includes(warning)) warnings.push(warning);
     }
-    return { n, pick };
+    return { n, pick, gain: gains(n, pick.kind === 'recording') };
   });
   const offline = new OfflineAudioContext(1, Math.ceil(end * rate), rate);
   const cues = state.p.cues ?? [];
@@ -335,8 +338,8 @@ async function wav(ns, dur, start = 0, warnings = []) {
     dur / 10,
     0,
   );
-  for (const { n, pick } of scheduled)
-    fire(offline, n, n.t / 10, offline.destination, 0, sounds, pick, 0.68);
+  for (const { n, pick, gain } of scheduled)
+    fire(offline, n, n.t / 10, offline.destination, 0, sounds, pick, 0.68 * gain);
   const buf = await offline.startRendering(),
     d = buf.getChannelData(0),
     out = new ArrayBuffer(44 + d.length * 2),

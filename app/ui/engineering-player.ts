@@ -88,12 +88,13 @@ export function player(
     let stopAt: number | undefined;
     if (match.kind === 'recording') {
       source.buffer = decoded.get(match.sample);
-      gain.gain.value = 1;
+      const level = event?.level ?? 1;
+      gain.gain.value = level;
       // Exact release: same take and gain, linear 25 ms release at the written end.
       const release = event?.release && Math.min(event.release.ms / 1000, source.buffer.duration);
       if (release) {
         const fade = Math.min(event.release.fadeMs / 1000, release / 2);
-        gain.gain.setValueAtTime(1, at + release - fade);
+        gain.gain.setValueAtTime(level, at + release - fade);
         gain.gain.linearRampToValueAtTime(0, at + release);
         stopAt = at + release;
       }
@@ -102,7 +103,7 @@ export function player(
       const selected = pickBuffer((event?.vanilla && vanilla ? vanilla : bank)[b.i], b.i, target, center);
       source.buffer = selected.buffer;
       source.playbackRate.value = 2 ** ((selected.shift + tuning) / 12);
-      gain.gain.value = 0.33 * mix.gain;
+      gain.gain.value = 0.33 * mix.gain * (event?.level ?? 1);
     }
     pan.pan.value = mix.pan;
     source.connect(gain).connect(pan).connect(ctx.destination);

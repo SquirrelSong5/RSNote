@@ -269,7 +269,7 @@ export async function run(args: string[]) {
     if (typeof events === 'string') throw new BuildSoundError('sound-source', events);
     const media = await mediaAt(profile, profile, project.gameVersion);
     const warnings: string[] = [];
-    const data = await render(events.map((event) => ({ ...event, t: event.t - start })),
+    const data = await render(events.map((event) => ({ ...event, t: event.t - start, written: true })),
       score, media, start, Number.isFinite(end) ? end : undefined, 'score', warnings);
     if (!out) play(data, 1);
     return { source: 'score', hits: events.length, warnings, ...(out ? save([{ out, data }])[0] : { played: true }) };

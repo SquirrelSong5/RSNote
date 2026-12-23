@@ -67,7 +67,10 @@ test('proposal WAV pairs share one gain: velocity, clipping, one-side and full s
     assert.equal(r.status, fail ? 1 : 0, r.stderr || r.stdout);
     return JSON.parse(fail ? r.stderr : r.stdout);
   }
-  writeFileSync(join(home, 'demo.rsn'), readFileSync(resolve('../docs/examples/proposal/demo.rsn.json')));
+  // Velocity is audible only when a resource pack plays the notes.
+  const demo = JSON.parse(readFileSync(resolve('../docs/examples/proposal/demo.rsn.json'), 'utf8'));
+  Object.assign(demo.project, { gameVersion: '1.21.11', buildSoundScheme: 'heads' });
+  writeFileSync(join(home, 'demo.rsn'), JSON.stringify(demo));
   const loud: any = { ...sketch(), revision: uid() };
   for (const tr of loud.tracks) for (const c of tr.clips) for (const n of c.ns) n.a = 1;
   writeFileSync(join(home, 'loud.rsn'), JSON.stringify({ format: 'RSNote-prototype-1', project: loud }));

@@ -1,3 +1,4 @@
+import { playbackGains } from '../domain/playback-gain.ts';
 import { recordingRequest, recordingTail, selectRecording } from '../domain/recording-layers.ts';
 import { decodeAiff } from '../domain/aiff-pcm.ts';
 import mp3 from '@audio/decode-mp3';
@@ -83,6 +84,8 @@ export async function renderMix(ns, p, media, start, end, mix = 'score', warning
   const scheduled = [];
   let frames = (ticks + 20) * 3200;
   if (mix !== 'ref') {
+    // Plain written notes keep their velocity. A song plays as it will in the game.
+    const gains = playbackGains(p);
     for (const n of ns) {
       if (n.a === 0 && !n.recording) continue;
       const request = n.recording ?? recordingRequest(n);
@@ -100,7 +103,7 @@ export async function renderMix(ns, p, media, start, end, mix = 'score', warning
       const buf = buffers.get(key);
       const endFrame = kind === 'recording' ? Math.ceil(n.t * 3200 + buf.data.length * rate / buf.sampleRate) : 0;
       frames = Math.max(frames, endFrame);
-      scheduled.push({ buf, n, shift, level: kind === 'recording' ? 1 : n.a, endFrame });
+      scheduled.push({ buf, n, shift, level: !n.written && !n.recording ? gains(n, kind === 'recording') : kind === 'recording' ? 1 : n.a, endFrame });
     }
   }
   const result = new Float32Array(frames);

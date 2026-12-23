@@ -5,24 +5,14 @@ import { all, heard, midi, triggers } from './score.js';
 import { sampleKey, selectSample } from './multisample.ts';
 import { recordingRequest, selectRecording, usesRecording, type RecordingLayer } from './recording-layers.ts';
 import type { CircuitIssue, CircuitOptions, CircuitProject } from './circuit.ts';
-import { requestedSoundRoute, type SoundRoute, type SoundScheme } from './sound-scheme.ts';
+import { baseSlots, rangeError, requestedSoundRoute, soundModes, soundRanges,
+  type SoundMode, type SoundRange, type SoundRoute, type SoundScheme } from './sound-scheme.ts';
+import { levelSuffix, loudness } from './loudness.ts';
 export { soundSchemes, soundRoutes, setSoundScheme, setSoundRoute, requestedSoundRoute } from './sound-scheme.ts';
 export type { SoundScheme, SoundRoute } from './sound-scheme.ts';
 
-export const soundRanges = ['vanilla', 'extended', 'heads'] as const;
-export type SoundRange = (typeof soundRanges)[number];
-export const soundModes = ['legacy', 'recordings', 'hybrid'] as const;
-export type SoundMode = (typeof soundModes)[number];
-export const headSince = '1.20';
-export function rangeError(range: SoundRange, gameVersion?: string) {
-  const version = releases.indexOf(gameVersion);
-  const since = range === 'heads' ? headSince : '1.16.5';
-  if (range === 'heads' && ['1.19.3', '1.19.4'].includes(gameVersion))
-    return '此版本的头颅声音依赖实验功能，请选择 Java ' + headSince + ' 或更新正式版';
-  if (version < 0 || version > releases.indexOf(since))
-    return '请明确指定 Java ' + since + ' 或更新正式版';
-  return '';
-}
+export { soundRanges, soundModes, headSince, rangeError } from './sound-scheme.ts';
+export type { SoundRange, SoundMode } from './sound-scheme.ts';
 export type SoundEvent = {
   route?: Exclude<SoundRoute, 'auto'>;
   requestedRoute?: SoundRoute;
@@ -45,6 +35,8 @@ export type SoundEvent = {
   durationMs?: number;
   /** Exact release of a head recording, see note-timing.ts. */
   release?: { ms: number; fadeMs: number };
+  /** Loudness below full, relative to the loudest packed note. See loudness.ts. */
+  level?: number;
 };
 export type SoundPlan = {
   soundScheme?: SoundScheme;
@@ -163,6 +155,37 @@ export function rangeForScheme(scheme: SoundScheme): SoundRange {
   return scheme === 'vanilla' || scheme === 'heads' ? scheme : 'extended';
 }
 
+function withLevel(e: SoundEvent, level: number | undefined) {
+  if (level !== undefined) e.level = level;
+  return e;
+}
+
+// Loudest first, so the original base keeps the level most listeners notice.
+function byLevel(byVoice: SoundEvent[][]) {
+  return byVoice.flatMap((notes, i) => {
+    const levels = new Map<number | undefined, SoundEvent[]>();
+    for (const e of notes) {
+      if (!levels.has(e.level)) levels.set(e.level, []);
+      levels.get(e.level).push(e);
+    }
+    return [...levels].sort(([a = 1], [b = 1]) => b - a).map(([level, notes]) => ({ i, level, notes }));
+  });
+}
+
+function coverLevels(q: CircuitProject, byVoice: SoundEvent[][], slots: number, reserve: readonly number[]) {
+  const free = [...reserve];
+  const used = new Set<number>();
+  const bands: (ReturnType<typeof cover>[number] & { level?: number })[] = [];
+  for (const { i, level, notes } of byLevel(byVoice)) {
+    const keys = [...new Set(notes.map((e) => e.midi))].sort((a, b) => a - b);
+    const own = !used.has(i) && i < slots ? i : -1;
+    used.add(i);
+    bands.push(...cover(q, i, keys, own, free).map((b) => ({ ...b, level })));
+  }
+  refine(q, bands, free);
+  return bands;
+}
+
 function emptySound({ id, t, r, i, k }: Trigger): SoundEvent {
   return { noteId: id, t, r, i, k, midi: midi(k, i), slot: -1, clicks: -1, event: '', shift: 0 };
 }
@@ -174,7 +197,8 @@ export function mapSounds(
   soundMode = q.buildSoundMode ?? 'legacy',
 ): SoundPlan {
   if (q.buildSoundScheme) return mapScheme(q, q.buildSoundScheme, hits);
-  const events = hits.map(emptySound);
+  const level = loudness(q, range, soundMode).level;
+  const events = hits.map((n) => withLevel(emptySound(n), level(n)));
   const issues: SoundIssue[] = [];
   const plan: SoundPlan = { range, ...(soundMode !== 'legacy' ? { soundMode } : {}), events, issues };
   const report = (
@@ -194,11 +218,10 @@ export function mapSounds(
     report(events[0], 'range', '不认识的音域设置');
     return plan;
   }
-  const version = releases.indexOf(q.gameVersion);
   const problem = rangeError(range, q.gameVersion);
   if (problem && (range !== 'vanilla' || q.buildRange === 'vanilla' || q.gameVersion !== undefined))
     report(events[0], 'target', problem);
-  const slots = version >= 0 && version <= releases.indexOf('26.1') ? voices.length : 16;
+  const slots = baseSlots(q.gameVersion);
   if (
     !soundModes.includes(soundMode) ||
     (soundMode !== 'legacy' && range === 'vanilla') ||
@@ -218,11 +241,9 @@ export function mapSounds(
   for (const tr of q.tracks) for (const c of tr.clips) for (const n of c.ns) reserved.add(n.i);
   for (const sample of q.samples ?? []) reserved.add(voices.findIndex((v) => v.id === sample.id));
   const free = Array.from({ length: slots }, (_, i) => i).filter((i) => !reserved.has(i));
-  const bands = new Map<
-    number,
-    { slot: number; shift: number; target: number; unpitched?: boolean }
-  >();
-  const partitions: ReturnType<typeof cover> = [];
+  type Placed = { slot: number; shift: number; target: number; unpitched?: boolean };
+  const bands = new Map<string, Placed>();
+  const bandKey = (e: { i: number; midi: number; level?: number }) => [e.i, e.midi, e.level].join();
   const byVoice = voices.map((): SoundEvent[] => []);
   for (const e of events) byVoice[e.i].push(e);
   let usesRecording = false;
@@ -250,26 +271,31 @@ export function mapSounds(
         );
       for (const e of own)
         if (e.k >= 0 && e.k <= 24)
-          bands.set(i * 128 + e.midi, { slot: i, shift: 0, target: midi(12, i) });
-      continue;
+          bands.set(bandKey(e), { slot: i, shift: 0, target: midi(12, i) });
     }
-    const keys = [...new Set(own.map((e) => e.midi))].sort((a, b) => a - b);
-    partitions.push(...cover(q, i, keys, i < slots ? i : -1, free));
   }
-  refine(q, partitions, free);
-  for (const b of partitions) for (const key of b.keys) bands.set(b.i * 128 + key, b);
+  if (range === 'extended') {
+    // One base plays one loudness. Without heads to fall back on, running out
+    // of bases must not silence a note, so the whole song returns to full level.
+    let split = coverLevels(q, byVoice, slots, free);
+    if (split.some((b) => b.slot < 0) && events.some((e) => e.level)) {
+      for (const e of events) delete e.level;
+      split = coverLevels(q, byVoice, slots, free);
+    }
+    for (const b of split) for (const midi of b.keys) bands.set(bandKey({ i: b.i, midi, level: b.level }), b);
+  }
   for (const e of events) {
     if (range === 'heads') {
       Object.assign(e, {
         slot: e.i < slots ? e.i : 0,
         clicks: 0,
-        event: 'note.' + voices[e.i].id + '.' + e.midi,
+        event: 'note.' + voices[e.i].id + '.' + e.midi + levelSuffix(e.level),
         sampleTarget: e.midi,
         shift: e.k - 12,
       });
       continue;
     }
-    const band = bands.get(e.i * 128 + e.midi);
+    const band = bands.get(bandKey(e));
     if (!band || band.slot < 0) {
       if (range === 'vanilla')
         report(e, 'pitch', '超出原版音域（25 个音），换成底座方块或头颅模式');
@@ -300,11 +326,21 @@ type SlotGroup = {
   band?: ReturnType<typeof partitionBands>[number];
 };
 
+// Bases are shared by loudness. When heads are not allowed and bases run out,
+// keep every note audible and give up the difference in loudness instead.
 function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): SoundPlan {
+  const { level, max } = loudness(q, rangeForScheme(scheme));
+  const plan = assignScheme(q, scheme, hits, level);
+  const starved = max > 0 && plan.issues.some((issue) => issue.code === 'slots');
+  return starved ? assignScheme(q, scheme, hits, () => undefined) : plan;
+}
+
+function assignScheme(
+  q: CircuitProject, scheme: SoundScheme, hits: Trigger[], levelOf: (n: Trigger) => number | undefined,
+): SoundPlan {
   const issues: SoundIssue[] = [];
   const selected = new Set(hits.map((n) => n.id));
-  const version = releases.indexOf(q.gameVersion);
-  const slots = version >= 0 && version <= releases.indexOf('26.1') ? voices.length : 16;
+  const slots = baseSlots(q.gameVersion);
   const baseProblem = rangeError('extended', q.gameVersion);
   const headProblem = rangeError('heads', q.gameVersion);
   const reserved = new Set<number>();
@@ -333,7 +369,8 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
       report(e, 'head-target', headProblem, '升级游戏版本，或改用底座方块');
     } else {
       const voice = voices[e.i].id;
-      const event = e.recording ? 'note.' + voice + '.recording.' + e.recording.sha256 : 'note.' + voice + '.' + e.midi;
+      const event = (e.recording ? 'note.' + voice + '.recording.' + e.recording.sha256
+        : 'note.' + voice + '.' + e.midi) + levelSuffix(e.level);
       const sample = !e.recording && selectSample(samples.get(voice), e.i, e.midi).sample;
       Object.assign(e, {
         route: 'head', head: true, slot: e.i < slots ? e.i : 0, clicks: 0, event,
@@ -344,7 +381,7 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
   }
 
   function inspect(n: Trigger, writtenTicks?: number) {
-    const e = emptySound(n);
+    const e = withLevel(emptySound(n), levelOf(n));
     mapped.set(n.id, e);
     const voice = voices[e.i]?.id;
     if (!voice || e.midi < 0 || e.midi > 127 || !Number.isInteger(e.midi)) return;
@@ -417,10 +454,11 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
         '允许头颅后可以按时淡出，或让它自然结束');
     } else if (route === 'head' || exactHead) pendingHeads.push(e);
     else {
-      const group = recordings.get(hash) ?? { i: e.i, key: hash, notes: [] };
+      const key = hash + levelSuffix(e.level);
+      const group = recordings.get(key) ?? { i: e.i, key, notes: [] };
       group.i = Math.min(group.i, e.i);
       group.notes.push(e);
-      recordings.set(hash, group);
+      recordings.set(key, group);
     }
   }
 
@@ -443,13 +481,13 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
     return false;
   };
   const groups = [...recordings.values()].filter((g) => g.notes.filter(validRecordingSource).length);
-  for (const [i, notes] of byVoice.entries()) {
+  for (const { i, notes, level } of byLevel(byVoice)) {
     const bandsFor = (notes: SoundEvent[]) =>
       partitionBands(q, i, [...new Set(notes.map((e) => e.midi))].sort((a, b) => a - b));
     const mandatory = notes.filter((e) => e.requestedRoute === 'base');
     const optional = notes.filter((e) => e.requestedRoute !== 'base');
     const bands = bandsFor(mandatory);
-    const own = bands.map((band): SlotGroup => ({ i, key: String(band.keys[0]), notes: [], band }));
+    const own = bands.map((band): SlotGroup => ({ i, key: band.keys[0] + levelSuffix(level), notes: [], band }));
     const uncovered = new Map<number, SoundEvent[]>();
     for (const e of [...mandatory, ...optional]) {
       const group = own.find(({ band }) => band.keys.includes(e.midi) ||
@@ -462,7 +500,7 @@ function mapScheme(q: CircuitProject, scheme: SoundScheme, hits: Trigger[]): Sou
       }
     }
     for (const band of bandsFor([...uncovered.values()].map(([first]) => first)))
-      own.push({ i, key: String(band.keys[0]), band, notes: band.keys.flatMap((k) => uncovered.get(k)) });
+      own.push({ i, key: band.keys[0] + levelSuffix(level), band, notes: band.keys.flatMap((k) => uncovered.get(k)) });
     groups.push(...own.filter((g) => g.notes.length));
   }
   const required = (g: SlotGroup) => g.notes.some((e) => e.requestedRoute === 'base');
@@ -521,7 +559,7 @@ function mapRecordings(
 ) {
   const allHeads = plan.range === 'heads';
   const reserved = new Set<number>();
-  const groups = new Map<string, { i: number; hash: string; notes: SoundEvent[] }>();
+  const groups = new Map<string, { i: number; hash: string; level?: number; notes: SoundEvent[] }>();
   const declaredPitch = new Map<string, number>();
   const inconsistent = new Set<string>();
   const approximation = new Set<number>();
@@ -539,7 +577,7 @@ function mapRecordings(
           head: true,
           slot: visibleSlot,
           clicks: 0,
-          event: 'note.' + voice + '.' + e.midi,
+          event: 'note.' + voice + '.' + e.midi + levelSuffix(e.level),
           sampleTarget: e.midi,
           shift: e.k - 12,
         });
@@ -586,14 +624,29 @@ function mapRecordings(
       const { reason, advice } = recordingLength(sample.recordedDurationMs, e.durationMs);
       report(e, 'recording-tail', `${reason}。${advice}`, 'warning');
     }
-    const group = groups.get(sample.sha256) ?? { i: e.i, hash: sample.sha256, notes: [] };
-    group.i = Math.min(group.i, e.i);
-    group.notes.push(e);
-    groups.set(sample.sha256, group);
+  }
+  const headProblem = plan.soundMode === 'hybrid' ? rangeError('heads', q.gameVersion) : '';
+  const group = () => {
+    groups.clear();
+    for (const e of plan.events) {
+      if (!e.recording) continue;
+      const key = e.recording.sha256 + levelSuffix(e.level);
+      const own = groups.get(key) ?? { i: e.i, hash: e.recording.sha256, level: e.level, notes: [] };
+      own.i = Math.min(own.i, e.i);
+      own.notes.push(e);
+      groups.set(key, own);
+    }
+  };
+  group();
+  const headsLeft = allHeads || (plan.soundMode === 'hybrid' && !headProblem);
+  if (!headsLeft && groups.size > slots - reserved.size) {
+    for (const e of plan.events) delete e.level;
+    group();
   }
 
   const ordered = [...groups.values()].sort(
-    (a, b) => b.notes.length - a.notes.length || a.i - b.i || a.hash.localeCompare(b.hash),
+    (a, b) => b.notes.length - a.notes.length || a.i - b.i || a.hash.localeCompare(b.hash) ||
+      (b.level ?? 1) - (a.level ?? 1),
   ).filter(({ hash, notes }) => {
     if (!inconsistent.has(hash)) return true;
     for (const e of notes)
@@ -605,8 +658,7 @@ function mapRecordings(
     allHeads ? 0 : slots,
     reserved,
   );
-  const headProblem = plan.soundMode === 'hybrid' ? rangeError('heads', q.gameVersion) : '';
-  for (const [j, { hash, notes }] of ordered.entries()) {
+  for (const [j, { hash, level, notes }] of ordered.entries()) {
     const base = assigned[j] ?? -1;
     const head = allHeads || (base < 0 && plan.soundMode === 'hybrid' && !headProblem);
     for (const e of notes) {
@@ -616,7 +668,7 @@ function mapRecordings(
         continue;
       }
       const event = head
-        ? 'note.' + voices[e.i].id + '.recording.' + hash
+        ? 'note.' + voices[e.i].id + '.recording.' + hash + levelSuffix(level)
         : 'block.note_block.' + voices[slot].id;
       Object.assign(e, { slot, head, clicks: head ? 0 : 12, event });
       if (head && e.i >= slots && !unavailable.has(e.i)) {

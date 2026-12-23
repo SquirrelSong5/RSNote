@@ -33,6 +33,7 @@ export type TimingNote = {
   recording?: { key: string; sha256: string; recordedMs?: number; window?: [number, number] };
   head: boolean;
   event: string;
+  level?: number;
   release: TimingRelease;
   /** How long this note actually sounds, in ms. Undefined when the length is unknown. */
   soundingMs?: number;
@@ -151,6 +152,7 @@ export function timingFor(
         : {}),
       head,
       event: e.event,
+      ...(e.level === undefined ? {} : { level: e.level }),
       release: 'natural',
       soundingMs: recordedMs,
       overflowMs: 0,

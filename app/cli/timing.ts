@@ -118,16 +118,16 @@ async function render(q: any, report: ReturnType<typeof inspectTiming>['report']
     const offset = Math.round(((n.t - start) * tickMs * rate) / 1000);
     const length = Math.ceil((data.length * rate) / audio.sampleRate);
     frames = Math.max(frames, offset + length);
-    parts.push({ data, ratio: audio.sampleRate / rate, offset, length });
+    parts.push({ data, gain: n.level ?? 1, ratio: audio.sampleRate / rate, offset, length });
   }
   if (frames > rate * 1800) throw Error('录音对照限 30 分钟，请缩短范围');
   const mix = new Float32Array(frames);
-  // Original speed (ratio is only the file's sample rate) and unit gain.
-  for (const { data, ratio, offset, length } of parts)
+  // Original speed: ratio is only the file's sample rate.
+  for (const { data, gain, ratio, offset, length } of parts)
     for (let j = 0; j < length; j++) {
       const x = j * ratio, k = Math.floor(x);
       if (k >= data.length) break;
-      mix[offset + j] += data[k] + ((data[k + 1] ?? 0) - data[k]) * (x - k);
+      mix[offset + j] += gain * (data[k] + ((data[k + 1] ?? 0) - data[k]) * (x - k));
     }
   return { bytes: pcm(mix, rate), seconds: frames / rate, recordings: decoded.size };
 }

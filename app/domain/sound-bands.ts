@@ -11,6 +11,7 @@ type Band = {
   target: number;
   cost: number;
   unpitched?: boolean;
+  level?: number;
 };
 
 // Minecraft resolves a single sound event per instrument. Reserve original
@@ -104,6 +105,7 @@ export function refine(q: CircuitProject, bands: Band[], free: number[]) {
       Math.abs(left.shift) <= Math.abs(right.shift) ? [left, right] : [right, left];
     near.slot = bands[index].slot;
     far.slot = free.shift();
+    left.level = right.level = bands[index].level;
     bands.splice(index, 1, left, right);
   }
 }

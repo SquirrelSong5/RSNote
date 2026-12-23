@@ -126,7 +126,7 @@ export async function spatial(
     const { sampleRate, data: wave } = samples.get(cacheKey);
     const tuning = eventUsesHead(b.sound, plan.range) ? 0 : (b.sound?.clicks ?? b.k) - 12;
     const ratio = (sampleRate / rate) * (recording ? 1 : 2 ** ((shift + tuning) / 12));
-    const gain = 0.68 * (1 - distance / radius);
+    const gain = 0.68 * (1 - distance / radius) * (b.sound?.level ?? 1);
     const pan = dx / Math.max(1, distance);
     const left = gain * Math.sqrt((1 - pan) / 2),
       right = gain * Math.sqrt((1 + pan) / 2);

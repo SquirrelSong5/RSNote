@@ -15,6 +15,7 @@ import { addCues, archive, checkOgg, encodeMono, packHeader } from './samples.ts
 import { hash } from './storage.js';
 import { recordingDurationLimit } from '../domain/recording-limits.ts';
 import { releaseVariant } from '../domain/note-timing.ts';
+import { soundDefinition } from '../domain/loudness.ts';
 
 const rate = 44100;
 const json = (data: unknown) => Buffer.from(JSON.stringify(data, null, 2));
@@ -110,7 +111,11 @@ export async function writeCircuitPack(plan: CircuitPlan, pack?: SamplePack): Pr
   const credits = new Set<string>();
   let total = 0;
   let previous: { i: number; sample?: Sample; audio: Awaited<ReturnType<typeof source>> };
-  for (const group of groups.values()) {
+  // Every loudness of one recording plays the same file. Quieter events come
+  // last, so they find the full-level file whenever the song has one.
+  const files = new Map<string, { file: string; sha256: string }>();
+  const ordered = [...groups.values()].sort(([a], [b]) => Number(a.level !== undefined) - Number(b.level !== undefined));
+  for (const group of ordered) {
     const [e] = group;
     const head = eventUsesHead(e, range);
     const payload = eventPayload(e);
@@ -158,20 +163,26 @@ export async function writeCircuitPack(plan: CircuitPlan, pack?: SamplePack): Pr
       });
       credits.add([voices[event.i].id, 'MIDI ' + event.midi, bound.name, bound.layer.source, bound.license].join(' · '));
     }
-    // An exact release keeps the original speed and gain and only ends early.
-    const data = !recording
-      ? await render(previous.audio, shift)
-      : e.release
-        ? await encodeMono(
-            releaseVariant(previous.audio.data, previous.audio.sampleRate, e.release.ms),
-            previous.audio.sampleRate,
-          )
-        : previous.audio.ogg;
-    if ((total += data.length) > 134217728) throw Error('音色包过大，请缩短采样或分段导出。');
-    const file = 'circuit/' + e.event;
-    entries['assets/rsnote/sounds/' + file + '.ogg'] = data;
+    const take = JSON.stringify([i, sample?.sha256, sample?.root, shift, !recording, e.release]);
+    let stored = e.level === undefined ? undefined : files.get(take);
+    if (!stored) {
+      // An exact release keeps the original speed and gain and only ends early.
+      const data = !recording
+        ? await render(previous.audio, shift)
+        : e.release
+          ? await encodeMono(
+              releaseVariant(previous.audio.data, previous.audio.sampleRate, e.release.ms),
+              previous.audio.sampleRate,
+            )
+          : previous.audio.ogg;
+      if ((total += data.length) > 134217728) throw Error('音色包过大，请缩短采样或分段导出。');
+      stored = { file: 'circuit/' + e.event, sha256: hash(data) };
+      entries['assets/rsnote/sounds/' + stored.file + '.ogg'] = data;
+      files.set(take, stored);
+    }
+    const { file, sha256 } = stored;
     const sounds = head ? clips : baseSounds;
-    sounds[e.event] = { replace: true, sounds: ['rsnote:' + file] };
+    sounds[e.event] = { replace: true, sounds: [soundDefinition('rsnote:' + file, e.level)] };
     if (!recording) {
       credits.add(
         [
@@ -193,6 +204,7 @@ export async function writeCircuitPack(plan: CircuitPlan, pack?: SamplePack): Pr
       sourceHash: sample?.sha256,
       recordingLayers,
       ...(e.release ? { release: e.release } : {}),
+      ...(e.level === undefined ? {} : { level: e.level }),
       root,
       center,
       shift,
@@ -205,7 +217,7 @@ export async function writeCircuitPack(plan: CircuitPlan, pack?: SamplePack): Pr
           clicks,
           playbackShift: shift + (head ? 0 : clicks - 12),
         })),
-      sha256: hash(data),
+      sha256,
     });
   }
   const baseEvents = Object.keys(baseSounds);

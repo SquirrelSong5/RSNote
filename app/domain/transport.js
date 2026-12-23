@@ -1,4 +1,5 @@
 import { heard, triggers } from './score.js';
+import { playbackGains } from './playback-gain.ts';
 
 // Map absolute Web Audio time to the editor's half-open tick intervals. A
 // delayed animation frame never moves a loop boundary or adds a new lead-in.
@@ -9,8 +10,9 @@ export function transport(project, original, cursor, loop, start) {
     high = loop?.[1] ?? Infinity;
   if (cursor < low || cursor >= high) cursor = low;
   for (const [bus, score] of (original ? [project, original] : [project]).entries()) {
+    const gain = playbackGains(score);
     for (const n of triggers(score, { recordings: true }))
-      if (audible[n.r] && n.t >= low && n.t < high) events.push({ ...n, bus });
+      if (audible[n.r] && n.t >= low && n.t < high) events.push({ ...n, bus, gain: (recorded) => gain(n, recorded) });
   }
   events.sort((a, b) => a.t - b.t);
   const period = (high - low) / 10;

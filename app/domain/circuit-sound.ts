@@ -3,6 +3,7 @@ import { sampleKey } from './multisample.ts';
 import type { Sample } from './samples.ts';
 import type { SoundEvent, SoundRange } from './sound-plan.ts';
 import type { CircuitPlan } from './circuit.ts';
+import { levelSuffix, validLevel } from './loudness.ts';
 import { releaseFadeMs } from './note-timing.ts';
 import { midi } from './pitch.ts';
 import { validRecordingLayer } from './recording-layers.ts';
@@ -29,8 +30,8 @@ export function validCircuitScheme(plan: CircuitPlan) {
 export function validHeadEvent(event: SoundEvent) {
   const voice = voices[event.i]?.id;
   if (!voice) return false;
-  if (!event.recording) return !event.release && event.event === 'note.' + voice + '.' + event.midi;
-  const base = 'note.' + voice + '.recording.' + event.recording.sha256;
+  if (!event.recording) return !event.release && event.event === 'note.' + voice + '.' + event.midi + levelSuffix(event.level);
+  const base = 'note.' + voice + '.recording.' + event.recording.sha256 + levelSuffix(event.level);
   if (!event.release) return event.event === base;
   return Number.isInteger(event.release.ms) && event.release.ms > 0 &&
     event.release.fadeMs === releaseFadeMs &&
@@ -41,8 +42,8 @@ export function validHeadEvent(event: SoundEvent) {
 export function eventPayload(event: SoundEvent) {
   if (event.vanilla) return 'vanilla';
   if (event.recording)
-    return JSON.stringify([event.midi, event.recording.sha256, event.release?.ms]);
-  return JSON.stringify([event.i, event.shift, event.sampleTarget, !!event.unpitched]);
+    return JSON.stringify([event.midi, event.recording.sha256, event.release?.ms, event.level]);
+  return JSON.stringify([event.i, event.shift, event.sampleTarget, !!event.unpitched, event.level]);
 }
 
 export function validCircuitSound(plan: CircuitPlan, s: SoundEvent) {
@@ -57,7 +58,8 @@ export function validCircuitSound(plan: CircuitPlan, s: SoundEvent) {
       (!copper && slot >= 16 && (scheme || range !== 'vanilla')) ||
       !Number.isInteger(s.shift) || !Number.isInteger(s.midi) || s.midi < 0 || s.midi > 127 ||
       s.midi !== midi(k, i) || !Number.isInteger(clicks) || clicks < 0 || clicks > 24 ||
-      (s.vanilla !== undefined && s.vanilla !== true) || (s.release && !head))
+      (s.vanilla !== undefined && s.vanilla !== true) || (s.release && !head) ||
+      !validLevel(s.level) || (s.level !== undefined && vanilla))
     return false;
   if (scheme) {
     const route = head ? 'head' : vanilla ? 'vanilla' : 'base';
@@ -107,9 +109,10 @@ export function soundEventConflicts(plan: CircuitPlan) {
         return { s, message: '同一原录音标记了不同 MIDI 根音' };
       pitches.set(sha256, s.midi);
       if (!head) {
-        if (recordingSlots.has(sha256) && recordingSlots.get(sha256) !== s.slot)
+        const take = sha256 + levelSuffix(s.level);
+        if (recordingSlots.has(take) && recordingSlots.get(take) !== s.slot)
           return { s, message: '同一原录音重复占用底座' };
-        recordingSlots.set(sha256, s.slot);
+        recordingSlots.set(take, s.slot);
       }
     }
   }
