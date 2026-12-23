@@ -11,8 +11,7 @@ rsnote play demo.rsn`;
 
 type SkillStatus = 'installed' | 'missing' | 'outdated' | 'conflict';
 // One wording for the full panel and the transcription card.
-export function skillResult(status: SkillStatus, action: 'install' | 'status', label = 'Skill') {
-  const name = /^[A-Za-z]/.test(label) ? ' ' + label : label;
+export function skillResult(status: SkillStatus, action: 'install' | 'status') {
   return {
     status: {
       installed: action === 'install' ? '已装好，重新打开 AI 助手后生效' : '已是最新',
@@ -20,16 +19,15 @@ export function skillResult(status: SkillStatus, action: 'install' | 'status', l
       outdated: '这里的版本比软件里的旧，可以更新',
       conflict: '这里有另一个版本，没有覆盖。要更新请先备份再移走',
     }[status],
-    button: { installed: '已安装', missing: '安装' + name, outdated: '更新' + name, conflict: '已保留本地版' }[status],
+    button: { installed: '已安装', missing: '安装', outdated: '更新', conflict: '已保留本地版' }[status],
     done: status === 'installed' || status === 'conflict',
   };
 }
 
 export function assistantDialog() {
   modal(
-    '命令行与 Skill',
-    `<p class="skill-intro">命令行已随软件装好。选一个 AI 助手装上扩展，就能用一句话让它帮你扒谱、编曲。</p>
-    <div class="intro btn-row">
+    '让 AI 帮忙',
+    `<div class="intro btn-row">
       <div class="segmented" id="skill-name" role="group" aria-label="安装内容">
         <label><input type="radio" name="skill" value="rsnote" checked>基础编曲</label>
         <label><input type="radio" name="skill" value="rsnote-transcribe">扒谱与改编</label>
@@ -37,6 +35,7 @@ export function assistantDialog() {
       <span id="skill-purpose"></span>
     </div>
     <div id="skill-target" class="choices" role="group" aria-label="选择助手"></div>
+    <button type="button" class="skill-more">更多</button>
     <p class="skill-path" role="status"></p>
     <div class="skill-caption">可以这样对 AI 说</div>
     <div id="skill-example"></div>
@@ -45,7 +44,7 @@ export function assistantDialog() {
       await refresh('install');
       return false;
     },
-    '安装 Skill',
+    '安装',
   );
   const root = $('#skill-target') as HTMLElement;
   const picker = $('#skill-name') as HTMLElement;
@@ -61,7 +60,6 @@ export function assistantDialog() {
     entries.map(([id, target]) => [
       id,
       target.name,
-      target.root === '.agents' ? '多个助手共用' : '只给它用',
     ]),
     selected,
     (id: string) => {
@@ -73,11 +71,25 @@ export function assistantDialog() {
   buttons.forEach((item, i) => {
     const { icon, root: folder } = entries[i][1];
     item.title = '装到 ' + folder + '/skills';
+    item.hidden = entries[i][0] !== 'agents';
     const mark = document.createElement('span');
     mark.setAttribute('aria-hidden', 'true');
     mark.innerHTML = icon ? skillIcons[icon] : ic('open', 20);
     item.prepend(mark);
   });
+  const more = $('.skill-more') as HTMLButtonElement;
+  more.onclick = () => {
+    buttons.forEach((item) => (item.hidden = false));
+    more.hidden = true;
+    root.querySelector<HTMLElement>('[aria-pressed=true]').focus();
+  };
+  // Show the assistants already on this computer. The rest wait behind 更多.
+  function reveal(folder: string, found: boolean) {
+    if (!found || folder === '.agents') return;
+    buttons.forEach((item, i) => {
+      if (entries[i][1].root === folder) item.hidden = false;
+    });
+  }
   // Older untouched copies get their own mark so they can be spotted without selecting each target.
   function markInstalled(root: string, status: string) {
     buttons.forEach((item, i) => {
@@ -104,6 +116,7 @@ export function assistantDialog() {
       window.desktop
         .skill(id, 'status', skill())
         .then((result) => {
+          reveal(target.root, result.found);
           if (current === visited && !visited.has(target.root))
             markInstalled(target.root, result.status);
         })
@@ -118,7 +131,7 @@ export function assistantDialog() {
     picker.inert = root.inert = action === 'install';
     status.textContent = action === 'install' ? '正在安装…' : '正在检查…';
     status.title = '';
-    button.textContent = '安装 Skill';
+    button.textContent = '安装';
     try {
       const result = await window.desktop.skill(selected, action, skill());
       if (token !== request) return;

@@ -1,120 +1,79 @@
 import { type Cue, cueLimit, editCues } from '../domain/cues.ts';
 import { fmt } from '../domain/score.js';
 import { state } from './session.js';
-import { optionTags } from './choices.js';
-import { btn, esc, modal, onModalClose, dlg, tip, tool } from './dom.js';
+import { btn, esc, hideTip, reason, tip, tool } from './dom.js';
 import { update } from './history.js';
 import { cueBuffer, ctx, pause } from './audio.js';
 
 const names = { vocal: '人声', effect: '音效' };
-export function cuesDialog(i = NaN, initial: Cue['kind'] = 'vocal') {
-  if (!state.p || state.trial) return tip('请先打开工程并结束试改');
+const active = () => state.p && !state.trial;
+/** 选一个录音文件，放到播放头的位置。 */
+export function addCue() {
+  if (!active()) return tip('请先打开工程并结束试改');
   pause();
-  const p = state.p,
-    list: Cue[] = p.cues ?? [],
-    item = list[i];
-  const index = item ? i : list.length;
-  modal(
-    '人声与独立音效',
-    `
- <section id="cue-editor">
- <p>用命令播放完整录音，伴奏仍由音符盒演奏。请使用有权分发的人声或合成音。</p>
- <label>片段<select id="cue-list">${optionTags([[list.length, '＋ 添加片段'], ...list.map((c, j) => [j, names[c.kind] + ' · ' + fmt(c.t) + ' · ' + c.name])], index)}</select></label>
- ${item ? '<p>' + esc(item.name) + '　' + item.duration.toFixed(2) + ' 秒</p>' : `<label>录音文件${btn({ id: 'cue-browse' }, '选择音频…', '', 'light')}</label><input id="cue-file" type="file" hidden accept=".wav,.ogg,.flac,.mp3">`}
- <label>音轨<select id="cue-kind"><option value="vocal">人声</option><option value="effect">电子音与音效</option></select></label>
- <label>起点（红石刻）<input id="cue-t" type="number" required min="0" max="359999" value="${item?.t ?? Math.floor(state.cursor)}"></label>
- <label>音量（%）<input id="cue-volume" type="number" min="1" max="100" required value="${Math.round(100 * (item?.volume ?? 1))}"></label>
- ${item ? `<div class="btn-row">${btn({ id: 'cue-hear' }, '试听片段')}${btn({ id: 'cue-remove' }, '删除片段')}</div>` : ''}
- <p>在音轨上拖动对齐，点击片段编辑。混合演出请到「放进游戏」导出，包含资源包和命令方块启动说明。</p>
- <output role="status"></output></section>`,
-    async (f) => {
-      const v = {
-        kind: kind.value as Cue['kind'],
-        t: tick.valueAsNumber,
-        volume: volume.valueAsNumber / 100,
-      };
-      const file = input?.files?.[0];
-      if (!item && (!file || file.size > cueLimit)) {
-        f.querySelector('output').textContent = '请选择 64 MiB 以内的音频';
-        get('browse').focus();
-        return false;
-      }
-      const button = f.querySelector('[type=submit]');
-      button.disabled = true;
-      try {
-        f.querySelector('output').textContent = '正在准备音频…';
-        const c = item
-          ? { ...item, ...v }
-          : await window.desktop.sample('cue', {
-              ...v,
-              bytes: new Uint8Array(await file.arrayBuffer()),
-              name: file.name,
-            });
-        await cueBuffer(c);
-        if (!f.isConnected || !dlg.open || state.p !== p) return false;
-        const next = editCues(list, index, c);
-        update(item ? '编辑声音片段' : '添加声音片段', () => (p.cues = next));
-        return p.cues === next;
-      } finally {
-        button.disabled = false;
-      }
-    },
-    item ? '应用' : '加入音轨',
-  );
-  const get = (id: string) => dlg.querySelector('#cue-' + id) as HTMLInputElement;
-  const select = get('list'),
-    kind = get('kind'),
-    tick = get('t'),
-    volume = get('volume'),
-    input = get('file');
-  if (input) {
-    const browse = get('browse');
-    browse.onclick = () => input.click();
-    input.onchange = () => {
-      browse.textContent = input.files[0]?.name ?? '选择音频…';
-      dlg.querySelector('#cue-editor output').textContent = '';
-    };
-  }
-  kind.value = item?.kind ?? initial;
-  let source: AudioBufferSourceNode;
-  const stop = () => {
-    source?.stop();
-    source = null;
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.wav,.ogg,.flac,.mp3';
+  input.onchange = () => {
+    if (input.files[0]) void place(input.files[0]).catch((e) => tip(reason(e) || '这个录音打不开'));
   };
-  onModalClose(stop);
-  select.onchange = () => {
-    cuesDialog(+select.value);
-    get('list').focus();
+  input.click();
+}
+async function place(file: File) {
+  if (file.size > cueLimit) throw Error('录音不能超过 64 MiB');
+  const p = state.p;
+  tip('正在读取录音…');
+  const cue: Cue = await window.desktop.sample('cue', {
+    kind: 'vocal',
+    t: Math.floor(state.cursor),
+    volume: 1,
+    bytes: new Uint8Array(await file.arrayBuffer()),
+    name: file.name,
+  });
+  await cueBuffer(cue);
+  if (state.p !== p || !active()) return;
+  const next = editCues(p.cues, (p.cues ?? []).length, cue);
+  state.collapsed = false;
+  update('添加录音', () => (p.cues = next));
+  hideTip();
+}
+/** 点录音片段：调音量、分人声或音效、删除。 */
+function openCue(i: number, button: HTMLElement) {
+  document.querySelector('.cue-editor')?.remove();
+  const p = state.p, c: Cue = p.cues[i];
+  const box = document.createElement('div');
+  box.className = 'cue-editor';
+  box.popover = 'auto';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', c.name);
+  box.innerHTML = `<b>${esc(c.name)}</b>
+    <label>音量<input type="range" min="1" max="100" value="${Math.round(c.volume * 100)}"></label>
+    <div class="btn-row"><div class="segmented" role="group" aria-label="类型">${(['vocal', 'effect'] as const)
+      .map((kind) => btn({ 'data-kind': kind }, names[kind], '', '', false, c.kind === kind)).join('')}</div>
+    ${tool({ 'data-remove': '' }, '', { icon: 'close', hint: '删除录音' })}</div>`;
+  const change = (label: string, next: Cue | null) => {
+    if (state.p !== p || !p.cues.includes(c)) return;
+    box.hidePopover();
+    update(label, () => (p.cues = editCues(p.cues, p.cues.indexOf(c), next)));
+    document.querySelector<HTMLElement>(`[data-cue="${i}"]`)?.focus({ preventScroll: true });
   };
-  if (item) {
-    get('remove').onclick = () => {
-      update('删除声音片段', () => (p.cues = editCues(list, index, null)));
-      dlg.close();
-    };
-    get('hear').onclick = async () => {
-      if (source) {
-        stop();
-        get('hear').textContent = '试听片段';
-        return;
-      }
-      await ctx.resume();
-      const buf = await cueBuffer(item);
-      if (!select.isConnected || !dlg.open) return;
-      const s = (source = ctx.createBufferSource()),
-        gain = ctx.createGain();
-      gain.gain.value = volume.valueAsNumber / 100;
-      s.buffer = buf;
-      s.connect(gain).connect(ctx.destination);
-      s.onended = () => {
-        if (source === s) {
-          source = null;
-          if (select.isConnected) get('hear').textContent = '试听片段';
-        }
-      };
-      get('hear').textContent = '停止';
-      s.start();
-    };
-  }
+  const volume = box.querySelector('input');
+  volume.onchange = () => change('录音音量', { ...c, volume: volume.valueAsNumber / 100 });
+  box.onclick = (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('button');
+    if (b?.dataset.kind && b.dataset.kind !== c.kind) change('录音类型', { ...c, kind: b.dataset.kind as Cue['kind'] });
+    if (b?.dataset.remove !== undefined) change('删除录音', null);
+  };
+  box.onkeydown = (e) => e.stopPropagation();
+  box.ontoggle = (e) => {
+    if (e.newState === 'closed') box.remove();
+  };
+  document.body.append(box);
+  box.showPopover();
+  const at = button.getBoundingClientRect();
+  box.style.left = Math.max(5, Math.min(at.x, innerWidth - box.offsetWidth - 6)) + 'px';
+  box.style.top = at.bottom + 4 + 'px';
+  volume.focus({ preventScroll: true });
 }
 export function cueRows(lines: string, x: (n: number) => number, selection: string) {
   const list: Cue[] = state.p.cues ?? [];
@@ -135,7 +94,7 @@ export function cueRows(lines: string, x: (n: number) => number, selection: stri
   return rows
     .map(
       (r) =>
-        `<div class="tr lane cue-row ${r.kind}"><div class="rail">${tool('cues:' + r.kind, names[r.kind], { icon: 'plus', size: 14, name: '添加' + names[r.kind] + '片段', hint: '添加声音片段', disabled: !!state.trial })}</div><div class="strip">${lines + r.html + selection}</div></div>`,
+        `<div class="tr lane cue-row ${r.kind}"><div class="rail"><span>${names[r.kind]}</span></div><div class="strip">${lines + r.html + selection}</div></div>`,
     )
     .join('');
 }
@@ -170,7 +129,7 @@ export function bindCues(root: HTMLElement) {
       .catch(() => (button.dataset.tip = '无法解码音频'));
     let moved = false;
     button.onclick = () => {
-      if (!moved) cuesDialog(i);
+      if (!moved) openCue(i, button);
       moved = false;
     };
     button.onpointerdown = (e) => {

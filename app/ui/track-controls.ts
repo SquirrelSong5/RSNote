@@ -1,10 +1,7 @@
 import { state as s } from './session.js';
-import { render, chooseTrack, revealTrack, gridX } from './workspace.js';
+import { render, gridX } from './workspace.js';
 import { update } from './history.js';
 import { pop, tip } from './dom.js';
-import { groupName } from './groups.js';
-import { addTrackDialog } from './picker.js';
-import { track, pad } from '../domain/score.js';
 import { x, tickAt } from './timeline.js';
 
 const q = (sel: string) => document.querySelector<HTMLElement>(sel);
@@ -18,39 +15,17 @@ export function toggleOverview() {
   render();
   q('[data-a=overview]')?.focus({ preventScroll: true });
 }
-export function addMenu(r: number, button: HTMLElement) {
+export function addMenu(button: HTMLElement) {
   const box = button.getBoundingClientRect();
   pop(
     box.left,
     box.bottom + 2,
     [
-      ['inGroup:' + r, '添加音轨…'],
-      ['below:' + r, '下方新建分组'],
+      ['addtrack', '添加音轨…'],
+      ['cues', '添加录音…'],
     ],
     button,
   );
-}
-export function newGroup(r: number) {
-  const tracks = s.p.tracks,
-    after = groupName(tracks[r]);
-  let n = new Set(tracks.map(groupName)).size + 1;
-  while (tracks.some((tr) => groupName(tr) === '分组 ' + n)) n++;
-  const name = '分组 ' + n;
-  let index = r + 1;
-  while (index < tracks.length && groupName(tracks[index]) === after) index++;
-  update('新建分组', () => {
-    const first = track('音轨 ' + pad(tracks.length + 1), 0);
-    first.group = name;
-    if(!tracks.some(t=>t.group||t.aux))for(const t of tracks)t.group=after;
-    tracks.splice(index, 0, first);
-    s.folded.delete(name);
-    chooseTrack(index);
-  });
-  revealTrack();
-  q('[data-r="' + s.focus + '"] .rail')?.focus({ preventScroll: true });
-}
-export function addTo(r: number) {
-  addTrackDialog(groupName(s.p.tracks[r]));
 }
 export function newMark(t: number) {
   if (s.trial || s.drag || q('#new-marker')) return;

@@ -74,11 +74,6 @@ function paint() {
     }
   }
   g.fillStyle = ink;
-  g.globalAlpha = 0.38;
-  g.font = '10px Consolas, monospace';
-  g.fillText('0x01 / valley', w * 0.08, h * 0.245);
-  g.fillText('[ 24 : 08 ]', w * 0.78, h * 0.43);
-  g.globalAlpha = 1;
   ridge(
     [0.49, 0.43, 0.37, 0.4, 0.49, 0.53, 0.5, 0.46, 0.4, 0.42, 0.48],
     light ? 193 : 65,

@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { skillTargets } from '../domain/skill-targets.ts';
 import { join, isAbsolute, dirname } from 'node:path';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   renameSync,
@@ -66,6 +67,8 @@ export function manageSkill(files, target = 'agents', action = 'status', name = 
   if (!['install', 'status'].includes(action))
     throw Error('仅支持 status 或 install，目标可选 ' + Object.keys(skillTargets).join('、'));
   const path = skillPath(target, name);
+  // Whether this assistant already keeps its settings on this computer.
+  const found = existsSync(dirname(dirname(path)));
   let stat;
   try {
     stat = lstatSync(path);
@@ -79,9 +82,9 @@ export function manageSkill(files, target = 'agents', action = 'status', name = 
     if (action === 'install' && state === 'conflict')
       throw Error('本地 Skill 与内置版本不同，可能改过，已保留原文件。如需更新，请先备份并移走 ' + path);
     if (action === 'install' && state === 'outdated') update(path, name, files);
-    return { target, path, status: action === 'install' ? 'installed' : state };
+    return { target, path, found, status: action === 'install' ? 'installed' : state };
   }
-  if (action === 'status') return { target, path, status: 'missing' };
+  if (action === 'status') return { target, path, found, status: 'missing' };
   const parent = dirname(path);
   mkdirSync(parent, { recursive: true });
   const temp = mkdtempSync(join(parent, '.rsnote-'));
@@ -92,7 +95,7 @@ export function manageSkill(files, target = 'agents', action = 'status', name = 
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
-  return { target, path, status: 'installed' };
+  return { target, path, found: true, status: 'installed' };
 }
 
 const names = { rsnote: '基础编曲', 'rsnote-transcribe': '扒谱与改编' };

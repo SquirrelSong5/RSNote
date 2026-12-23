@@ -27,6 +27,7 @@ declare global {
         name?: string,
       ): Promise<{
         path: string;
+        found: boolean;
         status: 'installed' | 'missing' | 'outdated' | 'conflict';
       }>;
       sample(

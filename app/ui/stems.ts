@@ -1,6 +1,7 @@
-import { choices } from './choices.js';
+import { setChoice } from './choices.js';
 import { creditsText, hasRecordings } from '../domain/project-credits.ts';
-import { dlg, modal, onModalClose, tip, esc, tool } from './dom.js';
+import { btn, dlg, modal, onModalClose, tip } from './dom.js';
+import { clock } from '../domain/score.js';
 import { state } from './session.js';
 import { audioRef, ctx, pause } from './audio.js';
 import { output } from './projects.js';
@@ -14,6 +15,7 @@ import {
   type Stems,
 } from '../domain/stems.ts';
 
+const heard: Stem[] = ['bass', 'melody', 'drums', 'treble'];
 export function stemsDialog() {
   const p = state.p,
     ref = audioRef;
@@ -24,36 +26,33 @@ export function stemsDialog() {
   const first = Math.max(0, p.shift),
     last = Math.min(360000, p.shift + Math.ceil(ref.duration * 10));
   if (first >= last) return tip('原曲不在工程时间范围内');
+  // 用时间尺上框的那段。没框就从播放头开始，一次能处理多长就多长。
   const cursor = Math.floor(state.cursor);
-  const from = cursor >= first && cursor < last ? cursor : first;
-  const [a, b] = state.range ?? state.loop ?? [from, Math.min(last, from + 300, from + limit)];
+  const begin = state.range?.[0] ?? (cursor >= first && cursor < last ? cursor : first);
+  const start = Math.max(first, begin),
+    end = Math.min(last, start + limit, state.range?.[1] ?? last);
+  if (start >= end) return tip('框选的这段没有原曲');
   modal(
-    '本地声部分离',
+    '分离声部',
     `<div id="stems">
-    <p>${esc(p.ref.name)} · 本地 DSP 近似分离，频段会串音，无法精确隔离人声或乐器。</p>
-    <div class="btn-row">
-      <label>起点（刻）<input type="number" required min="0" max="359999" value="${a}"></label>
-      <label>终点（刻）<input type="number" required min="1" max="360000" value="${b}"></label>
-      <button type="button" class="light" id="stem-all">整首原曲</button>
+    <p>${clock(start)} – ${clock(end)} · 分得不干净，仅供听辨</p>
+    <div class="btn-row"><div class="segmented" role="group" aria-label="声部">${heard
+      .map((id) => btn({ 'data-stem': id }, stemNames[id], '', '', false, false)).join('')}</div>
+      ${btn({ id: 'stem-stop' }, '停止', '', 'light', true)}
+      <span class="fill"></span>
+      ${btn({ id: 'stem-export' }, '导出 WAV', '', 'light', true)}
     </div>
-    <p>原曲范围 ${first}–${last} 刻 · 每次最多 ${limit} 刻 · 只处理重叠部分</p>
-    <div class="btn-row" role="group" aria-label="独奏声部"></div>
-    <div class="btn-row">
-      ${tool({ id: 'stem-play' }, '循环试听', { icon: 'speaker', size: 14, cls: 'white' })}
-      <button type="button" class="light" id="stem-stop" disabled>停止</button>
-      <button type="button" class="light" id="stem-export">导出 WAV</button>
-    </div>
-    <output role="status">选好声部后直接试听。播放时可切换声部，比较同一位置。</output>
+    <output role="status"></output>
   </div>`,
     undefined,
   );
   const root = document.querySelector<HTMLElement>('#stems')!;
   const button = (key: string) => root.querySelector<HTMLButtonElement>('#stem-' + key)!;
-  const [start, end] = Array.from(root.querySelectorAll('input'));
+  const buttons = root.querySelectorAll<HTMLButtonElement>('[data-stem]');
   const status = root.querySelector('output')!;
   const active = () =>
     root.isConnected && dlg.open && state.p === p && p.revision === revision && ref === audioRef;
-  let key: Stem = 'melody',
+  let key: Stem,
     parts: Stems,
     source: AudioBufferSourceNode,
     origin = 0;
@@ -67,23 +66,9 @@ export function stemsDialog() {
     stop();
     parts = null;
   });
-  function reset() {
-    stop();
-    parts = null;
-    status.textContent = '已更改范围，请重新试听。';
-  }
-  start.oninput = end.oninput = reset;
-  button('all').onclick = () => {
-    start.value = String(first);
-    end.value = String(last);
-    reset();
-  };
-  button('stop').onclick = () => {
-    stop();
-    status.textContent = '已停止试听';
-  };
+  button('stop').onclick = stop;
   async function checkpoint(progress: number) {
-    status.textContent = '本地处理中… ' + Math.round(progress * 100) + '%';
+    status.textContent = '正在分离… ' + Math.round(progress * 100) + '%';
     await new Promise((resolve) => setTimeout(resolve, 0));
     if (!active()) throw Error('工程已更改，请重新打开');
   }
@@ -91,8 +76,6 @@ export function stemsDialog() {
     root.inert = true;
     try {
       if (!active()) throw Error('工程已更改，请重新打开');
-      if (!start.checkValidity() || !end.checkValidity())
-        throw Error('请输入 0 到 360000 之间的整数刻');
       if (!keepPosition) stop();
       if (action === 'play') await ctx.resume();
       parts ??= await separate(
@@ -102,8 +85,8 @@ export function stemsDialog() {
           right: ref.numberOfChannels > 1 ? ref.getChannelData(1) : undefined,
         },
         p.shift,
-        start.valueAsNumber,
-        end.valueAsNumber,
+        start,
+        end,
         checkpoint,
       );
       if (!active()) return;
@@ -120,10 +103,10 @@ export function stemsDialog() {
         if (!keepPosition) origin = ctx.currentTime;
         source.start(0, (ctx.currentTime - origin) % buf.duration);
         button('stop').disabled = false;
-        status.textContent = `正在循环 · ${label} · ${buf.duration.toFixed(2)} 秒`;
+        status.textContent = '';
       } else {
         const ok = await output(p.name + '-' + key + '.wav', stemWave(pcm), key !== 'original' && hasRecordings(p) ? creditsText(p) : undefined);
-        status.textContent = ok ? '已导出单声道 WAV · ' + label : '已取消导出';
+        status.textContent = ok ? '已导出' + label : '';
       }
     } catch (e) {
       stop();
@@ -132,16 +115,12 @@ export function stemsDialog() {
       root.inert = false;
     }
   }
-  choices(
-    root.querySelector('[role=group]'),
-    Object.entries(stemNames),
-    key,
-    (id: Stem) => {
-      key = id;
-      status.textContent = '已选 · ' + stemNames[key];
-      if (source) void act('play', true);
-    },
-    'data-stem',
-  );
-  for (const action of ['play', 'export'] as const) button(action).onclick = () => void act(action);
+  for (const b of buttons)
+    b.onclick = () => {
+      key = b.dataset.stem as Stem;
+      setChoice(buttons, b);
+      button('export').disabled = false;
+      void act('play', !!source);
+    };
+  button('export').onclick = () => void act('export');
 }

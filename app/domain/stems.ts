@@ -1,11 +1,11 @@
 import { segment, wave, type PCM } from './adapt-audio.ts';
 
 export const stemNames = {
-  bass: '低频 · 贝斯',
-  melody: '中频 · 旋律',
-  drums: '瞬态 · 鼓点',
-  treble: '高频 · 泛音',
-  original: '原曲对照',
+  bass: '低音',
+  melody: '旋律',
+  drums: '鼓点',
+  treble: '高音',
+  original: '原曲',
 };
 export type Stem = keyof typeof stemNames;
 export type Stems = Record<Stem, Float32Array> & { sampleRate: number; offset: number };

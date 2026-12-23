@@ -36,7 +36,7 @@ export function transcribeCard() {
       await refresh('install');
       return false;
     },
-    '安装扒谱指引',
+    '安装',
   );
   $('dialog .dfoot [data-a="dismiss"]').textContent = '稍后再说';
   $('#transcribe-prompt').replaceChildren(skillPrompt(true, p.name));
@@ -57,7 +57,7 @@ export function transcribeCard() {
     try {
       const result = await window.desktop.skill(select.value, action, skill);
       if (token !== request || !form.isConnected) return;
-      const shown = skillResult(result.status, action, '扒谱指引');
+      const shown = skillResult(result.status, action);
       status.textContent = shown.status;
       status.title = result.path;
       button.textContent = shown.button;

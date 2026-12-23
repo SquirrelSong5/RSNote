@@ -1,5 +1,5 @@
 dialog:has(#stems) {
-  --dialog-width: 720px;
+  --dialog-width: 560px;
 }
 #stems {
   font-variant-numeric: tabular-nums;

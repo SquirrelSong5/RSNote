@@ -1,8 +1,8 @@
 import { rulerStep } from './time-zoom.ts';
 import { state } from './session.js';
 
-export function metadata(label: '标记' | '同步歌词', count: number) {
-  return `<div class="rail meta">${label}<small>${String(count).padStart(2, '0')}</small></div>`;
+export function metadata(label: '标记' | '歌词') {
+  return `<div class="rail meta">${label}</div>`;
 }
 
 // Align to the same origin as timeGrid, even when the first bar is offscreen.

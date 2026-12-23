@@ -1,4 +1,4 @@
-import { $, esc, modal, tip } from './dom.js';
+import { $, esc, ic, modal, tip } from './dom.js';
 import { codeBlock } from './code-block.ts';
 import { feedbackKinds, type FeedbackKind } from '../domain/feedback.ts';
 
@@ -28,9 +28,9 @@ export async function feedbackDialog(kind: FeedbackKind = 'broken') {
     '反馈问题',
     `<section class="feedback-note">
       <div class="segmented" id="feedback-kind" role="radiogroup" aria-label="遇到了什么">${choices}</div>
-      <label class="feedback-log"><input type="checkbox" id="feedback-log"><span></span></label>
+      <label class="feedback-log" hidden><input type="checkbox" id="feedback-log"><span></span></label>
       <p>只附上版本、系统和芯片，不含工程、音频和文件路径。GitHub 上的反馈所有人可见。</p>
-      <div class="feedback-preview"></div>
+      <details class="feedback-preview"><summary>${ic('down', 14)}看看会发出什么</summary><div></div></details>
     </section>`,
     async (form: HTMLFormElement) => {
       try {
@@ -45,17 +45,15 @@ export async function feedbackDialog(kind: FeedbackKind = 'broken') {
   const form = $('dialog form') as HTMLFormElement;
   const log = $('#feedback-log') as HTMLInputElement;
   const caption = log.nextElementSibling as HTMLElement;
-  const preview = $('.feedback-preview') as HTMLElement;
+  const preview = $('.feedback-preview div') as HTMLElement;
   let request = 0;
   async function refresh() {
     const ask = ++request;
     const report = await window.desktop.feedback('report', current(form));
     if (ask !== request || !preview.isConnected) return;
-    log.disabled = !report.errors;
-    if (!report.errors) log.checked = false;
-    caption.textContent = report.errors
-      ? `附上最近 ${report.errors} 条出错记录`
-      : '最近没有出错记录';
+    // 没有出错记录就没有这个开关。
+    log.parentElement.hidden = !report.errors;
+    caption.textContent = `附上最近 ${report.errors} 条出错记录`;
     preview.replaceChildren(codeBlock(report.text, '复制反馈内容'));
   }
   form.addEventListener('change', () => void refresh());

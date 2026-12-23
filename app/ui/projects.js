@@ -137,6 +137,8 @@ async function writeDraft(automatic) {
     if (state.trial) return false;
     const p = state.p,
       revision = p.revision;
+    // 没改过的示例不记进最近的工程。
+    if (revision === state.sample) return true;
     await window.desktop.draft(envelope());
     if (state.p !== p || state.trial) return false;
     if (p.revision !== revision) return automatic ? false : writeDraft(false);

@@ -8,7 +8,6 @@ import type { layoutLibrary, Request } from '../native/layout-library.ts';
 import { esc, ic } from './dom.js';
 import { optionTags } from './choices.js';
 import { viewer } from './engineering-view.ts';
-import { editLayout } from './layout-editor.ts';
 import type { LayoutRule } from '../domain/layout-rule.ts';
 
 const sideNames = { east: '东', south: '南', west: '西', north: '北' };
@@ -24,6 +23,7 @@ type Project = Omit<CircuitProject, 'tracks'> & {
   buildSupport?: string;
 };
 type Snapshot = { spatial?: SpatialLayout; rule?: LayoutRule };
+const savedKey = 'saved:';
 type Tool = 'select' | 'place' | 'move' | 'connect';
 
 function nameOf(m: SpatialModule, index: number) {
@@ -56,10 +56,9 @@ export function editSpatialLayout(q: Project, opts: CircuitOptions, commit: (sna
   root.setAttribute('aria-labelledby', 'spatial-title');
   root.innerHTML = `
     <header class="spatial-row"><h2 id="spatial-title">布局库</h2><span class="fill"></span>
-      ${op('legacy', '兼容平面布局')}${op('close', '关闭', 'close')}</header>
+      ${op('close', '关闭', 'close')}</header>
     <section class="spatial-row spatial-library" aria-label="布局模板">
-      ${op('example', '预览跨层模板', 'layers')}${op('blank', '空白自建', 'plus')}
-      <select aria-label="本机布局" id="spatial-library"></select>
+      <select aria-label="布局" id="spatial-library"></select>${op('blank', '空白自建', 'plus')}
       <input aria-label="布局名称" id="spatial-name" placeholder="布局名称" maxlength="60">
       ${op('save', '保存到本机', 'save')}
     </section>
@@ -100,9 +99,11 @@ export function editSpatialLayout(q: Project, opts: CircuitOptions, commit: (sna
   const diagnostics = root.querySelector<HTMLElement>('.spatial-diagnostics');
   const guide = root.querySelector<HTMLElement>('.spatial-tool');
   const [canvas, overlay] = root.querySelectorAll('canvas');
-  let draft = structuredClone(q.buildSpatial ?? exampleSpatialLayout());
+  let draft = emptySpatialLayout();
+  // 自动布局和旧式平面布局只能看、能选用，不能在这里改。
+  let fixed = false, rule: LayoutRule;
   let library: ReturnType<typeof layoutLibrary> = { revision: '', entries: [] };
-  let savedName = '', selected = '', tool: Tool = 'select', importPiece: SpatialPiece;
+  let choice = '', savedName = '', selected = '', tool: Tool = 'select', importPiece: SpatialPiece;
   let armedPort: ReturnType<typeof spatialPorts>['outputs'][number];
   let checking = false, busy = false;
   let pickedByCell = new Map<string, string>();
@@ -124,7 +125,20 @@ export function editSpatialLayout(q: Project, opts: CircuitOptions, commit: (sna
     guide.textContent = toolLabels[next];
     button('place').setAttribute('aria-pressed', String(next === 'place'));
   }
+  function renderFixed() {
+    const plan = buildCircuit(q, { ...opts, spatial: null, ...(rule ? { rule } : {}) });
+    const failure = plan.issues.find(i => i.level === 'error');
+    pickedByCell.clear();
+    scene.set(plan.blocks, new Map());
+    if (plan.blocks.length) scene.fit();
+    scene.mark(undefined);
+    status.textContent = failure?.message ?? '';
+    button('apply').disabled = !rule || !!failure;
+    button('reset').disabled = !q.buildSpatial && !q.buildRule;
+  }
   function render(fit = false) {
+    root.classList.toggle('spatial-fixed', fixed);
+    if (fixed) return renderFixed();
     const active = current();
     const preview = composeSpatialLayout(draft, support, q.gameVersion);
     pickedByCell = new Map(preview.blocks.map((b, i) => [pointKey(b), preview.owners[i]]));
@@ -226,6 +240,7 @@ export function editSpatialLayout(q: Project, opts: CircuitOptions, commit: (sna
     update();
   }
   function useScene(hit?: string, p?: Point) {
+    if (fixed) return;
     const active = current();
     if (tool === 'connect') { if (hit) connect(hit); return; }
     if (tool === 'place' && p && make(p)) {
@@ -251,7 +266,9 @@ export function editSpatialLayout(q: Project, opts: CircuitOptions, commit: (sna
   }
   function refreshLibrary() {
     const local = library.entries.filter(entry => entry.spatial);
-    list.innerHTML = optionTags([['', '已保存的立体布局'], ...local.map(entry => [entry.name, entry.name])], savedName);
+    list.innerHTML = optionTags([['', '这首歌现在的样子'], ['example', '跨层模板'],
+      ...(choice === 'blank' ? [['blank', '空白自建']] : []),
+      ...library.entries.map(entry => [savedKey + entry.name, entry.name])], choice);
     pieces.clear();
     if (importPiece) pieces.set('imported', importPiece);
     for (const entry of local) for (const m of entry.spatial.modules) {
@@ -265,7 +282,28 @@ export function editSpatialLayout(q: Project, opts: CircuitOptions, commit: (sna
     library = await api(req);
     refreshLibrary();
   }
+  function show(flat?: LayoutRule) {
+    fixed = true;
+    rule = flat;
+    selected = '';
+    refreshLibrary();
+    setTool('select');
+    guide.textContent = '拖动旋转 · Shift 拖动平移 · 滚轮缩放';
+    render();
+  }
+  function choose(value: string) {
+    choice = value;
+    const entry = library.entries.find(e => savedKey + e.name === value);
+    if (value === 'blank') load(emptySpatialLayout());
+    else if (value === 'example') load(exampleSpatialLayout());
+    else if (entry?.spatial) load(entry.spatial, entry.name);
+    else if (entry) show(entry.rule);
+    else if (q.buildSpatial) load(q.buildSpatial);
+    else show();
+  }
   function load(layout: SpatialLayout, entryName = '') {
+    fixed = false;
+    rule = undefined;
     draft = structuredClone(layout);
     savedName = entryName;
     name.value = entryName;
@@ -288,10 +326,7 @@ export function editSpatialLayout(q: Project, opts: CircuitOptions, commit: (sna
   root.onchange = async event => {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
     const active = current();
-    if (target === list) {
-      const entry = library.entries.find(e => e.name === list.value);
-      if (entry?.spatial) load(entry.spatial, entry.name);
-    }
+    if (target === list) choose(list.value);
     if (target === select) {
       selected = target.value;
       render();
@@ -332,7 +367,7 @@ export function editSpatialLayout(q: Project, opts: CircuitOptions, commit: (sna
       setTool('select');
       return;
     }
-    if (event.target !== canvas) return;
+    if (event.target !== canvas || fixed) return;
     const delta = ({ ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], ArrowUp: [0, 0, -1],
       ArrowDown: [0, 0, 1], PageUp: [0, 1, 0], PageDown: [0, -1, 0] } as Record<string, [number, number, number]>)[event.key];
     if (delta) { event.preventDefault(); step(...delta); }
@@ -347,12 +382,7 @@ export function editSpatialLayout(q: Project, opts: CircuitOptions, commit: (sna
     const action = trigger.dataset.spatial, active = current();
     switch (action) {
       case 'close': root.close(); break;
-      case 'legacy':
-        root.close();
-        editLayout(q, opts, rule => commit({ rule }));
-        break;
-      case 'example': load(exampleSpatialLayout()); break;
-      case 'blank': load(emptySpatialLayout()); break;
+      case 'blank': choose('blank'); break;
       case 'fit': scene.fit(); break;
       case 'overhead': scene.overhead(); break;
       case 'place': setTool(tool === 'place' ? 'select' : 'place'); if (tool === 'place') canvas.focus(); break;
@@ -420,18 +450,17 @@ export function editSpatialLayout(q: Project, opts: CircuitOptions, commit: (sna
           else await request({ action: 'save', name: entered, spatial: draft });
           savedName = library.entries.find(e => e.name.toLowerCase() === entered.normalize('NFKC').toLowerCase())?.name ?? entered;
           name.value = savedName;
+          choice = savedKey + savedName;
           refreshLibrary();
-          status.textContent = '已保存本机快照。';
+          status.textContent = '已保存到本机。';
         } catch (error) { status.textContent = error.message; }
         finally { busy = false; }
         break;
       case 'check': checkScore(); break;
-      case 'apply': if (commit({ spatial: structuredClone(draft) })) root.close(); break;
+      case 'apply': if (commit(fixed ? { rule: structuredClone(rule) } : { spatial: structuredClone(draft) })) root.close(); break;
       case 'reset': if (commit({})) root.close(); break;
     }
   };
-  refreshLibrary();
-  setTool('select');
-  render(true);
+  choose('');
   request({ action: 'list' }).catch(error => { status.textContent = error.message; });
 }

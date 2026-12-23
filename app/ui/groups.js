@@ -1,12 +1,10 @@
 import { state } from './session.js';
-import { btn, ic, on, modal, esc, $, $$ } from './dom.js';
+import { btn, ic, on, esc, pop, promptText } from './dom.js';
 import { update } from './history.js';
 import { chooseTrack } from './workspace.js';
 
-// A blank score has an implicit group. In mixed projects ungrouped tracks
-// keep their original positions and never inherit a neighbouring group.
-export const groupName = (tr) => tr.group || (tr.aux ? '延音辅助' :
-  state.p.tracks.some(t=>t.group || t.aux) ? '' : '默认分组');
+// Ungrouped tracks keep their original positions and never inherit a neighbouring group.
+export const groupName = (tr) => tr.group || (tr.aux ? '延音辅助' : '');
 // Group visual rows without changing the stable track indexes used by the score and CLI.
 export function trackRows(header, row) {
   const groups = new Map(),
@@ -37,7 +35,7 @@ function groupHead(name, members) {
   const r = members[0],
     muted = members.every((i) => state.p.tracks[i].mute);
   return (
-    '<div class="rail group-rail">' +
+    '<div class="rail group-rail" data-group="' + r + '">' +
     btn(
       { 'data-a': 'fold:' + r, 'aria-expanded': !state.folded.has(name) },
       ic(state.folded.has(name) ? 'down' : 'up', 14) +
@@ -49,9 +47,8 @@ function groupHead(name, members) {
       name + ' · 折叠或展开',
       state.folded.has(name) ? 'fold' : '',
     ) +
-    btn({'data-a':'groupplus:'+r,'aria-haspopup':'menu'},ic('plus',16),'添加音轨或在下方新建分组','icon-btn',!!state.trial) +
     btn('groupmute:' + r, 'M', '整组静音', on(muted), false, muted, '整组静音') +
-    btn('groupedit:' + r, ic('more'), '编辑分组') +
+    btn({ 'data-a': 'groupoptions:' + r, 'aria-haspopup': 'menu' }, ic('more'), '分组选项', '', !!state.trial) +
     '</div>'
   );
 }
@@ -72,66 +69,47 @@ export function muteGroup(r) {
     muted = members.every((tr) => tr.mute);
   update('整组静音', () => members.forEach((tr) => (tr.mute = !muted)));
 }
-export function groupDialog(r) {
-  const tracks = state.p.tracks,
-    old = r === undefined ? '' : groupName(tracks[r]);
-  const rows = tracks
-    .map((t, i) => {
-      const name = groupName(t),
-        checked = old ? name === old : i === state.focus;
-      return (
-        '<label class="choice-row"><input type="checkbox" value="' +
-        i +
-        '" ' +
-        (checked ? 'checked' : '') +
-        '><span>' +
-        esc(t.name) +
-        '</span><small>' +
-        esc(name) +
-        '</small></label>'
-      );
-    })
-    .join('');
-  function assign(name, ids) {
-    update(old ? '修改分组' : '新建分组', () => {
-      tracks.forEach((t, i) => {
-        if (ids.has(i)) {
-          delete t.aux;
-          t.group = name;
-        } else if (old && groupName(t) === old) {
-          delete t.aux;
-          delete t.group;
-        }
-      });
-      state.folded.delete(old);
-      state.folded.delete(name);
-    });
-  }
-  modal(
-    old ? '编辑分组' : '新建分组',
-    '<input required id="group-name" placeholder="分组名称" maxlength="40" value="' +
-      esc(old) +
-      '"><p>选择成员，已分组的音轨会移入新组。</p><div class="members">' +
-      rows +
-      '</div>',
-    () => {
-      const name = $('#group-name').value.trim();
-      if (!name) throw Error('请输入分组名称');
-      if (name !== old && tracks.some((t) => groupName(t) === name)) throw Error('分组名称已存在');
-      const ids = new Set($$('.members input:checked').map((e) => Number(e.value)));
-      if (!ids.size) throw Error('请至少选择一条音轨');
-      assign(name, ids);
-    },
-    old ? '保存分组' : '创建分组',
-  );
-  if (old) {
-    $('.dfoot').insertAdjacentHTML(
-      'afterbegin',
-      '<button type="button" id="ungroup">解散分组</button>',
-    );
-    $('#ungroup').onclick = () => {
-      assign('', new Set());
-      $('dialog').close();
-    };
-  }
+/** 移进一组。名字为空就移出来。 */
+export function moveToGroup(r, name) {
+  update(name ? '移到「' + name + '」' : '移出分组', () => {
+    const tr = state.p.tracks[r];
+    delete tr.aux;
+    if (name) tr.group = name;
+    else delete tr.group;
+    state.folded.delete(name);
+  });
+}
+const taken = (name) => state.p.tracks.some((t) => groupName(t) === name);
+/** 用当前这条轨开一个新组，别的轨再拖进来。 */
+export function newGroup(r) {
+  let n = 1;
+  while (taken('分组 ' + n)) n++;
+  promptText('新建分组', '分组 ' + n, (name) => {
+    if (taken(name)) throw Error('已经有这个分组了');
+    moveToGroup(r, name);
+  });
+}
+export function groupMenu(r, trigger) {
+  const { x, bottom } = trigger.getBoundingClientRect();
+  pop(x, bottom, [['groupname:' + r, '重命名分组'], ['ungroup:' + r, '解散分组']], trigger);
+}
+export function renameGroup(r) {
+  const old = groupName(state.p.tracks[r]);
+  promptText('分组名称', old, (name) => {
+    if (name === old) return;
+    if (taken(name)) throw Error('已经有这个分组了');
+    regroup('重命名分组', old, name);
+  });
+}
+export const ungroup = (r) => regroup('解散分组', groupName(state.p.tracks[r]), '');
+function regroup(label, old, name) {
+  const members = state.p.tracks.filter((t) => groupName(t) === old);
+  update(label, () => {
+    for (const t of members) {
+      delete t.aux;
+      if (name) t.group = name;
+      else delete t.group;
+    }
+    if (state.folded.delete(old) && name) state.folded.add(name);
+  });
 }

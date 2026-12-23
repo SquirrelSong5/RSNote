@@ -1,6 +1,7 @@
 import { selectRail, visibleTrack } from './roll-tracks.ts';
 import { rangeLock } from './roll-pitch.ts';
 import { pop } from './dom.js';
+import { groupName } from './groups.js';
 import { state } from './session.js';
 import { chooseTrack, render } from './workspace.js';
 
@@ -11,6 +12,8 @@ export function trackMenu(r: number, anchor: HTMLElement) {
   render();
   // Rendering replaces the rail, so Escape needs the new button.
   const locked = rangeLock();
+  const mine = groupName(state.p.tracks[r]);
+  const groups = state.p.tracks.filter((t, i, all) => groupName(t) && all.findIndex((o) => groupName(o) === groupName(t)) === i);
   const trigger = document.querySelector<HTMLElement>(
     anchor.matches('.rail') ? `#trackList [data-r="${r}"] .rail` : `#trackList [data-a="${action}"]`,
   );
@@ -25,6 +28,9 @@ export function trackMenu(r: number, anchor: HTMLElement) {
       ...(state.writing && locked !== undefined ? [['rollRange', '只写原版音域', '', false, locked]] : []),
       null,
       ['group', '新建分组…'],
+      // 拖轨头也能换组，这里给键盘用。
+      ...groups.filter((t) => groupName(t) !== mine).map((t) => ['togroup:' + state.p.tracks.indexOf(t), '移到「' + groupName(t) + '」']),
+      ...(mine ? [['togroup', '移出分组']] : []),
       ['droptrack', '删除音轨', '', state.p.tracks.length === 1],
     ],
     trigger,

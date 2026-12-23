@@ -136,7 +136,7 @@ function referenceRow(lines) {
   return (
     '<div class="tr lane reference">' +
     referenceHead() +
-    '<div class="strip wave" id="refwave" data-tip="单击定位 · 左右拖动对齐原曲 · 右键更换原曲或分离声部">' +
+    '<div class="strip wave" id="refwave" data-tip="左右拖动对齐原曲">' +
     '<i class="reference-span" aria-hidden="true" style="' +
     bar(state.p.shift, audioRef.duration * 10) +
     '"></i>' +
@@ -207,7 +207,7 @@ function axis() {
     listHeader() +
     '</div><div class="strip" id="ruler" data-tip="拖动选一段 · 右键添加标记"></div></div>' +
     (state.p.marks.length
-      ? '<div class="tr" role="group" aria-label="标记" data-tip="双击空白处添加标记">' + metadata('标记', state.p.marks.length) + '<div class="strip labels">' +
+      ? '<div class="tr" role="group" aria-label="标记" data-tip="双击空白处添加标记">' + metadata('标记') + '<div class="strip labels">' +
         lines +
         eventLabels('flag', width) +
         selBox() +
@@ -215,7 +215,7 @@ function axis() {
       : '') +
     (!state.collapsed && state.p.ref ? referenceRow(lines) : '') +
     (!state.collapsed && state.p.lyrics.length
-      ? '<div class="tr" role="group" aria-label="同步歌词">' + metadata('同步歌词', state.p.lyrics.length) + '<div class="strip labels">' +
+      ? '<div class="tr" role="group" aria-label="歌词">' + metadata('歌词') + '<div class="strip labels">' +
         '<i class="reference-span" aria-hidden="true" style="' +
         bar(state.p.lyrics[0][0], state.p.lyrics.at(-1)[0] + 50 - state.p.lyrics[0][0]) +
         '"></i>' +

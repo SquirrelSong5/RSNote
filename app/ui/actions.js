@@ -1,4 +1,6 @@
-import {toggleOverview,addMenu,newGroup,addTo,newMark} from './track-controls.ts';
+import { addMenu, newMark, toggleOverview } from './track-controls.ts';
+import { addTrackDialog } from './picker.js';
+import './group-drag.ts';
 import { toggleVisibility } from './roll-tracks.ts';
 import { effectsLaneShown, toggleEffectsLane } from './show-lanes.ts';
 import { buildDetailsReady, buildDetailsShown, toggleBuildDetails } from './build-details.ts';
@@ -9,7 +11,7 @@ import { trackMenu, trackMenuKey } from './track-menu.ts';
 import { aboutDialog, shortcutsDialog } from './help.ts';
 import { feedbackDialog } from './feedback.ts';
 import { editKey } from './edit-keys.ts';
-import { groupDialog, muteGroup, toggleGroup } from './groups.js';
+import { groupMenu, groupName, moveToGroup, muteGroup, newGroup, renameGroup, toggleGroup, ungroup } from './groups.js';
 import { settings, locateProject } from './preferences.js';
 import { D } from './media.js';
 import { versionDialog } from './versions.js';
@@ -26,7 +28,7 @@ import { loadBank, pause, playing, toggle, refreshAudio, mix, preview, seek } fr
 import { exportDlg, importFile } from './files.js';
 import { update, undo, timelineLength as length, curr } from './history.js';
 import { scale } from './timeline.js';
-import { blank, clamp } from '../domain/score.js';
+import { blank, clamp, uid } from '../domain/score.js';
 import { createProject, enter, recover, home, save, autosave } from './projects.js';
 import { sampleProject } from '../domain/sample.js';
 import { state } from './session.js';
@@ -148,9 +150,8 @@ function act(action, el) {
   if(state.gallery&&state.writing&&['brush','pencil','pointer','del','dup','split','rollRange'].includes(a))return tip('先选择音轨')
   switch (a) {
     case 'overview':return toggleOverview();
-    case 'groupplus':return addMenu(r,el);
-    case 'inGroup':return addTo(r);
-    case 'below':return newGroup(r);
+    case 'add': return addMenu(el);
+    case 'addtrack': return addTrackDialog();
     case 'visibility':
       return toggleVisibility(r);
     case 'rollRange':
@@ -176,7 +177,7 @@ function act(action, el) {
     case 'samples':
       return import('./samples.ts').then((m) => m.samplesDialog());
     case 'cues':
-      return import('./cues.ts').then((m) => m.cuesDialog(r, b === 'effect' ? 'effect' : 'vocal'));
+      return import('./cues.ts').then((m) => m.addCue());
     case 'community':
       return import('./community.ts').then((m) => m.communityDialog());
     case 'game':
@@ -195,7 +196,10 @@ function act(action, el) {
     case 'sample': {
       const z = clamp(Math.floor((innerWidth - 310) / 120), 7, 24);
       // Same game sound setting as a new project, so the sample never opens on the legacy setting.
-      return enter({ ...sampleProject(), gameVersion: '26.1.2', buildSoundScheme: 'auto' }, { z });
+      const q = { ...sampleProject(), gameVersion: '26.1.2', buildSoundScheme: 'auto' };
+      q.revision = uid();
+      state.sample = q.revision;
+      return enter(q, { z });
     }
     case 'recent':
       return recover(b);
@@ -203,11 +207,12 @@ function act(action, el) {
       return home();
     case 'open':
     case 'import':
+    case 'reference':
       $('#file').value = '';
-      $('#file').multiple = a === 'import';
+      $('#file').multiple = a !== 'open';
       $('#file').oncancel = (e) => (e.target.multiple = false);
       $('#file').accept =
-        a === 'open' ? '.rsn,.rsn.bak' : 'audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac,.opus,.webm,.mid,.midi,.nbs,.lrc';
+        a === 'open' ? '.rsn,.rsn.bak' : 'audio/*,.mp3,.wav,.flac,.ogg,.m4a,.aac,.opus,.webm,.lrc' + (a === 'import' ? ',.mid,.midi,.nbs' : '');
       return $('#file').click();
     case 'menu':
       return menus(r, el);
@@ -261,17 +266,20 @@ function act(action, el) {
       break;
     case 'tempo':
       return modal(
-        '速度与拍号',
+        '速度和拍号',
         '<label>每分钟拍数<input type="number" id="bpm" min="20" max="350" required value="' +
           state.p.bpm +
-          '"></label><label>每小节拍数（四分音符）<input type="number" id="meter" min="2" max="8" required value="' +
-          state.p.meter +
-          '"></label><p>改变网格不移动已写入的音符。</p>',
-        () =>
+          '"></label><div class="btn-row">拍号<div class="segmented" role="group" aria-label="拍号">' +
+          // 旧工程可能是别的拍号，多列一个，不改掉它。
+          [...new Set([3, 4, state.p.meter])].sort()
+            .map((n) => '<label><input type="radio" name="meter" value="' + n + '"' + (n === state.p.meter ? ' checked' : '') + '>' + n + '/4</label>')
+            .join('') +
+          '</div></div>',
+        (form) =>
           update('调整节拍', () => {
             state.beat = true;
             state.p.bpm = +$('#bpm').value;
-            state.p.meter = +$('#meter').value;
+            state.p.meter = +form.elements.meter.value;
           }),
       );
     case 'origin':
@@ -294,14 +302,6 @@ function act(action, el) {
     case 'collapse':
       state.collapsed = !state.collapsed;
       break;
-    case 'shift':
-      return modal(
-        '对齐原曲',
-        '<label>起点偏移 · 红石刻<input id="offset" required type="number" value="' +
-          state.p.shift +
-          '"></label><p>负值提前，正值推迟。也可以直接左右拖动波形。</p>',
-        () => update('对齐原曲', () => (state.p.shift = +$('#offset').value)),
-      );
     case 'lyric': {
       const a = Math.round(state.p.lyrics[r][0]),
         b = Math.round(state.p.lyrics[r + 1]?.[0] ?? a + 50);
@@ -322,12 +322,16 @@ function act(action, el) {
       state.sel = [];
       prepareZoom(true);
       break;
-    case 'reference':
-      return import('./reference.ts').then((m) => m.referenceDialog());
     case 'group':
-      return groupDialog();
-    case 'groupedit':
-      return groupDialog(r);
+      return newGroup(state.focus);
+    case 'togroup':
+      return moveToGroup(state.focus, b === undefined ? '' : groupName(state.p.tracks[r]));
+    case 'groupoptions':
+      return groupMenu(r, el);
+    case 'groupname':
+      return renameGroup(r);
+    case 'ungroup':
+      return ungroup(r);
     case 'fold':
       toggleGroup(r);
       break;

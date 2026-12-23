@@ -62,8 +62,8 @@
 .track-summary>span{font-size:12px;color:var(--fg)}
 .track-summary small{font:11px var(--mono);color:var(--lo);margin-left:5px}
 #studio .track-summary button{height:26px;width:28px;justify-content:center;padding:0;color:var(--lo);}
+#studio .track-summary button:first-of-type{margin-left:auto}
 #studio .track-summary button:is(:hover,.on){background:var(--onbg);color:var(--fg)}
-#studio #trackList .group-rail button[data-a^="groupplus"]{width:26px;padding:0;justify-content:center;flex:none}
 #studio:not(.overview-mode) #trackList .tr.lane:not(.focused) :is(.instrument,.rail .name b){filter:grayscale(1)}
 #studio:not(.overview-mode) #trackList .tr.lane:not(.focused) .rail .instrument{opacity:.63}
 #studio.overview-mode #trackList .tr.lane .rail{box-shadow:inset 4px 0 var(--tc)}
@@ -78,3 +78,8 @@
 #studio #trackList .tr.aux .group-rail:is(:hover,:focus-within){background:var(--surface)}
 #studio #trackList .tr.aux .group-rail button:first-child:hover{background:transparent;color:var(--active)}
 #studio #trackList .tr.aux .group-rail button:not(:first-child):not(.on):hover{background:var(--onbg);color:var(--fg)}
+
+.group-dragging, .group-dragging *{cursor:grabbing!important}
+/* 组里的轨往里缩一点，看得出组到哪里结束。 */
+:root #studio #trackList .trackRows .tr.lane.grouped .rail{padding-left:20px}
+#studio #trackList .tr.group-target .rail{background:var(--onbg)}
