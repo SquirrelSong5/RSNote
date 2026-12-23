@@ -9,8 +9,8 @@ import type { Sample } from '../domain/samples.ts';
 import { encodeMono } from '../native/samples.ts';
 import { Drafts } from '../native/storage.js';
 import { compile } from '../scripts/compile.ts';
-import { icons } from '../ui/icons.ts';
 import { launchElectron, structureAdvanced } from './headless.ts';
+import { grabEdge } from './roll-helpers.ts';
 
 mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/recording-editor-'));
@@ -62,45 +62,6 @@ try {
   page.on('dialog', async dialog => { errors.push(dialog.message()); await dialog.dismiss(); });
   page.setDefaultTimeout(6000);
   const shot = (name: string) => page.screenshot({ path: join(dir, name + '.png'), animations: 'disabled' });
-  async function checkRecordingDisclosure(selector: string, details: RegExp, screenshot: string) {
-    assert.equal(await page.locator(`${selector} details, ${selector} summary`).count(), 0);
-    const group = page.locator(selector).first();
-    await group.waitFor();
-    const button = group.getByRole('button', { name: '录音详情' });
-    const svg = button.locator('svg');
-    const panel = group.locator('.control-fold');
-    assert.equal(await button.evaluate(el => el.textContent.trim()), '录音详情');
-    assert.equal(await svg.getAttribute('fill'), 'none');
-    assert.equal(await svg.getAttribute('stroke'), 'currentColor');
-    assert.equal(await svg.locator('path').getAttribute('d'), icons.down);
-    assert.equal(await button.getAttribute('aria-controls'), await panel.getAttribute('id'));
-    assert.equal(await button.getAttribute('aria-expanded'), 'false');
-    assert.ok(await panel.evaluate(el => (el as HTMLElement).inert));
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    assert.ok(await panel.evaluate(el => parseFloat(getComputedStyle(el).transitionDuration) > 0));
-    assert.ok(await svg.evaluate(el => parseFloat(getComputedStyle(el).transitionDuration) > 0));
-    await button.press('Space');
-    assert.equal(await button.getAttribute('aria-expanded'), 'true');
-    assert.ok(await button.evaluate(el => el === document.activeElement && el.matches(':focus-visible')));
-    assert.equal(await panel.evaluate(el => (el as HTMLElement).inert), false);
-    await panel.locator('small').filter({ hasText: details }).waitFor();
-    await shot(screenshot + '-expanded');
-    const layout = await panel.locator('small').evaluate(el => ({
-      lines: el.getClientRects().length,
-      fits: el.parentElement.scrollWidth <= el.parentElement.clientWidth,
-    }));
-    assert.ok(layout.fits);
-    if (screenshot !== 'editor-narrow') assert.ok(layout.lines > 1);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    assert.equal(await panel.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
-    assert.equal(await svg.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
-    await button.press('Enter');
-    assert.equal(await button.getAttribute('aria-expanded'), 'false');
-    assert.ok(await panel.evaluate(el => (el as HTMLElement).inert));
-    assert.ok(await button.evaluate(el => el === document.activeElement));
-    await shot(screenshot);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-  }
   await page.setViewportSize({ width: 800, height: 720 });
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
   const click = (id: string) => page.click('[data-a="' + id + '"]');
@@ -109,59 +70,39 @@ try {
     const entry = './session.js';
     return (await import(entry)).state.p.tracks[0].clips[0].ns.map(({ articulation, a }) => [articulation ?? null, a]);
   });
-  const selection = async () => page.evaluate(async ids => {
+  const selection = async (ids = written.map(n => n.id)) => page.evaluate(async ids => {
     const session = './session.js', workspace = './workspace.js';
     (await import(session)).state.selected = ids;
     (await import(workspace)).render();
-  }, written.map(n => n.id));
+  }, ids);
+  // 界面不再选录音层：旧工程和命令行写入的奏法照样保留、撤销和导出。
+  const articulate = (value?: string) => page.evaluate(async value => {
+    const history = './history.js', session = './session.js';
+    const { state } = await import(session);
+    (await import(history)).update('奏法测试夹具', () => {
+      for (const n of state.p.tracks[0].clips[0].ns) {
+        n.a = .5;
+        if (value) n.articulation = value;
+        else delete n.articulation;
+      }
+    });
+  }, value);
   await selection();
-  await click('recording');
-  assert.match(await page.innerText('#recording-status'), /2 缺样/);
-  for (const [label, value] of [
-    ['拨弦', 'pizz'], ['拨弦', 'pizzicato'], ['断奏', 'staccato'],
-    ['持续音', 'sustain'], ['custom breath', 'custom breath'],
-  ]) {
-    assert.equal(await page.textContent(`#recording-articulation option[value="layer:${value}"]`), label);
-    await page.selectOption('#recording-articulation', 'layer:' + value);
-    await page.fill('#recording-velocity', '50');
-    assert.match(await page.innerText('#recording-results'), new RegExp('原样 · ' + label));
-  }
-  await page.selectOption('#recording-articulation', 'layer:pizz');
-  await page.fill('#recording-velocity', '50');
-  assert.match(await page.innerText('#recording-status'), /2 原样/);
-  assert.match(await page.innerText('#recording-results'), /原样 · 拨弦 · 谱面自然尾音 · 录音 800 毫秒 · 音尾越过同轨下一起音 400 毫秒/);
-  assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight]), [800, 720]);
-  await checkRecordingDisclosure('#recording-results .disclosure', /fixture\.ogg.*测试来源/s, 'editor-narrow');
-  await page.locator('#recording-results [data-preview]').first().click();
-  await page.click('dialog [type=submit]');
+  assert.equal(await page.locator('footer [data-a=recording]').count(), 0);
+  await articulate('pizz');
   assert.deepEqual(await score(), [['pizz', .5], ['pizz', .5]]);
   await page.keyboard.press('Control+z');
   assert.deepEqual(await score(), written.map(n => [null, n.a]));
   await page.keyboard.press('Control+Shift+z');
   assert.deepEqual(await score(), [['pizz', .5], ['pizz', .5]]);
-  const tile = page.locator('[data-n="' + written[0].id + '"]');
-  await tile.scrollIntoViewIfNeeded();
-  await tile.hover();
-  const edge = await tile.locator('.durationEdge').boundingBox();
-  const { x, y } = { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 };
-  await page.mouse.move(x, y);
-  await page.mouse.down();
+  await selection([]);
+  const { x, y } = await grabEdge(page, written[0].id);
   await page.mouse.move(x + 32, y, { steps: 4 });
   await page.mouse.up();
   assert.deepEqual(await page.evaluate(async () => {
     const path = './session.js';
     return (await import(path)).state.p.tracks[0].clips[0].ns[0].tail;
   }), { kind: 'recording', ticks: 3 });
-  await click('recording');
-  assert.match(await page.innerText('dialog[open] #recording-results'), /原样 · 拨弦 · 谱面 300 毫秒 · 录音 400 毫秒/);
-  await page.setViewportSize({ width: 600, height: 720 });
-  const timedDetails = /timed\.ogg.*适用谱面 300 毫秒/s;
-  await checkRecordingDisclosure('#recording-results .disclosure', timedDetails, 'editor-timed-selection');
-  await page.keyboard.press('Escape');
-  await page.setViewportSize({ width: 800, height: 720 });
-  await click('duration');
-  await checkRecordingDisclosure('#duration-recording-details', timedDetails, 'editor-duration');
-  await page.keyboard.press('Escape');
   await page.keyboard.press('Control+z');
 
   await click('engineering');
@@ -220,9 +161,7 @@ try {
   assert.equal(reopened.buildSoundMode, 'recordings');
   assert.deepEqual(reopened.tracks[0].clips[0].ns.map(n => [n.articulation, n.a]), [['pizz', .5], ['pizz', .5]]);
   await selection();
-  await click('recording');
-  await page.selectOption('#recording-articulation', 'auto');
-  await page.click('dialog [type=submit]');
+  await articulate();
   assert.deepEqual(await score(), [[null, .5], [null, .5]]);
 
   await page.evaluate(async extra => {

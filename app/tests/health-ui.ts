@@ -52,6 +52,7 @@ try {
   const click = (action: string) => page.click(`[data-a="${action}"]`);
   const shot = (name: string) => page.screenshot({ path: join(dir, `${name}.png`), animations: 'disabled' });
   const open = async () => {
+    await click('menu:4');
     await click('adapt:health');
     await page.waitForSelector('dialog[open]');
   };
@@ -119,7 +120,7 @@ try {
   assert.deepEqual([located.cursor, located.focus, located.history, located.project], [9, 0, 0, original.project]);
   assert.deepEqual(located.selected, [melody[3].id, melody[2].id]);
   assert.ok(await visibleNotes(located.selected));
-  assert.ok(await page.locator('[data-a="adapt:health"]').evaluate(el => el === document.activeElement));
+  assert.ok(await page.locator('#menus [data-a="menu:4"]').evaluate(el => el === document.activeElement));
   await shot('located-leap');
 
   for (const theme of ['dark', 'light']) {

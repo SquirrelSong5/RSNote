@@ -8,7 +8,7 @@ import { Drafts } from '../native/storage.js';
 mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/layout-'));
 console.log('工作区验收', dir);
-writeFileSync(join(dir, 'preferences.json'), JSON.stringify({ directory: dir, auto: false }));
+writeFileSync(join(dir, 'preferences.json'), JSON.stringify({ directory: dir, auto: false, railWidth: 340 }));
 const drafts = new Drafts(join(dir, 'drafts'));
 const file = join(dir, 'manual.rsn');
 
@@ -138,10 +138,10 @@ try {
       }
       const viewport = area === '#grid' ? rect('#lower') : field;
       near('工作区顶部', viewport.top, rect('#axis').bottom);
-      near('工作区底部', viewport.bottom, rect('#overview').top);
-      near('侧栏底部', rect('.trackRows').bottom, viewport.bottom);
+      near('总览底部', rect('#overview').bottom, rect('#axis').top);
+      near('工作区底部', viewport.bottom, rect(area === '#grid' ? '#velocity' : 'footer').top);
+      near('侧栏底部', rect('.trackRows').bottom, rect('footer').top);
       near('播放头底部', rect(area + ' .headLine').bottom, field.bottom);
-      near('导航底部', rect('#overview').bottom, rect('footer').top);
       near('页脚', rect('footer').bottom, innerHeight);
       near('导航起点', rect('#navigator').left, ruler.left);
       near('编辑区左侧', field.left, ruler.left);
@@ -187,15 +187,17 @@ try {
         side: [rail.left, rail.top, ruler.left, ruler.right, ruler.top],
         x: x + 80,
         y: viewport.top + 10,
-        color: getComputedStyle(document.querySelector(area === '#grid' ? area : '.laneInner'))
-          .backgroundColor,
+        // 卷帘画在画布上，取左上角的底色。
+        color: area === '#grid'
+          ? document.querySelector<HTMLCanvasElement>('#roll-canvas').getContext('2d').getImageData(3, 3, 1, 1).data.join()
+          : getComputedStyle(document.querySelector('.laneInner')).backgroundColor,
       };
     }, area);
     for (const issue of new Set(layout.issues))
       errors.push(page.viewportSize().width + area + ' ' + issue);
     await page.mouse.move(layout.x, layout.y);
     const hover = page.locator('footer #hover');
-    assert.match(await hover.innerText(), /00:03\.0\s*·\s*30 刻/);
+    assert.match(await hover.innerText(), /00:03\.0(　| · )30 刻/);
     assert.ok(await hover.isVisible());
     await shot(page.viewportSize().width + '-' + area.slice(1));
     await page.mouse.move(10, 10);
@@ -272,8 +274,10 @@ try {
       const ticks = Array.from(document.querySelectorAll('#ruler span'));
       const tickX = (label: string) =>
         ticks.find((el) => el.textContent === label).getBoundingClientRect().left;
-      const tile = (t: number) =>
-        document.querySelector('#grid [data-tick="' + t + '"]').getBoundingClientRect();
+      const path = './roll-notes.js';
+      const { noteRows, partBox } = await import(path);
+      const own = noteRows().flatMap((row) => row.own);
+      const tile = (t: number) => partBox(own.find((part) => part.note.t === t));
       return {
         value: document.querySelector<HTMLInputElement>('#zoom').valueAsNumber,
         ruler: (tickX('00:03.0') - tickX('00:02.0')) / 10,

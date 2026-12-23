@@ -79,7 +79,7 @@ async function session(reopen: boolean) {
   }
   writeFileSync(
     join(profile, 'preferences.json'),
-    JSON.stringify({ auto: false, directory: profile }),
+    JSON.stringify({ auto: false, directory: profile, railWidth: 340 }),
   );
   const app = await launchElectron({ source: dir, profile });
   try {

@@ -1,5 +1,5 @@
 // 轨头可拖宽：最窄是默认宽度，最宽是窗口一半；窗口变小时收回；写音和编排共用；重开后还在。
-// 时间轴、特效轨、标记行、键盘区和底部全曲条跟着 --rail 走，拖动中保持对齐。
+// 时间轴、特效轨、标记行、键盘区和顶部全曲条跟着 --rail 走，拖动中保持对齐。
 // 隐藏离屏静音 Electron、临时配置和合成工程。用法：在 app 下 npm run compile 后 node tests/rail-width-ui.ts
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -85,13 +85,13 @@ try {
   await page.locator('#workspace .effects').waitFor();
 
   let l = await layout(page);
-  assert.equal(l.min, 310);
+  assert.equal(l.min, 236);
   assert.equal(l.max, 720);
   assert.equal(l.cursor, 'col-resize');
   assert.ok(l.effects && l.marks);
-  aligned(l, 310, false);
+  aligned(l, 236, false);
   await page.hover('#rail-resize');
-  await shot('01-最窄-310');
+  await shot('01-最窄-236');
 
   // 拖动中每一步都对齐。
   const handle = await page.locator('#rail-resize').boundingBox();
@@ -101,24 +101,24 @@ try {
   await page.mouse.down();
   for (const dx of [40, 120, 205]) {
     await page.mouse.move(x0 + dx, y);
-    await page.waitForFunction((w) => document.querySelector('#rail-resize')!.getAttribute('aria-valuenow') === String(w), 310 + dx);
+    await page.waitForFunction((w) => document.querySelector('#rail-resize')!.getAttribute('aria-valuenow') === String(w), 236 + dx);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    aligned(await layout(page), 310 + dx, false);
+    aligned(await layout(page), 236 + dx, false);
   }
   await page.mouse.up();
   await page.waitForFunction(() => document.querySelector('#rail-resize')!.matches(':not(.dragging)'));
-  await page.waitForFunction(async () => (await window.desktop.preferences('get')).railWidth === 515);
-  assert.equal(prefs().railWidth, 515);
+  await page.waitForFunction(async () => (await window.desktop.preferences('get')).railWidth === 441);
+  assert.equal(prefs().railWidth, 441);
   assert.equal(await page.locator('#trackList .name b').first().evaluate((el) => el.scrollWidth <= el.clientWidth), true, '加宽后长轨名完整');
-  await shot('02-中间-515');
+  await shot('02-中间-441');
 
   // 写音页共用同一宽度。
   await click('write');
   await page.locator('#workspace .keyboard').first().waitFor();
-  aligned(await layout(page), 515, true);
-  await shot('03-写音-515');
+  aligned(await layout(page), 441, true);
+  await shot('03-写音-441');
   await click('arrange');
-  await page.locator('#workspace .keyboard').first().waitFor({ state: 'detached' });
+  await page.locator('#workspace .keyboard').first().waitFor({ state: 'hidden' });
 
   // 拖过头停在窗口一半；拖回过头停在默认宽度，并记为默认。
   await page.mouse.move(x0 + 205, y);
@@ -145,25 +145,25 @@ try {
   await page.keyboard.press('ArrowLeft');
   aligned(await layout(page), 710, false);
   await page.keyboard.press('Home');
-  aligned(await layout(page), 310, false);
+  aligned(await layout(page), 236, false);
   await page.waitForFunction(async () => (await window.desktop.preferences('get')).railWidth === null);
   assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--rail')), '');
   await page.keyboard.press('End');
   aligned(await layout(page), 720, false);
 
   // 拖到默认宽度以下停在默认宽度；双击不改宽度。
-  await page.mouse.move(x0 + 410, y);
+  await page.mouse.move(x0 + 484, y);
   await page.mouse.down();
   await page.mouse.move(x0 - 200, y);
   await page.mouse.up();
-  aligned(await layout(page), 310, false);
+  aligned(await layout(page), 236, false);
   await page.mouse.move(x0, y);
   await page.mouse.down();
   await page.mouse.move(x0 + 90, y);
   await page.mouse.up();
-  await page.waitForFunction(async () => (await window.desktop.preferences('get')).railWidth === 400);
+  await page.waitForFunction(async () => (await window.desktop.preferences('get')).railWidth === 326);
   await page.dblclick('#rail-resize');
-  aligned(await layout(page), 400, false);
+  aligned(await layout(page), 326, false);
   assert.deepEqual(errors, []);
 } finally {
   await app.close();
@@ -178,8 +178,8 @@ try {
   await page.locator('#entries [data-a=open]').waitFor();
   await page.setInputFiles('#file', file);
   await page.waitForSelector('#ruler');
-  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--rail').trim() === '400px');
-  aligned(await layout(page), 400, false);
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--rail').trim() === '326px');
+  aligned(await layout(page), 326, false);
   console.log('rail width ui ok');
 } finally {
   await again.close();

@@ -1,4 +1,5 @@
 import { launchElectron } from './headless.ts';
+import { noteBox } from './roll-helpers.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { resolve,join } from 'node:path';
@@ -11,7 +12,7 @@ import { pcm } from '../cli/audio.js';
 mkdirSync('test-output',{recursive:true});
 const dir=mkdtempSync(resolve('test-output/base-map-'));
 console.log(dir);
-writeFileSync(join(dir,'preferences.json'),JSON.stringify({directory:dir,auto:false}));
+writeFileSync(join(dir,'preferences.json'),JSON.stringify({directory:dir,auto:false,railWidth:340}));
 const drafts=new Drafts(join(dir,'drafts'));
 const project={...blank(),name:'远近的琴声',gameVersion:'26.1.2',revision:uid(),buildRange:'extended' as const};
 const lead=track('钢琴和弦',1),other=track('保留的音色',0);
@@ -48,12 +49,17 @@ try{
   return (await import(session)).state.p;
  });
  async function hit(id: string) {
-  await tile(id).scrollIntoViewIfNeeded();
-  const rect = await tile(id).boundingBox();
+  const at = await noteBox(p, id);
+  assert.ok(at);
+  await p.locator('#lower').evaluate((lower, y) => {
+   const view = lower.getBoundingClientRect();
+   if (y < view.top + 20 || y > view.bottom - 20) lower.scrollTop += y - view.top - view.height / 2;
+  }, at.y);
+  const rect = await noteBox(p, id);
   assert.ok(rect);
   const point = { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
   await p.mouse.move(point.x, point.y);
-  return tile(id).evaluate(async (note, point) => {
+  return p.evaluate(async (point) => {
    const session = './session.js';
    const { state } = await import(session);
    const lower = document.querySelector('#lower')!;
@@ -71,7 +77,6 @@ try{
     targetClass: target?.className,
     targetNote: target?.closest<HTMLElement>('[data-n]')?.dataset.n ?? null,
     targetInGrid: !!target?.closest('#grid'),
-    tilePointerEvents: getComputedStyle(note).pointerEvents,
     hintPointerEvents: getComputedStyle(hint).pointerEvents,
     hintOpen: hint.matches(':popover-open'),
    };
@@ -117,7 +122,6 @@ try{
  assert.equal(readonly.insideRoll, true);
  assert.equal(readonly.targetInGrid, true);
  assert.equal(readonly.targetNote, null);
- assert.equal(readonly.tilePointerEvents, 'none');
  assert.equal(readonly.hintPointerEvents, 'none');
  assert.equal(readonly.hintOpen, false);
  const prior = await projectSnapshot();
@@ -132,7 +136,6 @@ try{
  assert.equal(editable.focus, 1);
  assert.equal(editable.zoom, readonly.zoom);
  assert.equal(editable.insideRoll, true);
- assert.equal(editable.tilePointerEvents, 'auto');
  assert.equal(editable.targetNote, otherId);
  assert.equal(editable.hintOpen, false);
  writeFileSync(join(dir, 'pointer-hits.json'), JSON.stringify({ readonly, editable }, null, 2));

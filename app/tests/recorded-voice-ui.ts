@@ -15,7 +15,7 @@ const dir = mkdtempSync(resolve('test-output/recorded-voice-'));
 console.log('Evidence: ' + dir);
 const profile = join(dir, 'profile');
 mkdirSync(profile);
-writeFileSync(join(profile, 'preferences.json'), JSON.stringify({ directory: dir, auto: false }));
+writeFileSync(join(profile, 'preferences.json'), JSON.stringify({ directory: dir, auto: false, railWidth: 340 }));
 // 两条轨共用竖琴：给第一轨换录音时，不能改到第二轨的声音。
 const project = { ...blank(), name: '换录音', gameVersion: '1.21.11', revision: uid(), buildSoundScheme: 'auto' };
 project.tracks = [

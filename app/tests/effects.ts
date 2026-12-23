@@ -280,6 +280,11 @@ try {
   await p.waitForFunction(() => (window as any).s.cursor > 2);
   await click('[data-a=play]');
   const aligned = async () => {
+    // 平移时各行先整条滑动，停下 0.12 秒内重画归位。
+    await p.waitForFunction(() => {
+      const rows = [...document.querySelectorAll('#ruler,#refwave,.fx-strip,.laneInner')];
+      return new Set(rows.map((r) => r.getBoundingClientRect().left)).size === 1;
+    });
     const data = await snapshot();
     const starts = await p
       .locator('#ruler,#refwave,.fx-strip,.laneInner')
@@ -295,9 +300,9 @@ try {
     () => (window as any).s.scroll > 0 && document.querySelector('.trackRows').scrollTop > 0,
   );
   await aligned();
-  await p.keyboard.down('Alt');
+  await p.keyboard.down('Control');
   await p.mouse.wheel(0, 100);
-  await p.keyboard.up('Alt');
+  await p.keyboard.up('Control');
   await p.waitForFunction(() => (window as any).s.z < 16);
   await aligned();
   console.log(
@@ -311,6 +316,8 @@ try {
     scale(4, 0);
     document.querySelector('.trackRows').scrollTop = 0;
   });
+  // 连续缩放时标尺下的行最多晚 0.12 秒重画。
+  await p.waitForTimeout(200);
   await hit.click();
   assert.equal(await list.locator('option').count(), 5);
   await list.selectOption('3');
@@ -338,10 +345,11 @@ try {
     const url = './timeline.js';
     (await import(url)).scale(16, 0);
   });
-  const firstNote = p.locator('#grid .ink-track[data-tick="6"]');
+  await p.waitForTimeout(200);
+  const firstNote = p.locator('#grid .tile[data-tick="6"]');
   await firstNote.evaluate((note) => note.scrollIntoView({block:'center'}));
   const start = await firstNote.boundingBox();
-  const end = await p.locator('#grid .ink-track[data-tick="8"]').boundingBox();
+  const end = await p.locator('#grid .tile[data-tick="8"]').boundingBox();
   await p.keyboard.down('Control');
   await p.mouse.move(start.x + 5, start.y + 5);
   await p.mouse.down();

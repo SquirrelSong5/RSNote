@@ -1,4 +1,5 @@
 import { launchElectron } from './headless.ts';
+import { grabEdge } from './roll-helpers.ts';
 import assert from 'node:assert/strict';
 import {
   copyFileSync,
@@ -159,6 +160,11 @@ try {
     return after;
   };
   const grid = await p.locator('#grid').boundingBox();
+  const stretch = async (tick: number, dx: number) => {
+    const from = await grabEdge(p, await p.locator('[data-tick="' + tick + '"]').getAttribute('data-n'));
+    await p.mouse.move(from.x + dx, from.y, { steps: 10 });
+    await p.mouse.up();
+  };
   const z = (await inspect()).z;
   const keys = p.locator('.pkey');
   const start = await p.locator('[data-midi="60"]').boundingBox();
@@ -181,8 +187,7 @@ try {
     await p.mouse.move(grid.x + z * 8.5, start.y + start.height / 2);
     await p.mouse.down();
     await p.mouse.move(grid.x + z * 11.5, end.y + end.height / 2, { steps: 8 });
-    assert.equal(await p.locator('#draft-note').count(), 1);
-    assert.deepEqual((await inspect()).data, before.data);
+    assert.equal((await inspect()).data.tracks[0].clips[0].ns.length, before.data.tracks[0].clips[0].ns.length + 1);
   };
   await stroke();
   await press('Escape');
@@ -195,7 +200,7 @@ try {
   assert.deepEqual(placed.data.tracks[0].clips[0].ns.map(n => n.t).sort((a,b) => a-b), [6,11,16]);
   await cycle('write', () => p.mouse.click(grid.x + z * 10.5, grid.y + grid.height / 2));
   await cycle('move', () => drag('[data-tick="10"]', z * 2, 0.3));
-  await cycle('duration', () => drag('[data-tick="12"] .durationEdge', z * 3));
+  await cycle('duration', () => stretch(12, z * 3));
   await cycle('delete', async () => {
     await p.click('[data-tick="12"]');
     await press('Delete');

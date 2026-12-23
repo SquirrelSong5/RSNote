@@ -58,7 +58,7 @@ const bundle = await build({
         builder.onLoad({ filter: /[\\/]projects\.js$/ }, () => ({
           contents: `
             export const home = () => {}, autosave = home, showSaveStatus = home, output = home,
-              createProject = home, enter = home, recover = home, save = home;
+              createProject = home, enter = home, recover = home, save = home, envelope = home, flushDraft = home;
           `,
         }));
       },

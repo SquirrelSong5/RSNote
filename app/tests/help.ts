@@ -64,7 +64,7 @@ try {
             .first()
             .locator('dd')
             .textContent();
-        assert.equal(await keys('全曲条缩放'), 'Alt + 滚轮');
+        assert.equal(await keys('左右缩放'), 'Ctrl + 滚轮');
         assert.equal(await keys('临时框选'), 'Ctrl + 左键拖动');
         assert.equal(await keys('切换框选'), 'V');
         assert.equal(await keys('取消选择'), 'Esc');

@@ -30,7 +30,7 @@ def shot(name):page.screenshot(path=out/(name+'.png'))
 def pos(t,k):
     g=box('#grid')
     key=box(f'[data-a="hear:{k}"]')
-    z=page.locator('#grid').evaluate("e=>parseFloat(getComputedStyle(e).getPropertyValue('--z'))")
+    z=zoom()
     x=g['x']+z*(t+.34);y=key['y']+key['height']/2
     assert box('#roll')['y']<y<box('#roll')['y']+box('#roll')['height'],(t,k,y)
     return x,y
@@ -40,7 +40,13 @@ def tone(i):
     page.check('#keep')
     page.locator(f'[data-voice="{i}"]').click()
 def tiles():
-    return page.locator('#grid .ink-track[data-n]').evaluate_all('els=>els.map(x=>[+x.dataset.tick,+x.dataset.key,x.dataset.voiceName])')
+    return page.locator('#grid .tile[data-n]').evaluate_all('els=>els.map(x=>[+x.dataset.tick,+x.dataset.key,x.dataset.voiceName])')
+def drawn():
+    """Tracks whose notes the roll draws. Only the writing track has elements."""
+    return page.evaluate("""async()=>{
+        const {noteRows}=await import('./roll-notes.js');
+        return [...new Set(noteRows().flatMap(row=>[...row.own,...row.rest].map(part=>part.r)))];
+    }""")
 def new():
     click('new')
     page.click('[data-choice="26.1.2"]')
@@ -51,7 +57,7 @@ def new():
     assert abs(box('#grid')['x']-box('#ruler')['x'])<1
     assert box('#grid')['height']>height*.57
 def zoom():
-    return page.locator('#grid').evaluate("e=>parseFloat(e.style.getPropertyValue('--z'))")
+    return page.evaluate("async()=>(await import('./session.js')).state.z")
 def submit():
     page.locator('dialog button[type=submit]').click()
 def lane(r):
@@ -73,7 +79,7 @@ def run():
     tone(2)
     assert not tiles()
     m.click(*pos(2,12))
-    assert '长笛' in page.locator('.voice').inner_text()
+    assert '长笛' in page.locator('[data-a="brush"]').inner_text()
     for t,k in [(6,14),(10,15),(14,12),(18,10),(22,9),(26,11),(30,12)]:m.click(*pos(t,k))
     assert [v[2] for v in tiles()]==['长笛']*8,tiles()
     m.click(*pos(20,13))
@@ -83,7 +89,7 @@ def run():
     click('redo');assert [10,15,'钟琴'] in tiles()
     click('undo');click('hear:12')
     m.click(*pos(35,12))
-    page.locator('#trackList [data-r="0"] .voice').click(button='right')
+    page.locator('#trackList [data-r="0"] .rail').click(button='right')
     click('instrument:0');page.locator('[data-sound="4"]').click();page.check('#keep');submit()
     assert all(v[2]=='贝斯' for v in tiles())
     click('undo')
@@ -177,47 +183,39 @@ def more():
         click('sample');page.wait_for_selector('#ruler',timeout=8000)
         rule=box('#ruler')
         lane(1);z=zoom()
-        assert page.locator('.tile[data-track="0"]:not(.ink-track)').count()>0
+        assert 0 in drawn()
         click('solo:0');click('solo:1')
         drag((rule['x']+16*z,rule['y']+13),(rule['x']+115*z,rule['y']+13))
         page.keyboard.press('l');click('selectrange')
         page.check('[data-range-track="1"]')
         submit()
-        print(page.locator('.detail').inner_text())
-        assert '17' in page.locator('.detail').inner_text()
+        assert page.locator('footer .status').inner_text()=='已选 17 个音符'
         baseline=saved_notes(save('prior'));assert len(baseline)==405
-        click('trial');click('early')
-        click('play');page.wait_for_timeout(460)
-        clock=page.locator('#clock').inner_text()
-        click('before');page.wait_for_timeout(300);click('after')
-        assert page.locator('#clock').inner_text()!=clock
-        click('play');click('discard');assert saved_notes(save('discarded'))==baseline
-        click('trial');click('early');click('accept')
-        changed=saved_notes(save('adopted'))
-        assert len(changed)==405
-        diff=[(a,b) for a,b in zip(baseline,changed) if a!=b]
-        assert len(diff)==17 and all(b==(1,a[1]-1,a[2],a[3]) for a,b in diff)
+        page.keyboard.press('Delete');assert len(saved_notes(save('removed')))==405-17
         click('undo');assert saved_notes(save('undone'))==baseline
-        print('sample: 17 / 405 changed, discard and undo restored all; audition controls OK')
+        print('sample: 17 / 405 selected by range, deleted and restored')
         click('home')
     for fmt in ['mid','nbs','wav']:
         with page.expect_file_chooser() as fc:click('import')
         fc.value.set_files(out/('song.'+fmt))
-        if fmt!='wav':page.locator('dialog button[type=submit]').click()
-        page.click('[data-choice="26.1.2"]')
+        # The import card keeps the remembered game version folded.
+        page.wait_for_selector('dialog[open] button[type=submit]')
+        if page.locator('[data-choice="26.1.2"]').is_visible(): page.click('[data-choice="26.1.2"]')
         if page.locator('#offline').is_visible(): page.check('#offline')
-        page.click('dialog button[type=submit]')
+        submit()
         page.wait_for_selector('#studio')
         if fmt!='wav':assert len(saved_notes(save('re-'+fmt)))==12
         else:
             assert page.locator('#refwave').is_visible()
+            # A recording without a score offers help with transcribing it.
+            page.locator('dialog[open]').get_by_text('稍后再说',exact=True).click()
             click('mode:mix');click('mode:ref');click('mode:rs')
         click('home')
     print('re-imports OK')
     click('sample')
     page.wait_for_selector('#grid')
     assert len(tiles())>=20
-    assert page.locator('.tile[data-track="1"]:not(.ink-track)').count()>0
+    assert 1 in drawn()
     click('play');page.wait_for_timeout(360);click('play')
     click('arrange');click('fit')
     assert page.locator('.clip').count()==31

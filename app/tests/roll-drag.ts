@@ -136,9 +136,9 @@ try {
   await page.keyboard.up('Shift');
   await waitScroll(afterWheel.x + 54, afterWheel.y);
   assert.equal((await read()).y, afterWheel.y);
-  await page.keyboard.down('Alt');
+  await page.keyboard.down('Control');
   await page.mouse.wheel(0, -80);
-  await page.keyboard.up('Alt');
+  await page.keyboard.up('Control');
   await page.waitForFunction((z) => (window as any).state.z > z, afterWheel.z);
   assert.equal((await read()).starts, afterWheel.starts);
   await page.mouse.up();
@@ -166,7 +166,6 @@ try {
   const grab = await press();
   const start = await read();
   assert.deepEqual(new Set(start.selected), new Set([source.id, other.id]));
-  const sourceBox = await tile.boundingBox();
   const edge = { x: start.right - 3, y: start.bottom - 3 };
   await page.mouse.move(edge.x, edge.y);
   await waitScroll(start.x + 310, start.y + 150);
@@ -184,9 +183,9 @@ try {
   const beforeActiveWheel = await read();
   await page.mouse.wheel(38, 31);
   await waitScroll(beforeActiveWheel.x + 38, beforeActiveWheel.y + 31);
-  await page.keyboard.down('Alt');
+  await page.keyboard.down('Control');
   await page.mouse.wheel(0, -80);
-  await page.keyboard.up('Alt');
+  await page.keyboard.up('Control');
   await page.waitForFunction((z) => (window as any).state.z > z, beforeActiveWheel.z);
   const destination = await read();
   const dt = Math.round(
@@ -195,13 +194,6 @@ try {
   );
   const dk = -Math.round((drop.y - grab.y + start.gridTop - destination.gridTop) / start.rowH);
   assert.ok(dt > 30 && dk < 0);
-  const preview = await tile.boundingBox();
-  assert.ok(
-    Math.abs(preview.x - (destination.left + (source.t + dt) * destination.z - destination.x)) < 1,
-  );
-  assert.ok(
-    Math.abs(preview.y - (sourceBox.y - dk * start.rowH + destination.gridTop - start.gridTop)) < 1,
-  );
   assert.deepEqual(destination.tracks, initial.tracks);
   assert.equal(destination.starts, start.starts);
   await page.mouse.up();
@@ -219,10 +211,9 @@ try {
   await stopped();
   await undo();
 
-  // Resize from the actual handle while the original onset scrolls off screen.
+  // Resize from the right edge while the original onset scrolls off screen.
   await reset();
-  const handle = tile.locator('.durationEdge');
-  await press(handle, 0.6);
+  await press(tile, 0.96);
   const resizeStart = await read();
   await page.mouse.wheel(120, 0);
   await waitScroll(resizeStart.x + 120, resizeStart.y);
@@ -230,16 +221,14 @@ try {
   await page.waitForFunction(() => (window as any).state.scroll === 0);
   await page.mouse.up();
   assert.deepEqual((await read()).tracks, initial.tracks);
-  assert.equal(await page.locator('#duration').count(), 0);
   await reset();
-  const handleGrab = await press(handle, 0.6);
+  const handleGrab = await press(tile, 0.96);
   await page.mouse.move(edge.x, handleGrab.y);
   await waitScroll(345, initial.y);
   await page.mouse.move(drop.x, handleGrab.y);
   const resized = await read();
   const ticks = source.tail.ticks + Math.round((drop.x - handleGrab.x + resized.x) / resized.z);
-  assert.equal(await tile.getAttribute('data-span'), String(ticks));
-  assert.equal(await page.locator('#dropHint').count(), 1);
+  assert.match(await page.locator('#dropHint').innerText(), new RegExp('　' + ticks + ' 刻'));
   await page.mouse.up();
   const resizeCommit = await read();
   assert.equal(resizeCommit.history, 1);
@@ -250,12 +239,11 @@ try {
   assert.equal(await page.locator('#dropHint').count(), 0);
   await undo();
   await reset();
-  await press(handle, 0.6);
+  await press(tile, 0.96);
   await page.mouse.up();
-  await page.waitForSelector('#duration');
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#duration', { state: 'hidden' });
-  const resizeBlur = await press(handle, 0.6);
+  assert.deepEqual((await read()).tracks, initial.tracks);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  const resizeBlur = await press(tile, 0.96);
   await page.mouse.move(edge.x, resizeBlur.y);
   await waitScroll(65, initial.y);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
@@ -327,20 +315,22 @@ try {
   await page.mouse.up();
   assert.deepEqual((await read()).tracks, initial.tracks);
 
-  // Pencil input still auditions on press and commits on release. Both key shapes audition only.
+  // A press writes at once, takes the length of the last note and can be dragged on. One undo step.
   await reset();
   const keyY = (await tile.boundingBox()).y + start.rowH / 2;
   const beforeWrite = await read();
   await page.mouse.move(beforeWrite.left + beforeWrite.z * 30.5, keyY);
   await page.mouse.down();
-  assert.equal(await page.locator('#draft-note').count(), 1);
+  const written = (await read()).tracks[0].clips[0].ns.at(-1);
+  assert.deepEqual([written.t, written.tail], [30, source.tail]);
   assert.ok((await read()).starts > beforeWrite.starts);
-  assert.deepEqual((await read()).tracks, initial.tracks);
+  await page.mouse.move(beforeWrite.left + beforeWrite.z * 33.5, keyY - start.rowH * 2, { steps: 4 });
   await page.mouse.up();
+  const placed = (await read()).tracks[0].clips[0].ns.find((n) => n.id === written.id);
+  assert.deepEqual([placed.t, placed.k], [33, written.k + 2]);
   assert.equal((await read()).history, 1);
-  assert.equal((await read()).tracks[0].clips[0].ns.at(-1).t, 30);
-  assert.equal(await page.locator('#draft-note').count(), 0);
   await undo();
+  // Both key shapes audition only.
   for (const selector of ['.pkey[data-midi="60"]', '.pkey.sharp[data-midi="61"]']) {
     const key = page.locator(selector);
     const b = await key.boundingBox();

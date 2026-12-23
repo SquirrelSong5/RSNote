@@ -275,7 +275,7 @@ try {
   await click('#popup [data-a=onboarding]');
   await click(guide + ' [data-guide=resume]');
   await stage('0');
-  assert.match(await page.locator(guide + ' h2').innerText(), /乐谱/);
+  assert.match(await page.locator(guide + ' h2').innerText(), /打开「声音」/);
   await click(guide + ' [data-guide=skip]');
   await stage('1');
   assert.equal(await page.evaluate(() => localStorage.getItem('appearance')), 'light');
@@ -387,10 +387,12 @@ try {
   await shot('12-歌词定位结果');
   await reset();
   await menu('health');
-  await click('footer [data-a="adapt:health"]');
+  await click('#menus [data-a="menu:4"]');
   await stage('1');
-  await click('#ad-issue0');
+  await click('#popup [data-a="adapt:health"]');
   await stage('2');
+  await click('#ad-issue0');
+  await stage('3');
   assert.equal(await page.locator('#grid .tile.chosen').count(), 2);
   await shot('13-体检定位结果');
   await reset();

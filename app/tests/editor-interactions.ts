@@ -8,7 +8,7 @@ import { Drafts } from '../native/storage.js';
 mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/editor-'));
 console.log(dir);
-writeFileSync(join(dir, 'preferences.json'), JSON.stringify({ directory: dir, auto: false }));
+writeFileSync(join(dir, 'preferences.json'), JSON.stringify({ directory: dir, auto: false, railWidth: 340 }));
 const project = { ...blank(), name: '晨光练习曲', gameVersion: '26.1.2', revision: uid() };
 project.tracks = Array.from({ length: 24 }, (_, i) => {
   const row = track(i ? '伴奏 ' + i : '主旋律', i ? 2 : 1);
@@ -248,16 +248,16 @@ try {
   for (const writing of [true, false]) {
     if (!writing) await click('arrange');
     const area = writing ? '#lower' : '.trackRows';
-    const obj = writing ? '.ink-track[data-tick="6"]' : '[data-r="0"] .clip';
+    const obj = writing ? '.tile[data-tick="6"]' : '[data-r="0"] .clip';
     const strip = writing ? '#grid' : '.laneInner';
     const header = writing ? '.pkey' : '[data-r="1"] .rail';
+    await p.locator(obj).first().hover();
     const initial = await inspect();
     await shot(writing ? 'roll-start' : 'arrange-start');
-    await p.locator(obj).first().hover();
     await mouse.wheel(0, 48);
     await p.waitForFunction(({a,y}) => document.querySelector(a).scrollTop >= y+47, {a:area,y:initial.y});
     const top = (await inspect()).y;
-    await mouse.move(writing ? 250 : 90, 260);
+    await mouse.move(writing ? 360 : 90, 260);
     await mouse.wheel(0, 24);
     await p.waitForFunction(({ area, top }) => document.querySelector(area).scrollTop > top, {
       area,
@@ -298,9 +298,9 @@ try {
     assert.equal((await inspect()).x, 0);
     await dispatch(strip, { deltaX: 38, deltaY: 20 });
     await mouse.move(590, 300);
-    await p.keyboard.down('Alt');
+    await p.keyboard.down('Control');
     await mouse.wheel(0, -100);
-    await p.keyboard.up('Alt');
+    await p.keyboard.up('Control');
     await p.waitForFunction((z) => (window as any).state.z > z, initial.z);
     const scaled = await inspect();
     assert.equal(scaled.y, 20);
@@ -311,8 +311,9 @@ try {
       Math.abs((590 - origin.x + 38) / initial.z - (590 - origin.x + scaled.x) / scaled.z) < 0.1,
     );
     if (writing) await p.locator('[data-midi="64"]').evaluate(el=>el.scrollIntoView({block:'center'}));
+    await p.waitForTimeout(200);
     const first = await center(obj);
-    const last = await center(writing ? '.ink-track[data-tick="12"]' : '[data-r="1"] .clip');
+    const last = await center(writing ? '.tile[data-tick="12"]' : '[data-r="1"] .clip');
     const anchor = await p
       .locator(writing ? '[data-a="hear:17"]' : '[data-r="0"] .rail')
       .boundingBox();
@@ -406,7 +407,7 @@ try {
     assert.equal((await inspect()).focus, 1);
     assert.deepEqual(
       await popup.locator('button').evaluateAll((buttons) => buttons.map((b) => b.dataset.a)),
-      ['trackname', 'playback-track', 'instrument:1', 'group', 'droptrack'],
+      ['trackname', 'playback-track', 'instrument:1', ...(view === 'write' ? ['visibility:1'] : []), 'group', 'droptrack'],
     );
     await shot(view + '-more');
     await p.keyboard.press('Escape');

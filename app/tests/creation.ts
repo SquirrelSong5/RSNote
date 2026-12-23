@@ -189,7 +189,7 @@ try {
   for (const [item, entry, panel] of [
     ['stage', '.effects [data-a=stage]', '#stage'],
     ['adapt', '#popup [data-a="adapt:fit"]', '#ad-apply'],
-    ['health', 'footer [data-a="adapt:health"]', '#ad-scope'],
+    ['health', '#popup [data-a="adapt:health"]', '#ad-scope'],
     ['stems', '#popup [data-a=stems]', '#stems'],
     ['community', '#popup [data-a=community]', '.community'],
   ]) {
@@ -202,6 +202,7 @@ try {
     }
     if (item === 'community') await page.click('[data-a="menu:0"]');
     if (item === 'adapt') await page.click('[data-a="menu:1"]');
+    if (item === 'health') await page.click('[data-a="menu:4"]');
     if (item === 'stems') await page.click('.reference .options');
     await page.click(entry);
     await page.waitForSelector('dialog[open] ' + panel);
@@ -222,7 +223,7 @@ try {
   }
   await page.click('[data-a="menu:3"]');
   await page.click('#popup [data-a=help]');
-  const zoom = page.locator('.operation-help dt').filter({ hasText: '全曲条缩放' });
+  const zoom = page.locator('.operation-help dt').filter({ hasText: '上下缩放' });
   assert.equal(await zoom.locator('..').locator('dd').textContent(), 'Alt + 滚轮');
   assert.deepEqual(errors, []);
   console.log('创作工作台通过', dir);

@@ -122,9 +122,9 @@ try {
     await verify(first, end);
     await click('more');
     await page.mouse.move(650, 340);
-    await page.keyboard.down('Alt');
+    await page.keyboard.down('Control');
     for (let j = 0; j < 3; j++) await page.mouse.wheel(0, 100);
-    await page.keyboard.up('Alt');
+    await page.keyboard.up('Control');
     await page.waitForFunction(() => {
       const s = document.querySelector<HTMLInputElement>('#zoom');
       return Math.abs(s.valueAsNumber - Number(s.min)) < 1e-8;
@@ -137,7 +137,7 @@ try {
       const row = await page.locator('[data-a="hear:15"]').boundingBox();
       await page.mouse.click(grid.x + 9, row.y + row.height / 2);
       assert.equal((await metrics()).notes, 55000);
-      await page.waitForSelector('[data-a=duration]');
+      await page.waitForSelector('.tile.chosen');
       await click('pointer');
       await click('pencil');
     }

@@ -13,7 +13,7 @@ import { threeRouteProject } from './playback-circuit-fixture.ts';
 
 mkdirSync('test-output', { recursive: true });
 const dir = mkdtempSync(resolve('test-output/pack-badge-'));
-writeFileSync(join(dir, 'preferences.json'), JSON.stringify({ directory: dir, auto: false }));
+writeFileSync(join(dir, 'preferences.json'), JSON.stringify({ directory: dir, auto: false, railWidth: 340 }));
 console.log('Evidence: ' + dir);
 
 // 混合工程：一条轨借用方块和头颅，一条轨只用游戏原声。
@@ -134,7 +134,8 @@ try {
     await located(noteId);
   }
   // 体检同一个数，排在最前，点了能定位。
-  await page.click('footer [data-a="adapt:health"]');
+  await page.click('[data-a="menu:4"]');
+  await page.click('#popup [data-a="adapt:health"]');
   assert.match(await page.innerText('.health-summary strong'), /^3 个音不响/);
   const first = page.locator('#ad-issues button').first();
   assert.match(await first.innerText(), /3 个音在游戏里不响：超出原版音域（25 个音）/);

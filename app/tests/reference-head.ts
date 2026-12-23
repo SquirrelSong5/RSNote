@@ -174,9 +174,9 @@ try {
     assert.ok((await chooser).isMultiple());
     await page.keyboard.press('Escape');
     for (const [width, height, theme, count, originX] of [
-      [1360, 880, 'dark', 14, 310],
-      [1024, 720, 'light', 16, 282],
-      [2010, 980, 'light', 3, 310],
+      [1360, 880, 'dark', 30, 236],
+      [1024, 720, 'light', 30, 212],
+      [2010, 980, 'light', 3, 236],
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
@@ -193,11 +193,11 @@ try {
             height: box(ref).height,
             overflow: label.scrollWidth > label.clientWidth,
             deltas: [
-              box(ref).height - box(tr).height,
+              box(ref).height - Math.max(54, box(tr).height),
               box('#refwave').left - box('#ruler').left,
               box('#refwave').top - box(ref + ' .rail').top,
               box('#refwave').bottom - box(ref + ' .rail').bottom,
-              ...[' .rail', ' .instrument', ' .name b', ' .options'].map(
+              ...[' .rail', ' .instrument', ' .name b'].map(
                 (s) => box(ref + s).left - box(tr + s).left,
               ),
             ],
@@ -367,8 +367,6 @@ try {
     });
     w.render();
   });
-  const more = page.locator('footer [data-a=selectionOptions]');
-  assert.equal(await more.count(), 0);
   const ruler = page.locator('#ruler');
   await ruler.click({ button: 'right', position: { x: 700, y: 10 } });
   await shot('ruler-fit');
@@ -395,28 +393,9 @@ try {
   await page.mouse.up();
   await page.keyboard.up('Control');
   assert.equal(await page.locator('.tile.chosen').count(), 1);
-  await more.press('Enter');
-  await shot('selection-more');
-  assert.equal(await popup.locator('[data-a="adapt:fit"]').count(), 0);
-  assert.ok(
-    await popup.evaluate((el) => {
-      const b = el.getBoundingClientRect();
-      return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight;
-    }),
-  );
-  await page.keyboard.press('Escape');
-  assert.ok(await more.evaluate((el) => document.activeElement === el));
-  await more.press('Space');
-  await popup.locator('[data-a=trial]').click();
-  await page.click('footer [data-a=pitchup]');
-  await page.click('footer [data-a=before]');
-  await page.click('footer [data-a=after]');
-  await page.click('footer [data-a=accept]');
+  assert.equal(await page.locator('footer :is([data-a=trial],[data-a=recording],[data-a=selectionOptions],[data-a=duration])').count(), 0);
   const keys = () =>
     page.evaluate(() => (window as any).currentProject().tracks[0].clips[0].ns.map((n) => n.k));
-  assert.deepEqual(await keys(), [13, 16]);
-  await page.keyboard.press('Control+z');
-  assert.deepEqual(await keys(), [12, 16]);
   await tiles.first().click({ button: 'right' });
   assert.equal(await tiles.count(), 1);
   assert.ok(await popup.isHidden());
@@ -446,7 +425,8 @@ try {
   assert.equal(await popup.locator('[data-a="adapt:fit"]').count(), 0);
   await shot('clip-menu');
   await page.keyboard.press('Escape');
-  await page.locator('footer [data-a="adapt:health"]').press('Enter');
+  await page.click('[data-a="menu:4"]');
+  await popup.locator('[data-a="adapt:health"]').press('Enter');
   await page.waitForSelector('#ad-issue0');
   await shot('project-health');
   await page.press('#ad-issue0', 'Enter');

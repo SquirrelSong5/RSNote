@@ -1,4 +1,4 @@
-﻿import { launchElectron } from './headless.ts';
+import { launchElectron } from './headless.ts';
 import { resolve } from 'node:path';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -36,21 +36,24 @@ try {
     await page.evaluate(async () => (await import('./session.js')).state.selected.length),
     2,
   );
-  await page.locator('[data-a="trial"]').click();
-  for (const a of ['pitchup', 'late']) await page.locator('[data-a="' + a + '"]').click();
+  // 旧版建议：整组音推迟一刻，走改前/改后/采用。
+  const propose = (shift, voice, kind) => page.evaluate(async ([shift, voice, kind]) => {
+    const { state } = await import('./session.js');
+    const { importFile } = await import('./files.js');
+    const ids = state.p.tracks[0].clips[0].ns.slice(0, kind === 'all' ? 3 : 1).map((n) => n.id);
+    const a = { format: 'RSNote-proposal-1', revision: state.p.revision, track: 0, ids, shift, voice };
+    await importFile(new File([JSON.stringify(a)], 'a.rsnp'));
+  }, [shift, voice, kind]);
+  await propose(1);
   await page.waitForTimeout(250);
   await page.screenshot({ scale: 'css', path: 'test-output/selection-trial.png' });
   assert.deepEqual(
     await page.evaluate(async () => {
       const { state } = await import('./session.js');
-      return [
-        state.trial.k,
-        state.trial.d,
-        state.p.tracks[0].clips[0].ns[0].tail.ticks,
-        state.p.tracks[2].clips[0].ns[0].k,
-      ];
+      const [n] = state.p.tracks[0].clips[0].ns;
+      return [n.t, n.tail.ticks, state.trial.ids.length, state.p.tracks[2].clips[0].ns[0].t];
     }),
-    [1, 1, 12, 12],
+    [9, 12, 1, 8],
   );
   await page.locator('[data-a="before"]').click();
   assert.equal(await page.evaluate(async () => (await import('./session.js')).state.before), true);
@@ -65,6 +68,11 @@ try {
     }),
     [8, 12, 0.5, 12],
   );
+  await page.evaluate(async () => {
+    const { state } = await import('./session.js');
+    Object.assign(state, { range: [5, 16], selected: [] });
+    (await import('./workspace.js')).render();
+  });
   await page.locator('[data-a="selectrange"]').click();
   await page.locator('#range-kind').selectOption('clips');
   await page.locator('[data-range-track="0"]').check();
@@ -74,36 +82,34 @@ try {
     await page.evaluate(async () => (await import('./selection.js')).targets().length),
     6,
   );
-  await page.locator('[data-a="trial"]').click();
-  await page.evaluate(async () => {
-    const { adjust } = await import('./trial.js');
-    adjust(0, 2);
-  });
-  assert.equal(await page.evaluate(async () => (await import('./session.js')).state.trial.v), 2);
   const prior = await page.evaluate(async () =>
     JSON.stringify((await import('./session.js')).state.p.tracks),
   );
-  await page.evaluate(async () => {
-    const { adjust } = await import('./trial.js');
-    adjust(-1000);
-  });
+  await propose(0, 'flute', 'all');
+  assert.deepEqual(
+    await page.evaluate(async () => (await import('./session.js')).state.p.tracks[0].clips[0].ns.map((n) => n.i)),
+    [2, 2, 2],
+  );
+  await page.locator('[data-a="discard"]').click();
   assert.equal(
     await page.evaluate(async () => JSON.stringify((await import('./session.js')).state.p.tracks)),
     prior,
   );
-  await page.locator('[data-a="discard"]').click();
-  assert.equal(
-    await page.evaluate(
-      async () => (await import('./session.js')).state.p.tracks[0].clips[0].ns[0].i,
-    ),
-    0,
-  );
+  // 选中后底部没有按钮，也没有手动试改。
+  await page.evaluate(async () => {
+    const { state } = await import('./session.js');
+    state.range = null;
+    state.selected = state.p.tracks[0].clips[0].ns.map((n) => n.id);
+    (await import('./workspace.js')).render();
+  });
+  assert.equal(await page.locator('#footer-controls button').count(), 0);
+  assert.match(await page.innerText('#footer-controls .status'), /3 个音符/);
   assert.deepEqual(errors, []);
   writeFileSync(
     'test-output/selection-e2e-result.json',
     JSON.stringify({ passed: true, profile: dir, errors }, null, 2),
   );
-  console.log('PASS selection, tails, tuning/time, AB and one-step undo');
+  console.log('PASS selection, tails, proposal, AB and one-step undo');
 } finally {
   await app.close();
 }

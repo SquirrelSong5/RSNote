@@ -41,7 +41,7 @@ const bundle = await build({
         builder.onLoad({ filter: /[\\/]projects\.js$/ }, () => ({
           contents: `
             export const home = () => {}, autosave = home, showSaveStatus = home, output = home,
-              createProject = home, enter = home, recover = home, save = home;
+              createProject = home, enter = home, recover = home, save = home, envelope = home, flushDraft = home;
           `,
         }));
       },
@@ -59,8 +59,8 @@ try {
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>' + body }),
   );
   await page.goto('https://localhost/');
-  for (const file of ['ui', 'studio', 'controls', 'cues', 'roll', 'workspace'])
-    await page.addStyleTag({ content: readFileSync('ui/' + file + '.css', 'utf8') });
+  for (const [, file] of readFileSync('ui/index.html', 'utf8').matchAll(/href="([\w-]+\.css)"/g))
+    await page.addStyleTag({ content: readFileSync('ui/' + file, 'utf8') });
   await page.evaluate(
     (wav) => {
       Object.assign(window, { wav });
@@ -105,7 +105,7 @@ try {
           bubbles: true,
           cancelable: true,
           clientX,
-          altKey: true,
+          ctrlKey: true,
           deltaY: -100,
           ...options,
         });
@@ -142,15 +142,15 @@ try {
     const min = await page.evaluate((ticks) => ((window as any).viewWidth() - 16) / ticks,
       writing ? 850 : 990);
     await reset(writing, min * 1.1, 0);
-    assert.equal((await wheel(lane, { deltaY: 1 })).z, min);
-    assert.equal((await wheel(lane, { deltaY: 1 })).scroll, 0);
+    assert.equal((await wheel(lane, { deltaY: 100 })).z, min);
+    assert.equal((await wheel(lane, { deltaY: 100 })).scroll, 0);
     assert.ok((await wheel(lane)).z > min);
     await reset(writing);
-    assert.equal((await wheel(lane, { ctrlKey: true, altKey: false })).z, 20);
-    assert.equal((await wheel(lane, { deltaX: 30, deltaY: 0 })).scroll, 380);
-    assert.equal((await wheel(lane, { altKey: false, shiftKey: true })).scroll, 280);
-    assert.equal((await wheel(lane, { altKey: false })).scroll, 280);
-    assert.equal((await wheel('.cue-stack', { altKey: false })).prevented, false);
+    assert.equal((await wheel(lane, { ctrlKey: false, altKey: true })).z, 20);
+    assert.equal((await wheel(lane, { ctrlKey: false, deltaX: 30, deltaY: 0 })).scroll, 380);
+    assert.equal((await wheel(lane, { ctrlKey: false, shiftKey: true })).scroll, 280);
+    assert.equal((await wheel(lane, { ctrlKey: false })).scroll, 280);
+    assert.equal((await wheel('.cue-stack', { ctrlKey: false })).prevented, false);
     assert.equal((await wheel('#trackList .rail')).z, 20);
     await reset(writing, 20, 4000);
     const inside = await wheel('#window');
@@ -164,13 +164,13 @@ try {
     await reset(writing, 63);
     const box = await page.locator(lane).boundingBox();
     await page.mouse.move(box.x + 150, box.y + box.height / 2);
-    await page.keyboard.down('Alt');
+    await page.keyboard.down('Control');
     await page.mouse.wheel(0, -100);
     await page.waitForFunction(() => (window as any).state.z === 64);
     await page.mouse.wheel(0, -100);
     await page.mouse.wheel(0, 100);
     await page.waitForFunction(() => (window as any).state.z < 64);
-    await page.keyboard.up('Alt');
+    await page.keyboard.up('Control');
 
     // Drag from the maximum, then reverse without releasing the original thumb.
     await reset(writing, 64, 0);
@@ -206,9 +206,9 @@ try {
   await reset(false, 20, 4000);
   const viewport = page.locator('#window');
   const start = await viewport.boundingBox();
-  await page.mouse.move(start.x + 5, start.y + 10);
+  await page.mouse.move(start.x + start.width / 2, start.y + 10);
   await page.mouse.down();
-  await page.mouse.move(start.x + 105, start.y + 10, { steps: 4 });
+  await page.mouse.move(start.x + start.width / 2 + 100, start.y + 10, { steps: 4 });
   await page.mouse.up();
   assert.ok(Math.abs((await viewport.boundingBox()).x - start.x - 100) < 1);
   assert.deepEqual(errors, []);

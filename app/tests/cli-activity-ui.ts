@@ -202,13 +202,14 @@ try {
         return range.getBoundingClientRect();
       };
       const adjacent = el.parentElement.querySelector('.status');
+      const footer = el.closest('footer').getBoundingClientRect();
       return {
         bounds: { x, y, width, height },
         font: [style.fontSize, style.lineHeight, style.fontFamily],
         adjacentFont: ['fontSize', 'lineHeight', 'fontFamily'].map((name) =>
           Reflect.get(getComputedStyle(adjacent), name),
         ),
-        baselineOffset: textBounds(el).bottom - textBounds(adjacent).bottom,
+        centerOffset: Math.abs(y + height / 2 - (footer.top + footer.height / 2)),
         background: style.backgroundColor,
         border: style.borderTopWidth,
         shadow: style.boxShadow,
@@ -229,7 +230,7 @@ try {
   const idle = await statusStyles();
   assert.equal(idle.lampColor, 'rgb(164, 228, 193)');
   assert.deepEqual(idle.font, idle.adjacentFont);
-  assert.equal(idle.baselineOffset, 0);
+  assert.ok(idle.centerOffset <= 1, String(idle.centerOffset));
   assert.deepEqual(
     [idle.background, idle.border, idle.shadow],
     ['rgba(0, 0, 0, 0)', '0px', 'none'],
@@ -363,7 +364,7 @@ try {
   inspect(6, 7);
   await page.locator('.cli-pin').waitFor();
   const hit = page.locator('.cli-hit').first(),
-    note = page.locator('#grid [data-track="0"][data-tick="6"]').first();
+    note = page.locator('#grid [data-tick="6"]').first();
   const a = await hit.boundingBox(),
     b = await note.boundingBox();
   assert.ok(a && b && Math.abs(a.x - b.x) < 4 && Math.abs(a.y - b.y) < 4, JSON.stringify({ a, b }));
