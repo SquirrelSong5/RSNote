@@ -116,7 +116,7 @@ try {
     await click(guide + ' [data-guide="lesson:' + lesson + '"]');
   };
   console.log('首次入口打开示例并进入放进游戏');
-  assert.equal(await page.innerText('#onboarding-offer'), '新手引导 · 把示例放进游戏');
+  assert.equal(await page.innerText('#onboarding-offer'), '新手引导');
   assert.deepEqual(await page.locator('#entries [data-a]').evaluateAll((list) =>
     list.map((b) => (b as HTMLElement).dataset.a)), ['import', 'open']);
   await click('#onboarding-offer');

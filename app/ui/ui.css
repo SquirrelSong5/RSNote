@@ -1277,30 +1277,3 @@ label.choice-row:has(:focus-visible), .segmented label:has(:focus-visible) {
     transition: none;
   }
 }
-/* Three-step path under the main home action. Numbers come from the list, not glyph icons. */
-.home-steps {
-  display: flex;
-  gap: 18px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-  font-size: 13px;
-  color: light-dark(#4b4b4b, #c3c3c3);
-}
-.home-steps li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  counter-increment: step;
-}
-.home-steps li::before {
-  content: counter(step);
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1px solid light-dark(var(--light-edge), #4a4a4a);
-  font-size: 11px;
-}

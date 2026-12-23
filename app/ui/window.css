@@ -70,7 +70,7 @@ header .theme-switch {
     max-height: 16vh;
   }
   #home .start h3 {
-    margin-top: 18px;
+    margin-top: 28px;
   }
 }
 [data-theme='light'] .feature:after {
