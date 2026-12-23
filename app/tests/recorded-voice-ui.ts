@@ -74,15 +74,15 @@ try {
   assert.ok(!q.samples.some((s: { id: string }) => s.id === 'harp'));
   assert.match(await page.innerText('#trackList [data-r="0"] .voice'), /小号/);
   await page.screenshot({ path: join(dir, '换成录音后.png') });
-  // 标题、轨头、放进游戏都说需资源包，真实导出的 ZIP 里就有这段录音。
-  assert.equal((await page.innerText('#transport .pack-badge')).trim(), '需资源包');
-  assert.match((await page.locator('#trackList [data-r="0"] .pack-mark').getAttribute('aria-label'))!, /^本轨需资源包：换了声音的乐器 2 个音/);
+  // 标题、轨头、放进游戏都说需要资源包，真实导出的 ZIP 里就有这段录音。
+  assert.equal((await page.innerText('#transport .pack-badge')).trim(), '需要资源包');
+  assert.match((await page.locator('#trackList [data-r="0"] .pack-mark').getAttribute('aria-label'))!, /^本轨需要资源包：换了声音的乐器 2 个音/);
   const out = join(dir, '放进游戏.zip');
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath });
   }, out);
   await page.click('#structure-launch [data-a=engineering]');
-  await page.waitForFunction(() => /需资源包/.test(document.querySelector('#eng-pack-note')?.textContent ?? ''));
+  await page.waitForFunction(() => /需要资源包/.test(document.querySelector('#eng-pack-note')?.textContent ?? ''));
   await page.screenshot({ path: join(dir, '换成录音后-放进游戏.png') });
   await page.click('#eng-export');
   await page.locator('#eng-delivered:not([hidden])').waitFor();

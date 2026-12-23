@@ -1,24 +1,12 @@
-import { btn, esc, ic } from './dom.js';
-import { skillPrompt } from './skill-prompt.ts';
+import { btn, esc, reason, tip } from './dom.js';
 import { state } from './session.js';
 import { writeAt } from './palette.js';
 import { rowTop, writable } from './roll-pitch.ts';
-import { newMark } from './track-controls.ts';
-import {
-  deliveryHelp,
-  gameSteps,
-  lessons,
-  openStructure,
-  present,
-  routes,
-  type Construction,
-  type Facts,
-  type Receipt,
-  type Step,
-} from './onboarding-lessons.ts';
+import type { Receipt } from './delivery-help.ts';
+import { lessons, present, routes, type Construction, type Facts, type Step } from './onboarding-lessons.ts';
 
-type Location = { lesson: string; index: number; game?: string; project?: string };
-type Saved = { seen?: boolean; done?: string[]; resume?: Location; receipt?: Receipt };
+type Location = { lesson: string; index: number; project?: string };
+type Saved = { seen?: boolean; done?: string[]; resume?: Location };
 const storage = 'rsnote.onboarding.1';
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector);
@@ -32,6 +20,9 @@ function read(): Saved {
   return {};
 }
 const saved = read();
+// 早先版本学过的课可能已经没有了。
+if (!lessons.some((l) => l.id === saved.resume?.lesson)) delete saved.resume;
+saved.done = saved.done?.filter((id) => lessons.some((l) => l.id === id));
 const previouslyConfigured = ['appearance', 'autoDraft'].some(
   (key) => localStorage.getItem(key) !== null,
 );
@@ -47,7 +38,7 @@ let history: Location[] = [];
 let before: Facts;
 let targetFocus: HTMLElement;
 let waitingLesson = '';
-let mode: 'course' | 'directory' | 'receipt';
+let mode: 'course' | 'directory';
 let engine: Construction;
 let engineRoot: HTMLElement;
 let currentReceipt: Receipt;
@@ -66,7 +57,6 @@ const shade = mask.querySelector('.guide-shade');
 const outline = mask.querySelector('.guide-outline');
 const pointer = mask.querySelector('.guide-pointer');
 let anchors: HTMLElement[] = [];
-let playLayout: { button: HTMLElement; width: number; height: number };
 let lastContent = '';
 let request = 0;
 let shouldFocus = false;
@@ -86,30 +76,14 @@ function scoreHasNotes() {
   );
 }
 function facts(): Facts {
-  const p = state.p,
-    tracks = p?.tracks ?? [];
   return {
     hasNotes: current?.lesson === 'first' && scoreHasNotes(),
-    tracks: tracks.length,
-    groups: new Set(tracks.map((t) => t.group || '')).size,
-    marks: p?.marks.length ?? 0,
-    ref: p?.ref,
-    lyrics: p?.lyrics,
-    shift: p?.shift ?? 0,
-    mode: state.mode,
-    voice: tracks[state.focus]?.i,
     history: state.historyList.at(-1),
-    selected: state.selected.join(','),
     build: engineRoot?.isConnected ? engine : undefined,
     receipt: currentReceipt,
   };
 }
-// The game-sound lesson walks the full editor. 放进游戏 itself is an ordinary route.
-function isBuild() {
-  return current?.lesson === 'plain' || current?.lesson === 'sounds';
-}
 function step(): Step {
-  if (isBuild()) return current.game ? gameSteps[current.game] : openStructure;
   return routes[current.lesson]?.[current.index];
 }
 function attach() {
@@ -176,8 +150,6 @@ export function guideConstruction(root: HTMLElement, info: Construction) {
 }
 export function guideExport(receipt: Receipt) {
   currentReceipt = receipt;
-  saved.receipt = receipt;
-  save();
   schedule();
 }
 export function setupOnboarding(action: (value: string) => void) {
@@ -229,14 +201,12 @@ function begin(id: string, resume?: Location) {
     index:
       id === 'first' && scoreHasNotes()
         ? 2
-        : id === 'ref' && state.p.ref
-          ? 2
-          : id === 'build' && present('#engineering')
-            ? 1
-            : 0,
+        : id === 'build' && present('#engineering')
+          ? 1
+          : 0,
   };
   // Only restore a step whose real control still exists. Closed temporary menus reopen from their entry.
-  if (resume?.project === state.p.id && !resume.game) {
+  if (resume?.project === state.p.id) {
     current = resume;
     const resumedStep = step();
     if (resumedStep?.target && findAnchors(resumedStep).length) {
@@ -246,56 +216,13 @@ function begin(id: string, resume?: Location) {
   }
   go(first, false);
 }
-function activateGame(value: string) {
-  const input = $<HTMLInputElement>('#eng-range input[value="' + value + '"]');
-  if (input && !input.checked) input.click();
-  go({ ...current, game: value });
-}
-function afterOpen() {
-  // The sound choices sit under 进阶 in the folded editor.
-  $<HTMLButtonElement>('#eng-more[aria-expanded=false]')?.click();
-  go({ ...current, game: current.lesson === 'plain' ? 'plainChoose' : 'choose' });
-}
 function advance() {
-  const { lesson, index, game } = current;
-  if (isBuild()) {
-    if (!game) {
-      if (present('#engineering')) afterOpen();
-      else guideDirectory();
-      return;
-    }
-    if (game === 'choose' || game === 'plainChoose') {
-      go({ ...current, game: 'tune' });
-      return;
-    }
-    if (game === 'where') {
-      go({ ...current, game: 'done' });
-      return;
-    }
-    if (game === 'done') {
-      guideDirectory();
-      return;
-    }
-    const following = {
-      vanilla: 'tune',
-      extended: 'tune',
-      heads: 'tune',
-      mixed: 'tune',
-      output: history.at(-1)?.game ?? 'tune',
-      tune: 'format',
-      format: 'export',
-      export: 'where',
-    };
-    if (following[game]) go({ ...current, game: following[game] });
-    return;
-  }
+  const { lesson, index } = current;
   if (step()?.done) {
     guideDirectory();
     return;
   }
   let next = index + 1;
-  if (lesson === 'mark' && index === 0 && present('#new-marker')) next = 2;
-  if (lesson === 'lyrics' && index === 1 && !present('#reference-editor')) next = 3;
   if (lesson === 'first' && next === 1 && scoreHasNotes()) next = 2;
   if (routes[lesson][next]) go({ lesson, index: next });
 }
@@ -304,14 +231,6 @@ function back() {
   if (!old) {
     guideDirectory();
     return;
-  }
-  if (
-    isBuild() &&
-    ['vanilla', 'extended', 'heads'].includes(old.game) &&
-    present('#eng-range') &&
-    !present('#eng-range input[value="' + old.game + '"]:checked')
-  ) {
-    $<HTMLInputElement>('#eng-range input[value="' + old.game + '"]')?.click();
   }
   go(old, false);
 }
@@ -328,7 +247,7 @@ function actualStep(item: Step): Step {
   if (current.lesson === 'voice' && current.index === 0 && !state.writing)
     return {
       title: '先切回写音',
-      copy: '写音工具栏提供当前音色。',
+      copy: '点「写音」。',
       target: '#transport [data-a=write]',
     };
   if (current.lesson === 'build' && item.target === '#eng-export' && $<HTMLButtonElement>('#eng-export')?.disabled)
@@ -338,28 +257,8 @@ function actualStep(item: Step): Step {
       target: '#eng-problems',
       until: undefined,
       click: false,
-      copy: '<p>点「去看看」，进阶里列着每个问题，带定位的条目能带你回到乐谱。</p>',
+      copy: '点「去看看」，按列出的问题改谱。',
     };
-  const savedScheme = $<HTMLSelectElement>('#eng-scheme')?.value;
-  if (current.game === 'choose' && savedScheme) return gameSteps.modernChoose;
-  if (current.game === 'plainChoose' && savedScheme) return gameSteps.modernPlain;
-  if (isBuild() && ['extended', 'vanilla', 'heads', 'mixed'].includes(current.game)) {
-    if (
-      present('#eng-listen input[value=source]:checked') &&
-      !$<HTMLInputElement>('#eng-listen input[value=output]')?.disabled
-    )
-      return gameSteps.output;
-    if ($<HTMLButtonElement>('#eng-export')?.disabled)
-      return {
-        ...item,
-        title: '当前方案还不能导出',
-        target: '#eng-issues :is(button,p)',
-        until: undefined,
-        copy: (f) =>
-          '<p>先看建造提示。带定位的条目可带你回到问题处，或返回上一步换一种方案。</p>' +
-          (f.build?.issues[0] ? '<p class="guide-status">' + esc(f.build.issues[0]) + '</p>' : ''),
-      };
-  }
   return item;
 }
 function withinRoll(el: HTMLElement) {
@@ -373,22 +272,12 @@ function findAnchors(item: Step) {
   const host = activeDialog();
   const found = [...document.querySelectorAll<HTMLElement>(item.target)].filter(
     (el) =>
-      (item.target === '#eng-play' ? !!el.getClientRects().length : visible(el)) &&
+      visible(el) &&
       (!host || host.contains(el)) &&
       !el.closest('[inert]') &&
       !(el as HTMLButtonElement).disabled,
   );
-  if (item.target === '#grid') return found;
-  if (item.target.startsWith('.pkey')) return found.filter(withinRoll);
-  if (item.target.includes('groupplus') || item.target.startsWith('#eng-issues'))
-    return found.slice(0, 1);
-  if (
-    item.target.includes('[data-preview]') ||
-    item.target.includes('[data-sound]') ||
-    item.target.includes('[data-voice]')
-  )
-    return found;
-  return found;
+  return item.target.startsWith('.pkey') ? found.filter(withinRoll) : found;
 }
 function practiceCell() {
   const grid = $('#grid')?.getBoundingClientRect();
@@ -455,30 +344,6 @@ function visibleCutout(target: HTMLElement, box: DOMRect) {
   const right = Math.min(clip.right - 1, box.right + 3);
   const bottom = Math.min(clip.bottom - 1, box.bottom + 3);
   if (right > x && bottom > y) return new DOMRect(x, y, right - x, bottom - y);
-}
-function revealStructurePlay(item: Step) {
-  const button = item?.target === '#eng-play' ? anchors[0] : undefined;
-  if (!button) {
-    playLayout = undefined;
-    return;
-  }
-  const { width, height } = button.closest('#engineering').getBoundingClientRect();
-  const previous = playLayout;
-  if (previous?.button === button && previous.width === width && previous.height === height) return;
-  playLayout = { button, width, height };
-  const box = button.getBoundingClientRect();
-  const clip = clippingBox(button);
-  if (
-    box.top - 4 < clip.top ||
-    box.bottom + 4 > clip.bottom ||
-    box.left - 4 < clip.left ||
-    box.right + 4 > clip.right
-  ) {
-    // The toolbar padding leaves room for the highlight on both sides of the button.
-    button
-      .closest('.eng-play')
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-  }
 }
 function cutout(box: DOMRect) {
   const { x, y, width: w, height: h } = box;
@@ -603,29 +468,17 @@ function keyButton(id: string, label: string, cls = '') {
 function produce(item: Step, haveAnchors: boolean) {
   const lesson = lessons.find((l) => l.id === current.lesson);
   const next = item.done && !activeDialog() ? lessons[lessons.indexOf(lesson) + 1] : undefined;
-  const progress = isBuild() ? '' : current.index + 1 + ' / ' + routes[current.lesson].length;
+  const progress = current.index + 1 + ' / ' + routes[current.lesson].length;
   const copy = typeof item.copy === 'function' ? item.copy(facts()) : item.copy;
   const shortcut =
     item.action === 'write' && haveAnchors
       ? keyButton('write', '用键盘写入这一格')
-      : item.action === 'mark' && !present('#new-marker')
-        ? keyButton('mark', '在播放头添加标记')
+      : item.action === 'sample-import'
+        ? keyButton('sample-import', '打开示例曲子', 'white')
         : '';
-  const compare = item.compare
-    ? keyButton(
-        item.compare,
-        item.compare === 'heads' ? '对比「用头颅」' : '对比「借用方块」',
-        'guide-link',
-      )
-    : '';
-  const currentPlan =
-    item === gameSteps.modernChoose ||
-    (item === gameSteps.modernPlain && $<HTMLSelectElement>('#eng-scheme')?.value === 'vanilla')
-      ? keyButton('mixed', '试听当前设置', 'guide-link')
-      : '';
   const noControl =
     item.target && !haveAnchors
-      ? '<p class="guide-status">当前控件不可用。检查是否有打开的窗口、建造提示或可试听音符，也可以跳过或返回目录。</p>'
+      ? '<p class="guide-status">这一步现在点不了，可以跳过。</p>'
       : '';
   return (
     '<div class="guide-meta"><span>' +
@@ -639,14 +492,7 @@ function produce(item: Step, haveAnchors: boolean) {
     copy +
     noControl +
     '</div>' +
-    (shortcut || compare || currentPlan || item.extra
-      ? '<div class="guide-extra">' +
-        shortcut +
-        compare +
-        currentPlan +
-        (item.extra ? keyButton(item.extra[0], esc(item.extra[1]), 'white') : '') +
-        '</div>'
-      : '') +
+    (shortcut ? '<div class="guide-extra">' + shortcut + '</div>' : '') +
     '<div class="guide-actions">' +
     (history.length ? keyButton('back', '返回') : '') +
     (item.done
@@ -656,34 +502,19 @@ function produce(item: Step, haveAnchors: boolean) {
       : keyButton('skip', item.next ? '下一步' : '跳过', item.next ? 'white' : '')) +
     keyButton('directory', '任务目录') +
     '<span class="guide-fill"></span>' +
-    keyButton('close', lesson.id === 'cli' && item.done && activeDialog() ? '返回安装页' : '退出 <kbd>Esc</kbd>') +
+    keyButton('close', '退出 <kbd>Esc</kbd>') +
     '</div>'
   );
 }
 function directory() {
-  const groups = [...new Set(lessons.map((l) => l.group))];
-  const buttons = groups
-    .map(
-      (group) =>
-        '<section><h3>' +
-        esc(group) +
-        '</h3>' +
-        lessons
-          .filter((l) => l.group === group)
-          .map((l) =>
-            keyButton(
-              'lesson:' + l.id,
-              '<strong>' +
-                esc(l.label) +
-                '</strong>' +
-                (saved.done?.includes(l.id) ? '<small class="guide-done">已看过</small>' : '') +
-                '<span>' +
-                esc(l.detail) +
-                '</span>',
-            ),
-          )
-          .join('') +
-        '</section>',
+  const buttons = lessons
+    .map((l) =>
+      keyButton(
+        'lesson:' + l.id,
+        '<strong>' + esc(l.label) + '</strong>' +
+          (saved.done?.includes(l.id) ? '<small class="guide-done">已看过</small>' : '') +
+          '<span>' + esc(l.detail) + '</span>',
+      ),
     )
     .join('');
   const resume = saved.resume && lessons.find((l) => l.id === saved.resume.lesson);
@@ -693,11 +524,8 @@ function directory() {
     '</div>' +
     '<div class="guide-directory">' +
     buttons +
-    '</div><div class="guide-actions">' +
-    (resume ? keyButton('resume', '继续 · ' + esc(resume.label), 'white') : '') +
-    '<span class="guide-fill"></span>' +
-    keyButton('receipt', '查看交付说明') +
-    '</div>'
+    '</div>' +
+    (resume ? '<div class="guide-actions">' + keyButton('resume', '继续 · ' + esc(resume.label), 'white') + '</div>' : '')
   );
 }
 function paint() {
@@ -707,32 +535,15 @@ function paint() {
   const hadAnchors = anchors.length > 0;
   anchors = item ? findAnchors(item) : [];
   if (!hadAnchors && anchors.length) shouldFocus = true;
-  revealStructurePlay(item);
   const rects = item ? bounds(item) : [];
-  const content =
-    mode === 'directory'
-      ? directory()
-      : mode === 'receipt'
-        ? '<h2 id="onboarding-title">交付说明</h2><div class="guide-copy">' +
-          deliveryHelp(saved.receipt) +
-          '</div><div class="guide-actions">' +
-          keyButton('directory', '任务目录') +
-          keyButton('close', '退出 <kbd>Esc</kbd>') +
-          '</div>'
-        : produce(item, rects.length > 0);
+  const content = item ? produce(item, rects.length > 0) : directory();
   if (content !== lastContent) {
     panel.innerHTML = content;
-    panel.querySelector('[data-guide-prompt]')?.append(skillPrompt(true));
     lastContent = content;
   }
   panel.dataset.mode = mode;
-  panel.classList.toggle(
-    'guide-wide',
-    mode === 'course' &&
-      (current.game === 'extended' || current.game === 'done' || (current.lesson === 'build' && !!step()?.done)),
-  );
   layer.dataset.lesson = mode === 'course' ? current.lesson : '';
-  layer.dataset.step = mode === 'course' ? (current.game ?? String(current.index)) : mode;
+  layer.dataset.step = mode === 'course' ? String(current.index) : mode;
   const paths = rects.map(cutout).join(' ');
   const backdrop =
     mode !== 'course' || rects.length || item.done
@@ -763,10 +574,6 @@ function schedule() {
   request = requestAnimationFrame(() => {
     request = 0;
     if (mode === 'course') {
-      if (isBuild() && current.game && !step().done && !present('#engineering')) {
-        go({ ...current, game: undefined }, false);
-        return;
-      }
       // Closing 放进游戏 midway goes back to opening it.
       if (current.lesson === 'build' && current.index > 0 && !step()?.done && !present('#engineering')) {
         go({ ...current, index: 0 }, false);
@@ -777,15 +584,7 @@ function schedule() {
         advance();
         return;
       }
-      if (item.format && $<HTMLSelectElement>('#eng-format')?.value === 'bundle') {
-        advance();
-        return;
-      }
       if (item.until?.(facts(), before)) {
-        if (item === gameSteps.output) {
-          paint();
-          return;
-        }
         advance();
         return;
       }
@@ -813,23 +612,12 @@ layer.addEventListener('click', (e) => {
     guideDirectory();
     return;
   }
-  if (id === 'receipt') {
-    mode = 'receipt';
-    shouldFocus = true;
-    paint();
-    return;
-  }
   if (id === 'resume') {
     begin(saved.resume.lesson, saved.resume);
     return;
   }
   if (id.startsWith('lesson:')) {
     begin(id.slice(7));
-    return;
-  }
-  if (id === 'mark') {
-    newMark(Math.round(state.cursor));
-    schedule();
     return;
   }
   if (id === 'write') {
@@ -842,54 +630,14 @@ layer.addEventListener('click', (e) => {
     void sampleImport();
     return;
   }
-  if (id === 'heads' || id === 'extended') activateGame(id);
-  if (id === 'mixed') go({ ...current, game: 'mixed' });
 });
 layer.addEventListener('toggle', schedule, true);
 layer.addEventListener('contextmenu', (e) => e.preventDefault());
-function chooseFromEvent(event: Event) {
-  if (mode !== 'course' || !step()?.choice) return;
-  const input = (event.target as Element).closest<HTMLInputElement>('#eng-range input');
-  const value = input?.value;
-  if (
-    input?.checked &&
-    (current.game === 'plainChoose'
-      ? value === 'vanilla'
-      : ['vanilla', 'extended', 'heads'].includes(value))
-  ) {
-    queueMicrotask(() => {
-      if (mode === 'course' && step()?.choice) go({ ...current, game: value });
-    });
-  }
-}
-document.addEventListener(
-  'change',
-  (event) => {
-    const select = event.target as HTMLSelectElement;
-    if (
-      mode === 'course' &&
-      select.id === 'eng-scheme' &&
-      select.value &&
-      (current.game === 'choose' || (current.game === 'plainChoose' && select.value === 'vanilla'))
-    ) {
-      const token = generation;
-      queueMicrotask(() => {
-        if (mode === 'course' && generation === token) go({ ...current, game: 'mixed' });
-      });
-    }
-    chooseFromEvent(event);
-    schedule();
-  },
-  true,
-);
+document.addEventListener('change', schedule, true);
 document.addEventListener(
   'click',
   (event) => {
     if (mode !== 'course') return;
-    if (step()?.choice && anchors.some((el) => el.contains(event.target as Node))) {
-      chooseFromEvent(event);
-      return;
-    }
     const item = actualStep(step());
     if (item.click && anchors.some((el) => el.contains(event.target as Node))) {
       const token = generation;
@@ -899,12 +647,6 @@ document.addEventListener(
           paint();
           return;
         }
-        if (
-          current.lesson === 'track' &&
-          current.index === 2 &&
-          (event.target as Element).closest('#trackName')
-        )
-          return;
         advance();
       });
     } else schedule();
@@ -951,7 +693,7 @@ document.addEventListener(
       const order = [
         ...new Set([
           ...nextElements,
-          ...panel.querySelectorAll<HTMLElement>('button:enabled,summary'),
+          ...panel.querySelectorAll<HTMLElement>('button:enabled'),
         ]),
       ];
       if (!order.length) return;
@@ -1006,7 +748,7 @@ async function sampleImport() {
     const recording = new File([await wav(ns, end)], sampleTitle + '.wav', { type: 'audio/wav' });
     await importMaterials([score, recording], async () => {}, true);
   } catch (err) {
-    alert('无法打开示例曲子。' + err.message);
+    tip('示例曲子打不开。' + reason(err));
   } finally {
     preparingSample = false;
   }

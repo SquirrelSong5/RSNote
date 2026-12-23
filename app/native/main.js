@@ -17,14 +17,9 @@ import { pathToFileURL } from 'node:url';
 import { Drafts, atomic, serialize, hash } from './storage.js';
 import {
   archive,
-  readPack,
   makeCue,
   makeSample,
   gamePack,
-  recordingPack,
-  installPack,
-  sampleStatus,
-  cacheSample,
 } from './samples.ts';
 import { assets, mediaAt, textures, packVersion } from './minecraft.js';
 import { readSkill, manageSkill } from './skills.js';
@@ -118,22 +113,9 @@ handle('community', async (action, payload) =>
 );
 handle('sample', async (action, value) => {
   if (action === 'cue') return makeCue(value);
-  if (action === 'status') return sampleStatus(profile, value);
-  if (action === 'cache') return cacheSample(profile, value);
   if (action === 'add') return makeSample(value, profile);
   if (action === 'instrument') return (await import('./public-instrument.ts')).makePublicInstrument(value, profile);
-  if (action === 'import') return readPack(value);
-  if (action === 'export') return value.samples?.some((s) => s.layer)
-    ? recordingPack(value)
-    : gamePack(value, await packVersion(profile, value.gameVersion));
-  if (action === 'install') {
-    const { filePaths, canceled } = await dialog.showOpenDialog(win, {
-      title: '选择 Java 存档文件夹 · 将新增 resources.zip',
-      properties: ['openDirectory'],
-    });
-    if (canceled) return false;
-    return installPack(filePaths[0], value, await packVersion(profile, value.gameVersion));
-  }
+  if (action === 'export') return gamePack(value, await packVersion(profile, value.gameVersion));
   throw Error('未知音色操作');
 });
 handle('media', (game) => mediaAt(profile, legacy, game));

@@ -5,51 +5,34 @@
 #onboarding-layer .guide-outline {fill:none;stroke:light-dark(#644221,#f3d6a4);stroke-width:2;pointer-events:none}
 #onboarding-layer .guide-pointer {fill:light-dark(#f4f3ef,#272727);stroke:var(--edge);stroke-width:1;pointer-events:none}
 #onboarding-panel {--guide-surface:light-dark(#f4f3ef,#272727);position:absolute;box-sizing:border-box;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 20px);overflow:auto;margin:0;padding:13px 14px 10px;border:1px solid var(--edge);border-radius:var(--radius-panel);background:var(--guide-surface);color:var(--fg);box-shadow:0 12px 32px #0007;pointer-events:auto;font-size:13px;line-height:1.5}
-#onboarding-panel.guide-wide {width:min(440px,calc(100vw - 20px))}
 #onboarding-panel h2 {margin:4px 0 6px;font-size:18px;line-height:1.25}
 #onboarding-panel p {margin:0 0 6px;color:var(--fg)}
 #onboarding-panel :is(code,kbd) {font:12px var(--mono);background:var(--bed);color:var(--fg);border-radius:var(--radius-control);padding:1px 4px;overflow-wrap:anywhere}
-#onboarding-panel pre {white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 var(--mono);background:var(--bed);padding:8px;margin:8px 0}
 #onboarding-panel ol {padding-left:20px}
 #onboarding-panel .guide-meta {display:flex;justify-content:space-between;color:var(--lo);font-size:12px;gap:9px}
 #onboarding-panel .guide-status {margin-top:7px;color:var(--lo)}
-#onboarding-panel details {margin:4px 0;color:var(--lo)}
-/* Also the placement steps shown in 放进游戏 after a bundle export. */
-:is(#onboarding-panel, #eng-delivered) summary {display:flex;align-items:center;gap:5px;cursor:pointer;list-style:none}
-:is(#onboarding-panel, #eng-delivered) summary::-webkit-details-marker {display:none}
-:is(#onboarding-panel, #eng-delivered) details[open]>summary svg {transform:rotate(180deg)}
-#onboarding-panel details p {margin-top:5px}
-#onboarding-panel .guide-bands {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0}
-#onboarding-panel .guide-bands div {display:flex;align-items:center;gap:8px;padding:6px;border:1px solid var(--edge);border-radius:var(--radius-control);background:var(--panel)}
-#onboarding-panel .guide-bands b,#onboarding-panel .guide-bands small {display:block}
-#onboarding-panel .guide-bands small {white-space:nowrap;color:var(--lo)}
-:is(#onboarding-panel, #hint) .guide-block {flex:0 0 54px;width:54px;height:49px;stroke:light-dark(#442f23,#f2d7b7);stroke-width:1.5;stroke-linejoin:round}
-:is(#onboarding-panel, #hint) .guide-box-top {fill:light-dark(#bb8863,#bb8b68)}
-:is(#onboarding-panel, #hint) .guide-box-side {fill:light-dark(#a26f52,#9d6c4f)}
-:is(#onboarding-panel, #hint) .guide-box-grille {fill:none;stroke:#462d21;stroke-width:1.3}
-:is(#onboarding-panel, #hint) .guide-block-dirt .guide-base-top {fill:light-dark(#966643,#a57756)}
-:is(#onboarding-panel, #hint) .guide-block-dirt .guide-base-side {fill:light-dark(#795238,#8d6045)}
-:is(#onboarding-panel, #hint) .guide-dirt-specks {fill:none;stroke:#d5aa88;stroke-linecap:round}
-:is(#onboarding-panel, #hint) .guide-block-glowstone .guide-base-top {fill:#e4b453}
-:is(#onboarding-panel, #hint) .guide-block-glowstone .guide-base-side {fill:#b68034}
-:is(#onboarding-panel, #hint) .guide-glowstone-specks {fill:#f6d484;stroke:#79461f;stroke-width:.85}
 #onboarding-panel .guide-extra {display:flex;gap:6px;align-items:center;margin:5px 0}
-#onboarding-panel .guide-link {color:var(--lo);text-decoration:underline;text-underline-offset:3px}
+#hint .guide-block {flex:0 0 54px;width:54px;height:49px;stroke:light-dark(#442f23,#f2d7b7);stroke-width:1.5;stroke-linejoin:round}
+#hint .guide-box-top {fill:light-dark(#bb8863,#bb8b68)}
+#hint .guide-box-side {fill:light-dark(#a26f52,#9d6c4f)}
+#hint .guide-box-grille {fill:none;stroke:#462d21;stroke-width:1.3}
+#hint .guide-block-dirt .guide-base-top {fill:light-dark(#966643,#a57756)}
+#hint .guide-block-dirt .guide-base-side {fill:light-dark(#795238,#8d6045)}
+#hint .guide-dirt-specks {fill:none;stroke:#d5aa88;stroke-linecap:round}
+#hint .guide-block-glowstone .guide-base-top {fill:#e4b453}
+#hint .guide-block-glowstone .guide-base-side {fill:#b68034}
+#hint .guide-glowstone-specks {fill:#f6d484;stroke:#79461f;stroke-width:.85}
 #onboarding-panel .guide-actions,#onboarding-panel .guide-heading {display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-height:0;padding:0;background:transparent;border:0;color:var(--fg)}
 #onboarding-panel .guide-actions {padding-top:6px;margin-top:8px;border-top:1px solid var(--edge)}
 #onboarding-panel .guide-fill {flex:1}
 #onboarding-panel button {padding:4px 6px;height:auto;min-height:26px}
-#onboarding-panel[data-mode=directory] {width:min(850px,calc(100vw - 20px));padding:16px}
+#onboarding-panel[data-mode=directory] {width:min(420px,calc(100vw - 20px));padding:16px}
 #onboarding-panel[data-mode=directory] .guide-heading {justify-content:space-between;margin-bottom:16px;gap:8px}
 #onboarding-panel[data-mode=directory] h2 {font-size:19px;margin:0}
-#onboarding-panel .guide-directory {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:6px}
-#onboarding-panel .guide-directory h3 {font-size:13px;color:var(--lo);margin:0 0 8px;font-weight:500}
+#onboarding-panel .guide-directory {display:grid;gap:6px}
 #onboarding-panel .guide-directory button {display:block;text-align:left;margin:0 0 5px;width:100%;border:1px solid var(--edge);padding:6px 8px;background:var(--surface)}
 #onboarding-panel .guide-directory button:hover {background:var(--onbg)}
 #onboarding-panel .guide-directory button span {display:block;color:var(--lo);font-size:12px}
 #onboarding-panel .guide-done {color:var(--lo);margin-left:7px}
-@media(max-width:740px){
-  #onboarding-panel .guide-directory {grid-template-columns:1fr}
-}
 /* The save folder reads as a place; the exact path is in the tooltip. */
 .save-folder {text-decoration:underline dotted;text-underline-offset:3px;cursor:help}

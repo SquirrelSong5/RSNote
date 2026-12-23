@@ -9,7 +9,7 @@ import { blank, clip, note, track, uid } from '../domain/score.js';
 
 // Exercise real dialog, Web Audio scheduling and history without starting the desktop shell.
 test(
-  '适配面板 · 入口、范围、前后试听、应用与体检定位',
+  '变速和移调、音乐体检 · 前后试听、应用与定位',
   { skip: !process.env.RSNOTE_TEST_CHROME },
   async () => {
     const bundle = await build({
@@ -32,7 +32,7 @@ test(
             builder.onLoad({ filter: /[\\/](workspace|media|projects|timeline)\.js$/ }, () => ({
               contents: `
        export const render=()=>{}, head=render, autosave=render, viewWidth=()=>800,
-       chooseTrack=(r)=>window.state.focus=r, revealTrack=render, prepareMedia=render, D={};
+       renderViewport=render, chooseTrack=(r)=>window.state.focus=r, revealTrack=render, prepareMedia=render, D={};
      `,
             }));
           },
@@ -48,7 +48,7 @@ test(
       await page.route('https://localhost/**', (route) =>
         route.fulfill({
           contentType: 'text/html',
-          body: '<dialog></dialog><div id="toast"></div>',
+          body: '<div id="lower"></div><dialog></dialog><div id="toast" popover="manual"></div>',
         }),
       );
       await page.goto('https://localhost/');
@@ -70,7 +70,7 @@ test(
         await page.evaluate((name) => (window as any).adaptDialog(name), tool);
         assert.equal(
           await page.textContent('#dialog-title'),
-          tool === 'fit' ? '整曲变速与移调' : '音乐体检',
+          tool === 'fit' ? '变速和移调' : '音乐体检',
         );
         assert.equal(await page.locator('#adapt nav').count(), 0);
         assert.equal(await page.locator('#ad-apply').count(), Number(tool === 'fit'));
@@ -93,17 +93,13 @@ test(
         );
       };
       await open('fit');
-      assert.match(await page.textContent('#ad-scope'), /全曲.*3 个音/);
-      assert.ok(await page.isHidden('#ad-gap'));
-      await page.fill('#ad-speed', '1.4');
-      await page.click('#ad-suggest');
       await page.fill('#ad-speed', '0.4');
       assert.ok(await page.isDisabled('#ad-apply'));
       await page.fill('#ad-speed', '1.25');
-      assert.match(await page.textContent('#ad-diagnostics-summary'), /100.00 → 125.00/);
       for (const button of ['before', 'hear']) {
         await page.click('#ad-' + button);
-        await page.click('.dfoot button:has-text("停止试听")');
+        await page.waitForSelector('#ad-' + button + '[aria-pressed=true]');
+        await page.click('#ad-' + button);
         assert.equal(await page.evaluate(() => (window as any).state.p.bpm), 100);
       }
       await page.click('#ad-apply');
@@ -125,10 +121,9 @@ test(
       });
       await open('health');
       await shot('health');
-      assert.match(await page.textContent('#ad-scope'), /检查了全曲 2 条音轨/);
       assert.match(
         await page.textContent('#ad-issue0'),
-        /伴奏 <远>.*0:01.*静音.*力度为 0，不会响/s,
+        /力度为 0，不会响.*伴奏 <远>.*0:01/s,
       );
       await page.click('#ad-issue0');
       assert.deepEqual(
@@ -166,58 +161,7 @@ test(
       await close();
       await open('fit');
       assert.equal(await page.locator('dialog [data-a=dismiss]').count(), 1);
-      assert.doesNotMatch(await page.textContent('#ad-metrics'), /→/);
       await shot('adapt');
-      const options = page.locator('#ad-options .disclosure-toggle');
-      const settle = async () =>
-        page.waitForFunction(
-          () =>
-            !document
-              .querySelector('#adapt')
-              .getAnimations({ subtree: true })
-              .some((a) => a.playState === 'running'),
-        );
-      await options.press('Enter');
-      await page.waitForFunction(() => {
-        const panel = document.querySelector('#ad-options-panel');
-        return panel.clientHeight > 0 && panel.clientHeight < panel.firstElementChild.scrollHeight;
-      });
-      await options.press('Space');
-      await options.press('Enter');
-      await settle();
-      assert.ok(
-        await page
-          .locator('#ad-options-panel')
-          .evaluate((panel) => panel.clientHeight >= panel.firstElementChild.scrollHeight - 1),
-      );
-      await page.press('#ad-exact', 'ArrowRight');
-      assert.ok(await page.isChecked('#ad-grid'));
-      await page.press('#ad-grid', 'ArrowLeft');
-      assert.ok(await page.isChecked('#ad-exact'));
-      assert.ok(await page.isChecked('#ad-preserve'));
-      await page.press('#ad-preserve','Space');
-      await page.press('#ad-phrases', 'Space');
-      assert.ok(await page.isDisabled('#ad-gap'));
-      await page.press('#ad-phrases', 'Space');
-      await settle();
-      await page.fill('#ad-gap', '13');
-      await page.click('#ad-pause [data-step="1"]');
-      assert.equal(await page.inputValue('#ad-gap'), '14');
-      await page.click('#ad-pause [data-step="-1"]');
-      await page.setViewportSize({ width: 1020, height: 1020 });
-      await page.locator('.dbody').evaluate((el) => (el.scrollTop = 0));
-      await shot('expanded');
-      await page.setViewportSize({ width: 1020, height: 714 });
-      await options.press('Space');
-      assert.equal(await options.getAttribute('aria-expanded'), 'false');
-      assert.ok(
-        await page.locator('#ad-options-panel').evaluate((panel) => panel.hasAttribute('inert')),
-      );
-      await settle();
-      assert.ok(await page.isHidden('#ad-gap'));
-      await options.click();
-      assert.equal(await page.inputValue('#ad-gap'), '13');
-      await settle();
       await close();
       for (const theme of ['dark', 'light']) {
         await page.evaluate((s) => (document.documentElement.style.colorScheme = s), theme);
@@ -227,31 +171,11 @@ test(
           await open(tool);
           await fits();
           await shot(theme + '-' + tool + '-narrow');
-          for (const toggle of await page.locator('#adapt .disclosure-toggle:visible').all()) {
-            await toggle.press('Enter');
-            assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-            assert.ok(await toggle.evaluate((b) => document.activeElement === b));
-          }
-          await settle();
-          await fits();
           if (tool === 'fit') {
-            await page.setViewportSize({ width: 1020, height: 1020 });
-            await page.evaluate(() =>
-              document.querySelector<HTMLButtonElement>('#ad-diagnostics button').click(),
-            );
-            await settle();
-            await page.locator('.dbody').evaluate((el) => (el.scrollTop = 0));
-            await shot(theme + '-wide');
-            await page.evaluate(() =>
-              document.querySelector<HTMLButtonElement>('#ad-diagnostics button').click(),
-            );
             for (const width of [1020, 360]) {
               await page.setViewportSize({ width, height: width === 360 ? 600 : 714 });
-              await settle();
-              await page.locator('.dbody').evaluate((el) => (el.scrollTop = 310));
               const geometry = () =>
                 page.evaluate(() => ({
-                  scroll: document.querySelector('.dbody').scrollTop,
                   buttons: ['before', 'hear', 'apply'].map((id) => {
                     const { x, y, width, height } = document
                       .querySelector('#ad-' + id)
@@ -259,8 +183,9 @@ test(
                     return [x, y, width, height];
                   }),
                 }));
+              // 改一下数值会清掉上一次的出错提示。
+              await page.locator('#ad-speed').dispatchEvent('input');
               const initial = await geometry();
-              assert.ok(initial.scroll > 0);
               const rows = { initial };
               for (const id of ['before', 'hear']) {
                 await page.click('#ad-' + id);
@@ -270,10 +195,10 @@ test(
               }
               await shot(theme + '-' + width + '-playing');
               await page.click('#ad-hear');
-              assert.ok(await page.isHidden('.dfoot > button'));
               assert.deepEqual(await geometry(), initial);
               await page.click('#ad-before');
-              await page.click('.dfoot > button');
+              await page.waitForSelector('#ad-before[aria-pressed=true]');
+              await page.click('#ad-before');
               rows['stopped'] = await geometry();
               assert.deepEqual(rows['stopped'], initial);
               await page.evaluate(() => {
@@ -286,7 +211,9 @@ test(
               await page.click('#ad-before');
               assert.match(await page.innerText('.dfoot output'), /试听失败.*设备不可用/);
               rows['failed'] = await geometry();
-              assert.deepEqual(rows['failed'], initial);
+              // 出错时多一行字，弹窗会变高，按钮的左右位置和大小不变。
+              const sizes = (g: typeof initial) => g.buttons.map(([x, , w, h]) => [x, w, h]);
+              assert.deepEqual(sizes(rows['failed']), sizes(initial));
               await shot(theme + '-' + width + '-failed');
               if (process.env.RSNOTE_ADAPT_SHOTS) console.log(theme, width, JSON.stringify(rows));
             }
@@ -316,7 +243,7 @@ test(
       await fits();
       assert.match(
         await page.textContent('#ad-issue0'),
-        /轨道9.*0:00.*建议听一下.*同一瞬间敲了 9 下/s,
+        /同一瞬间敲了 9 下.*轨道9.*0:00/s,
       );
       await shot('cross-track');
       await page.click('#ad-issue0');

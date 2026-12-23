@@ -2,7 +2,7 @@ import { readParts } from '../domain/materials.ts';
 import { readLyrics } from '../domain/codecs.js';
 import { bytes } from '../domain/score.js';
 import { audioExtensions, classify, importReference, readAudio } from './reference.ts';
-import { $, dlg, esc, modal, tip } from './dom.js';
+import { $, dlg, esc, hideTip, modal, tip } from './dom.js';
 import { ctx } from './audio.js';
 import { scoreDialog } from './score-import.ts';
 
@@ -93,6 +93,6 @@ export async function importMaterials(files: File[], open: Open, fresh = false) 
     const buffer = ref ? await ctx.decodeAudioData(bytes(ref.data).buffer) : undefined;
     scoreDialog({ score, rows, ref, buffer, lyrics, lrc }, fresh);
   } finally {
-    if (audio) $('#toast').hidden = true;
+    if (audio) hideTip();
   }
 }

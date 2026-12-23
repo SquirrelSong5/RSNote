@@ -95,7 +95,7 @@ try {
   assert.equal(await release.count(), 0);
   assert.match(await help.innerText(), /只用游戏原声时/);
   for (const [mode, wording] of [
-    ['vanilla', /无需资源包.*25 档/],
+    ['vanilla', /无需要资源包.*25 档/],
     ['extended', /空闲底座.*资源包.*移调或合成/],
     ['heads', /头颅发声.*上方一格.*合成音.*资源包/],
     ['recordings', /匹配的录音.*自然尾音.*缺样/],

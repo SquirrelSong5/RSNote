@@ -345,8 +345,8 @@ export function buildCircuit(
       return plan;
     }
   }
-  const issue = (level: CircuitIssue['level'], message: string) =>
-    plan.issues.push({ level, message });
+  const issue = (level: CircuitIssue['level'], message: string, code?: string) =>
+    plan.issues.push(code ? { level, code, message } : { level, message });
   function fail(message: string) {
     if (plan.rule) plan.issues.push({ level: 'error', code: 'input', path: '$', message });
     else issue('error', message);
@@ -526,6 +526,6 @@ export function buildCircuit(
   if (/^1\.1[45](\.|$)/.test(q.gameVersion))
     issue('warning', '导出的红石粉状态面向 Java 1.16.5 或更新版本。');
   if (Math.max(plan.size.x, plan.size.z) > 48)
-    issue('warning', '请保持整条线路在模拟距离内，沿线跟随试听，远处的音符可能听不到。');
+    issue('warning', '请保持整条线路在模拟距离内，沿线跟随试听，远处的音符可能听不到。', 'distance');
   return plan;
 }

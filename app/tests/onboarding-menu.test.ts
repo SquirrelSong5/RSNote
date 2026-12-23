@@ -20,23 +20,20 @@ const menuNames = [...menuBar.slice(menuBar.indexOf("$('#menus').innerHTML")).ma
 
 (globalThis as { document?: unknown }).document = { querySelector: () => null, querySelectorAll: () => [] };
 const code = buildSync({ entryPoints: [join(ui, 'onboarding-lessons.ts')], bundle: true, write: false, format: 'esm', platform: 'node' }).outputFiles[0].text;
-const { routes, gameSteps } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
-const facts: Facts = { hasNotes: true, tracks: 1, groups: 1, marks: 0, shift: 0, mode: 'mix', voice: 0, selected: '' };
-const steps: [string, Step, string][] = [...Object.entries(routes as Record<string, Step[]>), ['game', Object.values(gameSteps)] as [string, Step[]]]
+const { routes } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+const facts: Facts = { hasNotes: true };
+const steps: [string, Step, string][] = Object.entries(routes as Record<string, Step[]>)
   .flatMap(([lesson, list]) => list.map((step): [string, Step, string] => [`${lesson} · ${step.title}`, step,
     step.title + '\n' + (typeof step.copy === 'string' ? step.copy : step.copy(facts))]));
 
 test('引导高亮菜单项时，文字写的就是那一项的名字', () => {
-  let checked = 0;
   for (const [where, { target = '' }, text] of steps) {
     if (!target.includes('#popup')) continue;
     const ids = [...target.matchAll(/\[data-a\^?=["']?([\w-]+:?[\w-]*)/g)].map((m) => m[1]);
     const names = ids.flatMap((id) => [...(items.get(id) ?? [])]);
     assert.ok(names.length, where + '：高亮的菜单项不存在 ' + target);
     assert.ok(names.some((name) => text.includes('「' + name + '」')), `${where}：应写「${names.join('」或「')}」，现在是：${text}`);
-    checked++;
   }
-  assert.ok(checked >= 7, '检查了 ' + checked + ' 步');
 });
 
 test('引导文字里带「…」的菜单名和「菜单 → 项目」都真实存在', () => {

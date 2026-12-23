@@ -7,7 +7,7 @@ import { blank, track, clip, note } from '../domain/score.js';
 import { selectIcons } from './select-icons.ts';
 
 test(
-  '公共控件 · 设置、选段、分组和动态展开',
+  '公共控件 · 设置、分组和动态展开',
   { skip: !process.env.RSNOTE_TEST_CHROME },
   async () => {
     const bundle = await build({
@@ -15,11 +15,10 @@ test(
         contents: `
  import {settings} from './ui/preferences.js';
  import {groupDialog,trackRows,toggleGroup} from './ui/groups.js';
- import {selectRange} from './ui/selection.js';
  import {state} from './ui/session.js';
  import {disclosure,bindDisclosures,setExpanded} from './ui/disclosure.ts';
  import {modal} from './ui/dom.js';
- Object.assign(window,{settings,groupDialog,trackRows,toggleGroup,selectRange,state,disclosure,bindDisclosures,setExpanded,modal});
+ Object.assign(window,{settings,groupDialog,trackRows,toggleGroup,state,disclosure,bindDisclosures,setExpanded,modal});
  `,
         resolveDir: process.cwd(),
       },
@@ -48,7 +47,7 @@ test(
       await page.route('https://localhost/**', (route) =>
         route.fulfill({
           contentType: 'text/html',
-          body: '<!doctype html><dialog></dialog><button hidden id="settings"></button>',
+          body: '<!doctype html><dialog></dialog><div id="toast" popover="manual"></div><button hidden id="settings"></button>',
         }),
       );
       await page.goto('https://localhost/');
@@ -99,30 +98,6 @@ test(
       await page.setViewportSize({ width: 360, height: 620 });
       await fits();
       await shot('settings-light');
-      await page.keyboard.press('Escape');
-      await page.evaluate(() => (window as any).selectRange());
-      await page.check('[data-range-track="0"]');
-      assert.ok(await page.isDisabled('[data-range-track="2"]'));
-      assert.equal(
-        await page.locator('[data-range-track="2"]').evaluate((e) => getComputedStyle(e).opacity),
-        '0',
-      );
-      await page.press('[data-range-track="0"]', 'Tab');
-      assert.match(await page.ariaSnapshot(), /checkbox "主旋律.*\[checked\]/);
-      await fits();
-      await shot('range-light');
-      await page.click('#range-kind');
-      await page.waitForSelector('#range-kind:open');
-      const options = page.locator('#range-kind option');
-      const first = await options.first().boundingBox();
-      const second = await options.nth(1).boundingBox();
-      assert.equal(second.y - (first.y + first.height), 4);
-      assert.ok(first.height >= 31 && second.height >= 31);
-      await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2);
-      await page.waitForSelector('#range-kind option:checked + option:hover');
-      await shot('range-picker-light');
-      await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
-      assert.equal(await page.inputValue('#range-kind'), 'clips');
       await page.keyboard.press('Escape');
       await page.evaluate(() => {
         document.documentElement.dataset.theme = 'dark';

@@ -18,13 +18,11 @@ import { finishTrial, pickProposalOps } from './trial.js';
 import { lengthMenuAtSelection, setLength } from './note-length.ts';
 import { setVelocityLane, velocityLane, velocityReady } from './velocity-lane.ts';
 import { voiceDialog } from './brush-menu.ts';
-import { nextSilent } from './playback-display.ts';
-import { locatePlaybackNote } from './playback-locate.ts';
 import { versionsDialog } from './project-history.ts';
 import { viewWidth, render, renderViewport, repaint, changeView, ink } from './workspace.js';
 import { prepareZoom } from './time-zoom.ts';
 import { pickClips, shiftClips, del, split, moveNotes } from './selection.js';
-import { loadBank, pause, toggle, refreshAudio, mix, preview, seek } from './audio.js';
+import { loadBank, pause, playing, toggle, refreshAudio, mix, preview, seek } from './audio.js';
 import { exportDlg, importFile } from './files.js';
 import { update, undo, timelineLength as length, curr } from './history.js';
 import { scale } from './timeline.js';
@@ -44,7 +42,7 @@ $('#entries').innerHTML = [
     btn(a, ic(i, 20) + '<span>' + l + '</span><small>' + k + '</small>', '', 'entry'),
   )
   .join('');
-const referenceCommand = ['reference', '原曲与歌词…'];
+const referenceCommand = ['reference', '原曲和歌词…'];
 export function referenceMenu(trigger, x, y) {
   if (!state.p?.ref || state.trial) return;
   pop(
@@ -73,7 +71,7 @@ function menus(j, el) {
       ['locate', '打开工程所在文件夹'],
       null,
       ['export', '导出试听音频或乐谱…'],
-      ['community', '作品与分享…'],
+      ['community', '作品库…'],
       null,
       ['game', '游戏版本', state.p.gameVersion ?? '未设置'],
       ['settings', '设置', 'Ctrl ,'],
@@ -99,8 +97,8 @@ function menus(j, el) {
       ['pro', state.pro ? '隐藏调音次数' : '显示调音次数'],
     ],
     [
-      ['onboarding', '我想… · 新手引导'],
-      ['help', '操作与快捷键'],
+      ['onboarding', '新手引导'],
+      ['help', '快捷键'],
       ['feedback', '反馈问题'],
       null,
       ['patch', '让 AI 帮忙编曲或扒谱…'],
@@ -113,10 +111,9 @@ function menus(j, el) {
       healthCommand,
       null,
       ['brush', '换音色…'],
-      ['samples', '录音详情…'],
+      ['samples', '这首歌用到的录音…'],
       null,
-      ['reference', '原曲与歌词…', '', !state.p.ref],
-      ['stems', '分离原曲声部…', '', !state.p.ref],
+      referenceCommand,
     ],
   ][j];
   const rect = el.getBoundingClientRect();
@@ -164,11 +161,6 @@ function act(action, el) {
       return toggleBuildDetails().then(render, (e) => tip(e.message));
     case 'engineering':
       return import('./engineering.ts').then((m) => m.engineering());
-    case 'silent': {
-      const note = nextSilent();
-      return note && locatePlaybackNote(note.r, note.t, note.noteId);
-    }
-    case 'pack-status':
     case 'playback-plan':
     case 'playback-track':
       return import('./playback-plan.ts').then(({ playbackPlan }) =>
@@ -359,7 +351,8 @@ function act(action, el) {
         update('重命名音轨', () => (curr().name = v)),
       );
     case 'droptrack':
-      if (state.p.tracks.length > 1 && confirm('删除「' + curr().name + '」及其片段？'))
+      // 可以撤销，不用再问一遍。
+      if (state.p.tracks.length > 1)
         update('删除音轨', () => {
           state.p.tracks.splice(state.focus, 1);
           state.focus = 0;
@@ -411,6 +404,7 @@ function act(action, el) {
     case 'after':
       state.before = a === 'before';
       mix();
+      if (!playing) void toggle();
       break;
     case 'accept':
     case 'discard':

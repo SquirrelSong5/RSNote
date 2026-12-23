@@ -9,7 +9,7 @@ import { curr } from './history.js';
 import { resetTools, defaultZoom, render } from './workspace.js';
 import { versionDialog } from './versions.js';
 import { pause, decodeRef, loadBank } from './audio.js';
-import { $, tip } from './dom.js';
+import { $, ask, hideTip, reason, say, tip } from './dom.js';
 import { state } from './session.js';
 import { D } from './media.js';
 import { guideProject } from './onboarding.ts';
@@ -74,10 +74,14 @@ async function enter(q, view = {}, dirty = false, versionFile = '') {
   $('#invite')?.remove();
   $('#home').hidden = true;
   $('#studio').hidden = false;
-  $('#toast').hidden = true;
-  if (q.gameVersion && !D.bank)
-    tip('还没下载 Java ' + q.gameVersion + ' 的游戏声音，先用近似音试听');
-  else if (D.missing.length) tip('Java ' + q.gameVersion + ' 缺 ' + D.missing.length + ' 种乐器的游戏声音，先用近似音试听');
+  hideTip();
+  // 只在第一次说，以后不再挡住界面。
+  if (q.gameVersion && (!D.bank || D.missing.length) && !localStorage.getItem('sound-tip')) {
+    localStorage.setItem('sound-tip', 'shown');
+    tip(D.bank
+      ? 'Java ' + q.gameVersion + ' 缺 ' + D.missing.length + ' 种乐器的游戏声音，先用近似音试听'
+      : '还没下载 Java ' + q.gameVersion + ' 的游戏声音，先用近似音试听');
+  }
   const rows = $('.trackRows');
   if (rows) rows.scrollTop = 0;
   render(true);
@@ -144,7 +148,7 @@ async function writeDraft(automatic) {
     return true;
   } catch (err) {
     console.error(err);
-    alert('自动备份失败，请按 Ctrl+S 保存工程');
+    say('自动备份失败，请按 Ctrl+S 保存工程');
     return false;
   }
 }
@@ -161,7 +165,7 @@ async function home() {
   hideRecovery();
   $('#recent').replaceChildren();
   state.p = null;
-  $('#toast').hidden = true;
+  hideTip();
   $('#studio').hidden = true;
   $('#home').hidden = false;
   guideProject();
@@ -174,11 +178,15 @@ async function recover(id) {
   try {
     const { project, view, backup, dirty, offline, recovered, digest } = await window.desktop.read(id);
     await enter(project, view, dirty);
-    if (recovered) showRecovery(recovered, digest);
+    if (recovered) {
+      // 先处理找回的修改，别让提示盖住按钮。
+      hideTip();
+      showRecovery(recovered, digest);
+    }
     if (backup) tip('自动备份损坏，已用更早的一份打开');
     if (offline) tip('原文件打不开，已打开自动备份');
   } catch (e) {
-    alert(e.message);
+    say('这个工程打不开。' + reason(e));
   }
 }
 async function output(name, data, credits) {
@@ -194,7 +202,7 @@ async function save(as = false) {
   try {
     if (!(await window.desktop.save(envelope(), as))) return false;
   } catch (err) {
-    alert('工程文件保存失败。' + err.message);
+    say('没有保存成功。' + reason(err));
     return false;
   } finally {
     saving = false;
@@ -211,7 +219,7 @@ async function save(as = false) {
   return true;
 }
 window.desktop.onClose(async () => {
-  if (state.trial && !confirm('放弃未采用的试改并关闭？')) return window.desktop.finish(false);
+  if (state.trial && !(await ask('试改还没采用，放弃并关闭？', '放弃并关闭'))) return window.desktop.finish(false);
   if (state.trial) finishTrial(false);
   clearTimeout(timerSave);
   window.desktop.finish(await persist());

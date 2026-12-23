@@ -11,7 +11,7 @@ import { importMaterials } from './materials.ts';
 import { length, curr } from './history.js';
 import { fmt, triggers, heard, uid } from '../domain/score.js';
 import { state } from './session.js';
-import { modal, $, tip } from './dom.js';
+import { modal, $, tip, say, reason } from './dom.js';
 function exportDlg() {
   modal(
     '导出',
@@ -30,7 +30,7 @@ function exportDlg() {
         !ns.length &&
         !(ext === 'wav' && state.p.cues?.some((c) => c.t < b && c.t + c.duration * 10 > a))
       ) {
-        alert('范围内没有可导出的音符');
+        tip('这一段没有音');
         return false;
       }
       const submit = f.querySelector('[type=submit]');
@@ -115,7 +115,7 @@ async function readInput(files) {
     }
     await importMaterials(files, importFile);
   } catch (err) {
-    alert('无法导入。' + err.message);
+    say('这个文件打不开。' + reason(err));
   }
 }
 

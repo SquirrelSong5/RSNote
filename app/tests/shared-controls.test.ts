@@ -11,12 +11,10 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
       contents: `
         import { btn, ic, pop, tool } from './ui/dom.js';
         import { state } from './ui/session.js';
-        import { samplesDialog } from './ui/samples.ts';
         import { stemsDialog } from './ui/stems.ts';
-        import { stageDialog } from './ui/stage.ts';
         import { cuesDialog } from './ui/cues.ts';
         import { communityDialog } from './ui/community.ts';
-        Object.assign(window, {state, samplesDialog, stemsDialog, stageDialog, cuesDialog, communityDialog});
+        Object.assign(window, {state, stemsDialog, cuesDialog, communityDialog});
         const row = document.querySelector('.btn-row');
         row.innerHTML = tool('add', '添加音轨', {icon:'plus'}) +
           tool('mark', '', {icon:'flag', hint:'标记', pressed:true}) +
@@ -57,11 +55,11 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
     await page.route('https://localhost/**', (route) =>
       route.fulfill({
         contentType: 'text/html',
-        body: '<div class="btn-row"></div><div id="popup" hidden></div><dialog></dialog>',
+        body: '<div class="btn-row"></div><div id="popup" hidden></div><dialog></dialog><div id="toast" popover="manual" hidden></div>',
       }),
     );
     await page.goto('https://localhost/');
-    for (const file of ['ui', 'choices', 'samples', 'stems', 'stage', 'cues', 'community'])
+    for (const file of ['ui', 'choices', 'stems', 'cues', 'community'])
       await page.addStyleTag({ content: readFileSync('ui/' + file + '.css', 'utf8') });
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
     await page.evaluate((p) => {
@@ -69,12 +67,6 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
       w.state.p = p;
       w.desktop = {
         community: async () => ({ items: [] }),
-        sample: async (operation, payload) => {
-          if (operation === 'status') return {};
-          w.sampleOperation = operation;
-          w.request = payload;
-          throw Error('test');
-        },
       };
     }, blank());
     await page.hover('[data-a=add]');
@@ -124,24 +116,6 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
     await page.keyboard.press('Escape');
     assert.ok(await page.isVisible('[data-a=add]:focus'));
 
-    await page.evaluate(() => (window as any).samplesDialog());
-    assert.ok(await page.isDisabled('[data-op=install]'));
-    await page.click('[data-op=choose][data-index="1"]');
-    assert.ok(await page.isVisible('[data-index="1"][aria-pressed=true]:focus'));
-    await page.click('#sample-roots .disclosure-toggle');
-    await page.click('#sample-public');
-    await page.waitForSelector('#sample-public:open');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
-    assert.equal(await page.evaluate(() => (window as any).request), undefined);
-    await page.click('[data-op=download]');
-    assert.equal(await page.evaluate(() => (window as any).sampleOperation), 'instrument');
-    assert.equal(
-      await page.evaluate(() => (window as any).request.key),
-      await page.inputValue('#sample-public'),
-    );
-    await page.keyboard.press('Escape');
-
     await page.evaluate(() => {
       const w = window as any;
       w.state.p.ref = { name: '测试' };
@@ -165,40 +139,7 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
     }
     await page.keyboard.press('Escape');
 
-    await page.evaluate(() => {
-      const w = window as any;
-      delete w.state.p.ref;
-      w.stageDialog();
-    });
-    await page.click('[data-cmd=add]');
-    assert.equal(await page.inputValue('.stage-list'), '0');
-    await page.click('.stage-list');
-    await page.waitForSelector('.stage-list:open');
-    assert.deepEqual(
-      await page.evaluate(() => {
-        const select = document.querySelector('.stage-list');
-        const picker = getComputedStyle(select, '::picker(select)');
-        return [
-          getComputedStyle(select).appearance,
-          picker.appearance,
-          picker.backgroundColor ===
-            getComputedStyle(document.querySelector('#popup')).backgroundColor,
-        ];
-      }),
-      ['base-select', 'base-select', true],
-    );
-    await page.keyboard.press('ArrowUp');
-    await page.keyboard.press('Escape');
-    assert.equal(await page.inputValue('.stage-list'), '0');
-    await page.keyboard.press('Space');
-    await page.waitForSelector('.stage-list:open');
-    await page.keyboard.press('ArrowUp');
-    await page.keyboard.press('Enter');
-    assert.ok(await page.isDisabled('[data-cmd=remove]'));
-    await page.keyboard.press('Tab');
-    assert.ok(await page.isVisible('.stage-cell:focus'));
-    await page.keyboard.press('Escape');
-
+    await page.evaluate(() => delete (window as any).state.p.ref);
     await page.evaluate(() => {
       const w = window as any;
       w.state.p.cues = [
@@ -233,12 +174,10 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
     await page.keyboard.press('Escape');
 
     await page.evaluate(() => (window as any).communityDialog());
-    await page.selectOption('.community select', 'stars');
-    await page.click('[data-community=remote]');
-    await page.click('[data-community=connect]');
-    assert.equal(await page.inputValue('.community select'), '');
-    assert.equal(await page.locator('.community select option').count(), 3);
-    assert.ok(await page.isVisible('[data-community=remote][aria-pressed=true]'));
+    await page.click('[data-work=new]');
+    assert.ok(await page.isVisible('.community [name=title]:focus'));
+    await page.click('[data-work=back]');
+    assert.ok(await page.isVisible('[data-work=new]'));
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -260,7 +199,6 @@ test('深浅主题的按钮、列表、输入和弹层共用圆角，悬停与�
           <div id="brush-menu"><div class="brush-option"><button class="tone">竖琴</button></div></div>
           <div class="segmented"><button aria-pressed="true">原版</button></div>
           <div class="disclosure"><button class="disclosure-toggle">明细</button></div>
-          <div class="community-list"><button>列表</button></div>
           <div id="eng-list"><button>材料</button></div>
           <div id="adapt"><button class="health-row">定位</button></div>
           <input type="checkbox">

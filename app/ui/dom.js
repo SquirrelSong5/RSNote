@@ -55,12 +55,50 @@ export function setPressed(button, value, reflectClass = true) {
   button.setAttribute('aria-pressed', String(!!value));
 }
 let timer;
-function tip(t) {
-  $('#toast').textContent = t;
-  $('#toast').hidden = false;
-  clearTimeout(timer);
-  timer = setTimeout(() => ($('#toast').hidden = true), 3100);
+const toast = $('#toast');
+// A modal dialog covers everything outside it, so the toast moves in and opens as a popover.
+function showToast() {
+  if (toast.matches(':popover-open')) toast.hidePopover();
+  (Array.from(document.querySelectorAll('dialog[open]')).at(-1) ?? document.body).append(toast);
+  toast.hidden = false;
+  toast.showPopover();
 }
+function tip(t) {
+  toast.textContent = t;
+  showToast();
+  clearTimeout(timer);
+  timer = setTimeout(hideTip, 3100);
+}
+export function hideTip() {
+  toast.hidden = true;
+  if (toast.matches(':popover-open')) toast.hidePopover();
+}
+/** Our own question in place of the system one. Resolves true only for the main button. */
+export function ask(text, ok = '确定', cancel = '取消') {
+  const box = document.createElement('dialog');
+  box.className = 'ask';
+  box.setAttribute('aria-label', text);
+  box.innerHTML =
+    '<form method="dialog"><p>' + esc(text) + '</p><div class="btn-row">' +
+    (cancel ? '<button value="">' + esc(cancel) + '</button>' : '') +
+    '<button class="white" value="ok">' + esc(ok) + '</button></div></form>';
+  // Shortcuts behind it must not hear the answer.
+  box.addEventListener('keydown', (e) => e.stopPropagation());
+  return new Promise((resolve) => {
+    box.addEventListener('close', (e) => {
+      e.stopPropagation();
+      box.remove();
+      resolve(box.returnValue === 'ok');
+    });
+    document.body.append(box);
+    box.showModal();
+    box.querySelector('[value=ok]').focus();
+  });
+}
+/** A message that has to be read, such as a failed save. */
+export const say = (text) => ask(text, '知道了', '');
+/** Errors from libraries are in English. Players see one plain sentence instead. */
+export const reason = (error) => (/[\u4e00-\u9fff]/.test(error?.message) ? error.message : '');
 const dlg = $('dialog');
 const disposers = new Set();
 export function onModalClose(dispose) {
@@ -78,6 +116,7 @@ dlg?.addEventListener('close', () => {
 });
 function modal(title, html, submit, ok = '确定') {
   clearModal();
+  if (dlg.contains(toast)) document.body.append(toast);
   dlg.setAttribute('aria-labelledby', 'dialog-title');
   dlg.innerHTML =
     '<form><div class="dhead"><b id="dialog-title">' +
@@ -97,10 +136,11 @@ function modal(title, html, submit, ok = '确定') {
     try {
       if ((await submit(f)) !== false && f.isConnected) dlg.close();
     } catch (err) {
-      alert(err.message);
+      say(reason(err) || '没有完成，请再试一次');
     }
   };
   if (!dlg.open) dlg.showModal();
+  if (!toast.hidden) showToast();
   dlg.querySelector('input:not([type=file])')?.focus();
 }
 function promptText(title, val, fn) {

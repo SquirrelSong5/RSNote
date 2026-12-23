@@ -69,30 +69,10 @@ dialog:has(#engineering) {
 #engineering .eng-sound .segmented label {
   padding-inline: 10px;
 }
-#eng-range {
-  display: flex;
-  align-items: center;
-  gap: 6px 10px;
-  flex-wrap: wrap;
-}
-#eng-legacy-range {
-  flex-wrap: wrap;
-}
-#eng-legacy-range[hidden] {
-  display: none;
-}
 #engineering .eng-hide-heads,
 #engineering .eng-release {
   gap: 8px;
   min-height: 36px;
-}
-#eng-release-help {
-  flex: 1 1 100%;
-  order: 2;
-  margin: 0;
-  color: var(--dim);
-  font-size: 12px;
-  line-height: 1.5;
 }
 #eng-listen {
   margin-inline-start: auto;
@@ -244,9 +224,12 @@ dialog:has(#engineering) {
     display: none;
   }
 }
-#eng-replace {
-  color: var(--dim);
-  font-size: 12px;
+#eng-replace:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px 0;
 }
 #eng-support {
   max-width: min(240px, 36vw);
@@ -704,7 +687,7 @@ dialog:has(#engineering.simple) {
 #engineering:not(.simple) :is(#eng-summary-msg, #eng-delivered) {
   display: none;
 }
-/* 「原版可用 / 需资源包」：图标和文字同一行，GPL 提醒另起一行。 */
+/* 「原版可用 / 需要资源包」：图标和文字同一行，GPL 提醒另起一行。 */
 #eng-pack-note svg {
   display: inline-block;
   vertical-align: -2px;

@@ -79,13 +79,13 @@ for (const [name, scheme, route, actual] of settings)
     assert.deepEqual(own.map((n: string) => map.byId.get(n)!.route), own.map(() => actual), '方案');
     // 状态：界面和 CLI 同一判定。
     const status = packNeed(q);
-    assert.equal(status.label, '需资源包');
+    assert.equal(status.label, '需要资源包');
     assert.equal(status.tracks[0]!.needsPack, true);
     if (scheme !== 'heads') assert.equal(status.tracks[1]!.needsPack, false, '伴奏还是游戏原声');
     assert.equal(cli('inspect', id + '.rsn').pack.message, status.message);
     // 真实 ZIP。
     const bundle = cli('build', 'bundle', id + '.rsn', '--out', id + '.zip');
-    assert.equal(bundle.pack.status, '需资源包');
+    assert.equal(bundle.pack.status, '需要资源包');
     const files = unzipSync(readFileSync(join(cwd, id + '.zip')));
     assert.ok(files['resources.zip'], '交付包有资源包：' + Object.keys(files));
     assert.match(strFromU8(files['使用说明.txt']), /resources\.zip/);
@@ -153,7 +153,7 @@ test('公共录音：分层的（默认 Meta Piano 这种）和不分层的都�
     q.tracks[0].i = 1;
     for (const n of q.tracks[0].clips[0].ns) Object.assign(n, { i: 1, k: midi(n.k, n.i) - midi(0, 1) });
     save(name + '.rsn', q);
-    assert.equal(packNeed(q as never).label, '需资源包', name);
+    assert.equal(packNeed(q as never).label, '需要资源包', name);
     cli('build', 'bundle', name + '.rsn', '--out', name + '.zip');
     const pack = unzipSync(unzipSync(readFileSync(join(cwd, name + '.zip')))['resources.zip']);
     const { mapping } = JSON.parse(strFromU8(pack['circuit.json']));

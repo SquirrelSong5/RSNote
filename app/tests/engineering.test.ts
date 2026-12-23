@@ -321,7 +321,7 @@ test(
       await page.route('https://localhost/**', (route) =>
         route.fulfill({
           contentType: 'text/html',
-          body: '<!DOCTYPE html><dialog></dialog><div id="toast"></div>',
+          body: '<!DOCTYPE html><dialog></dialog><div id="toast" popover="manual"></div>',
         }),
       );
       await page.goto('https://localhost/');
@@ -414,8 +414,8 @@ test(
       await page.click('#support-apply');
       assert.match(await page.textContent('#eng-info'), /红砖块/);
       await page.click('#eng-list [data-block=stone]');
-      assert.ok(await page.isHidden('#eng-support'));
       await page.click('[data-panel=notes]');
+      assert.ok(await page.isHidden('#eng-support'));
       await page.waitForSelector('#eng-list [data-block=stone] img');
       assert.equal(await page.locator('#eng-list [data-block=note_block] img').count(), 8);
       assert.equal(
@@ -452,10 +452,8 @@ test(
       assert.ok(await page.isDisabled('#eng-apply'));
       await page.fill('#eng-width', '7');
       await page.press('#eng-width', 'Tab');
-      const warning = '警告 · 请保持整条线路在模拟距离内，沿线跟随试听，远处的音符可能听不到。';
       assert.deepEqual(await issues.locator('p').allInnerTexts(), [
         '警告 · 折返至少需要 9 格宽，已改用直线。',
-        warning,
       ]);
       await shot('multiple');
       await page.setViewportSize({ width: 900, height: 540 });
@@ -490,8 +488,7 @@ test(
       await page.selectOption('#eng-layer', 'all');
       await page.setViewportSize({ width: 1020, height: 714 });
       await page.selectOption('#eng-layout', 'straight');
-      assert.equal(await issues.innerText(), warning);
-      assert.equal(await issues.evaluate((el) => el.scrollTop), 0);
+      assert.ok(await issues.isHidden());
       await shot('single');
       assert.ok(await page.isHidden('#eng-width'));
       const settings = () =>

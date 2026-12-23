@@ -35,17 +35,7 @@ declare global {
       ): Promise<import('../domain/cues.ts').Cue>;
       sample(action: 'add', value: SampleInput): Promise<Sample>;
       sample(action: 'instrument', value: SampleInput & import('../domain/recorded-public-sound.ts').PublicSelection): Promise<Sample[]>;
-      sample(
-        action: 'cache',
-        key: string | import('../domain/recorded-public-sound.ts').PublicDownloadRequest,
-      ): Promise<import('../native/sample-cache.ts').DownloadStatus>;
-      sample(
-        action: 'status',
-        value?: import('../native/sample-cache.ts').LegacySound[],
-      ): ReturnType<typeof import('../native/sample-cache.ts').sampleStatus>;
-      sample(action: 'import', value: Uint8Array): Promise<Sample[]>;
       sample(action: 'export', value: SamplePack): Promise<Uint8Array>;
-      sample(action: 'install', value: SamplePack): Promise<string | false>;
       assets(
         action: 'cache' | 'refresh',
         version: string,

@@ -764,11 +764,8 @@ footer.trial {
   background: light-dark(var(--light-hover), #303030);
   font-size: 13px;
 }
-#delta {
-  font: 13px var(--mono);
-  color: light-dark(#4b4b4b, #bfbfbf);
-}
 #popup,
+#game,
 select::picker(select),
 dialog {
   background: var(--panel);
@@ -778,6 +775,7 @@ dialog {
   color: var(--fg);
 }
 #popup,
+#game,
 select::picker(select) {
   padding: var(--menu-padding);
 }
@@ -790,6 +788,7 @@ select::picker(select) {
   z-index: 20;
 }
 #popup button,
+#game button,
 select:not([multiple]) option {
   display: flex;
   width: 100%;
@@ -825,6 +824,17 @@ dialog {
 dialog:has(.bank),
 dialog:has(#mapping) {
   width: 695px;
+}
+dialog.ask {
+  --dialog-width: 360px;
+  padding: 18px 20px;
+}
+dialog.ask p {
+  margin: 0 0 18px;
+  overflow-wrap: anywhere;
+}
+dialog.ask .btn-row {
+  justify-content: flex-end;
 }
 dialog::backdrop {
   background: #0008;
@@ -930,8 +940,9 @@ pre {
 }
 #toast {
   position: fixed;
-  bottom: 62px;
-  left: 50%;
+  inset: auto auto 62px 50%;
+  margin: 0;
+  border: 0;
   transform: translateX(-50%);
   color: light-dark(#f2f2f2, #121212);
   background: light-dark(#1d1d1d, #eee);

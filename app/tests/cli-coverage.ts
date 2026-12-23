@@ -66,7 +66,6 @@ export const guardedCommands: Record<string, readonly RegExp[]> = {
 // 界面使用但 CLI 依赖图未引用的 domain/native 导出。键为 文件#导出名。
 export const uiOnly: Record<string, string> = {
   'domain/adapt.ts#View': '类型',
-  'domain/adapt.ts#precise': '绘制起音残差，导出与试听已在 adapt 和 export 内计入',
   'domain/community.ts#Credit': '类型',
   'domain/feedback.ts#FeedbackKind': '类型',
   'domain/community.ts#Note': '类型',
@@ -75,6 +74,7 @@ export const uiOnly: Record<string, string> = {
   'domain/loudness.ts#velocityKinds': '力度栏判断一个音能不能调力度，CLI 的 export、build 用同一模块的 loudness 决定响度',
   'domain/materials.ts#Part': '类型',
   'domain/pack-need.ts#packNeed': 'CLI 经 packReport 返回同一判定：inspect 和 build 各子命令的 pack 字段，探针见 tests/pack-need.test.ts',
+  'domain/pack-need.ts#vanillaLabel': 'CLI 经 packReport 的 status 输出同一名称，界面单独引用是为了只有结构的工程也显示它',
   'domain/playback-gain.ts#auditionGain': '界面单音预听，CLI 的 export、play 用同一模块的 playbackGains',
   'domain/range-selection.js#trialTransform': '打开旧版单轨修改建议，CLI 用 propose/apply',
   'domain/recording-layers.ts#RecordingRequest': '类型',
@@ -91,7 +91,6 @@ export const uiOnly: Record<string, string> = {
   'domain/show.ts#LayerOp': '类型',
   'domain/show.ts#showPreviewEnd': '演出预览时间轴长度，show review 由调用方给出范围',
   'domain/sound-plan.ts#TrackBand': '类型',
-  'domain/sound-plan.ts#headSince': '头颅版本提示，build diagnose 返回版本问题',
   'domain/stage.ts#StageInput': '类型',
   'domain/stage.ts#stageKinds': '菜单文案，stage --help 列出同一类型',
   'domain/stems.ts#Stems': '类型',
@@ -102,9 +101,6 @@ export const uiOnly: Record<string, string> = {
   'native/desktop-session.ts#desktopInbox': '桌面窗口接收端，对应 CLI askDesktop，tests/desktop-session.ts 使用实际 Electron 与命令行验证。',
   'native/cli-activity.ts#readCliActivity': '桌面端按已打开文件筛选 CLI 通知。tests/cli-activity.test.ts 用真实 CLI 进程验证读写双方。',
   'native/layout-library.ts#Request': '类型',
-  'native/sample-cache.ts#DownloadStatus': '类型',
-  'native/samples.ts#cacheSample': '桌面 IPC 包装，CLI 直接调用 native/sample-cache.ts',
-  'native/samples.ts#sampleStatus': '桌面 IPC 包装，CLI 直接调用 native/sample-cache.ts',
   'native/skills.js#readSkill': '设置页预览 Skill 文本，skill status 返回路径',
   'native/updates.js#Updates': '桌面自动更新，CLI 随安装包更新',
 };
@@ -115,7 +111,7 @@ export const channels: Record<string, string> = {
   zip: 'build export 分片 ZIP、build bundle',
   'circuit-pack': 'build pack、build bundle，含 --hide-heads 主包透明贴图及交付包恢复覆盖层',
   'layout-library': 'layout library',
-  sample: 'samples status、samples cache',
+  sample: 'samples add、build pack、cues add',
   community: 'community',
   repository: '仅桌面：打开项目主页',
   feedback: 'feedback 生成同一份反馈内容和 GitHub 链接，--log 附出错记录。命令行失败自动记入同一份记录',
@@ -244,7 +240,7 @@ export function uiFiles() {
 }
 export function preloadChannels() {
   const text = readFileSync('native/preload.cjs', 'utf8');
-  return [...text.matchAll(/ipcRenderer\.invoke\('([^']+)'/g)].map((m) => m[1]);
+  return [...text.matchAll(/\binvoke\('([^']+)'/g)].map((m) => m[1]);
 }
 
 // 写入回执中不发声的音符总数，按轨汇总后求和。

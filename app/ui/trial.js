@@ -5,10 +5,13 @@ import { refreshAudio } from './audio.js';
 import { snap, push, changed } from './history.js';
 import { state } from './session.js';
 import { tip, modal, esc } from './dom.js';
+import { voiceName } from './instruments.js';
+import { voiceId } from '../domain/edit.js';
+import { voices } from '../domain/catalog.js';
 import { applyProposal } from '../domain/proposal-ops.ts';
 function finishTrial(apply) {
   if (apply)
-    push('试改 · ' + state.trial.name + ' ' + state.trial.ids.length + ' 个音', state.trial.s);
+    push('采用建议', state.trial.s);
   else state.p.tracks = state.trial.s.tracks;
   state.loop = state.trial.old;
   state.trial = null;
@@ -18,7 +21,7 @@ function finishTrial(apply) {
     refreshAudio();
     render();
   }
-  tip(apply ? '已采用，可一次撤销' : '已放弃，原稿未变');
+  tip(apply ? '已采用，可以撤销' : '没有采用，原来的谱没变');
 }
 
 // A version 1 proposal: one group of notes on one track, moved in time or
@@ -36,8 +39,8 @@ function startShift(a, ns, v) {
   state.trial = {
     s,
     ids: a.ids,
-    name: s.tracks[a.track].name,
-    counts: s.tracks[a.track].name + ' ' + a.ids.length + ' 音',
+    name: 'AI 的建议',
+    ops: [{ op: 'note.set', track: a.track + 1, ids: a.ids, shift: a.shift, voice: v === null || v === undefined ? undefined : voices[v].id }],
     old: state.loop,
   };
   state.mode = 'rs';
@@ -52,34 +55,34 @@ function startShift(a, ns, v) {
 
 // A version 2 proposal from an agent: whole edit ops across tracks and a time
 // range. Before and after share one loop, so both start and end together.
-function describeOp(o) {
-  const parts = ['轨 ' + o.track];
-  if (o.start !== undefined) parts.push(o.start + '–' + o.end + ' 刻');
-  if (o.ids) parts.push(o.ids.length + ' 个音');
-  if (o.t !== undefined) parts.push('第 ' + o.t + ' 刻');
-  if (o.shift) parts.push((o.shift > 0 ? '推迟 ' : '提前 ') + Math.abs(o.shift) + ' 刻');
-  if (o.transpose) parts.push('移调 ' + (o.transpose > 0 ? '+' : '') + o.transpose);
-  if (o.voice) parts.push('音色 ' + o.voice);
-  if (o.to !== undefined) parts.push('到轨 ' + o.to);
-  const verb = { 'note.set': '修改', 'note.add': '添加', 'note.copy': '复制', 'note.delete': '删除' }[o.op];
-  return verb + ' · ' + parts.join(' · ');
+const signed = (n, up, down, unit) => (n > 0 ? up : down) + Math.abs(n) + unit;
+/** One change in plain words, such as 「旋律 0–12 刻整体升 2 个半音」. */
+export function describeOp(o, tracks) {
+  const name = (r) => tracks[r - 1]?.name ?? '第 ' + r + ' 轨';
+  const where = name(o.track) + (o.start === undefined ? ' ' : ' ' + o.start + '–' + o.end + ' 刻');
+  const some = o.ids ? '的 ' + o.ids.length + ' 个音' : '';
+  if (o.op === 'note.add') return name(o.track) + ' 第 ' + o.t + ' 刻加一个音';
+  if (o.op === 'note.delete') return where + (some || '的音') + '删掉';
+  const how = [
+    o.op === 'note.copy' && '复制' + (o.to && o.to !== o.track ? '到 ' + name(o.to) : '一份'),
+    o.transpose && signed(o.transpose, '升 ', '降 ', ' 个半音'),
+    o.shift && signed(o.shift, '推迟 ', '提前 ', ' 刻'),
+    o.voice && '换成' + voiceName(voiceId(o.voice)),
+    o.a !== undefined && '改音量',
+    o.tail !== undefined && '改时长',
+    o.articulation !== undefined && '改奏法',
+    o.soundRoute !== undefined && '改游戏里的声音',
+  ].filter(Boolean);
+  return where + (some || '整体') + how.join('，');
 }
 function proposalPreview(a, only, source) {
   const doc = { format: 'RSNote-prototype-1', project: { ...state.p, tracks: source.tracks }, view: {} };
   return applyProposal(doc, a, only ? { only } : {});
 }
 function showProposal(r, only) {
-  const t = state.trial,
-    byTrack = new Map();
-  for (const c of r.changes) byTrack.set(c.track, (byTrack.get(c.track) ?? 0) + 1);
+  const t = state.trial;
   state.p.tracks = r.doc.project.tracks;
-  Object.assign(t, {
-    ids: r.changes.filter((c) => c.kind !== 'delete').map((c) => c.id),
-    counts: [...byTrack]
-      .map(([j, n]) => (state.p.tracks[j - 1]?.name ?? '轨 ' + j) + ' ' + n + ' 处')
-      .join(' · '),
-    summary: '改 ' + r.summary.set + ' · 增 ' + r.summary.add + ' · 删 ' + r.summary.delete,
-  });
+  t.ids = r.changes.filter((c) => c.kind !== 'delete').map((c) => c.id);
   t.proposal.only = only;
   state.selected = t.ids;
   state.loop = [...r.window];
@@ -97,7 +100,8 @@ function startProposal(a) {
   state.trial = {
     s,
     ids: [],
-    name: typeof a.label === 'string' && a.label ? a.label : '外部建议',
+    name: typeof a.label === 'string' && a.label ? a.label : 'AI 的建议',
+    ops: a.ops,
     old: state.loop,
     proposal: { a, only: null },
   };
@@ -110,9 +114,8 @@ function pickProposalOps() {
   const { a, only } = t.proposal,
     chosen = new Set(only ?? a.ops.map((_, j) => j + 1));
   modal(
-    '选择要采纳的操作',
-    '<p>每项都在原稿上依次应用，改前和改后在同一循环范围内试听。</p>' +
-      a.ops
+    'AI 的建议',
+    a.ops
         .map(
           (o, j) =>
             '<label><input type="checkbox" role="switch" name="op" value="' +
@@ -120,19 +123,17 @@ function pickProposalOps() {
             '"' +
             (chosen.has(j + 1) ? ' checked' : '') +
             '> ' +
-            (j + 1) +
-            ' · ' +
-            esc(describeOp(o)) +
+            esc(describeOp(o, t.s.tracks)) +
             '</label>',
         )
         .join(''),
     (f) => {
       const pick = [...f.querySelectorAll('input[name=op]:checked')].map((x) => +x.value);
-      if (!pick.length) return tip('至少保留一项，或直接放弃试改'), false;
+      if (!pick.length) return tip('至少留一处，都不要就点「不要」'), false;
       const next = pick.length === a.ops.length ? null : pick;
       showProposal(proposalPreview(a, next, t.s), next);
     },
-    '试听所选',
+    '只听选中的',
   );
 }
 

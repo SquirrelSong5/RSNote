@@ -11,13 +11,13 @@ import { sampleProject } from '../domain/sample.js';
 import { threeRouteProject } from './playback-circuit-fixture.ts';
 import { blank, clip, note, track, uid } from '../domain/score.js';
 
-test('借用方块和头颅：需资源包，逐轨给原因', () => {
+test('借用方块和头颅：需要资源包，逐轨给原因', () => {
   const q = threeRouteProject();
   const status = packNeed(q);
   assert.equal(status.label, packLabel);
-  assert.equal(status.message, '需资源包：借用方块 2 个音 · 头颅 1 个音');
+  assert.equal(status.message, '需要资源包：借用方块 2 个音 · 头颅 1 个音');
   assert.deepEqual(status.reasons.map((r) => [r.code, r.count]), [['base', 2], ['head', 1]]);
-  assert.equal(status.tracks[0]?.message, '本轨需资源包：借用方块 2 个音 · 头颅 1 个音');
+  assert.equal(status.tracks[0]?.message, '本轨需要资源包：借用方块 2 个音 · 头颅 1 个音');
 });
 
 test('有音在游戏里不响：不写「原版可用」，直接说几个音不响', () => {
@@ -48,7 +48,7 @@ test('一部分不响、其余要资源包：两件事都说，不响在前', ()
   const status = packNeed(q);
   assert.equal(status.label, '1 个音不响');
   assert.equal(status.needsPack, true);
-  assert.match(status.message, /^1 个音不响：超出原版音域（25 个音）。其余需资源包：/);
+  assert.match(status.message, /^1 个音不响：超出原版音域（25 个音）。其余需要资源包：/);
 });
 
 test('人声音效和舞台演出算在全曲，只用游戏原声时不算', () => {
@@ -58,7 +58,7 @@ test('人声音效和舞台演出算在全曲，只用游戏原声时不算', ()
     cues: [{ t: 0 }, { t: 5 }], stage: [{ t: 2, kind: 'light', level: 15 }],
   };
   const status = packNeed(q);
-  assert.equal(status.message, '需资源包：人声和音效 2 段 · 舞台演出 1 处');
+  assert.equal(status.message, '需要资源包：人声和音效 2 段 · 舞台演出 1 处');
   assert.equal(status.tracks[0]?.needsPack, false);
   assert.equal(packNeed({ ...q, buildSoundScheme: 'vanilla' }).needsPack, false);
 });
@@ -71,7 +71,7 @@ test('旧版设置：工程音色换了声音的乐器整首要资源包', () =>
     samples: [{ id: 'harp', name: '钢琴', file: 'p.wav', source: '本地文件', license: '', original: 'AAAA', ogg: 'T2dnUw==', sha256: '0'.repeat(64) }],
   };
   const status = packNeed(q as never);
-  assert.equal(status.message, '需资源包：换了声音的乐器 2 个音');
+  assert.equal(status.message, '需要资源包：换了声音的乐器 2 个音');
   assert.deepEqual(status.tracks.map((t) => t?.label), [packLabel, vanillaLabel]);
 });
 
@@ -115,9 +115,9 @@ test('CLI inspect 和 build 返回同一判定和原因', (t) => {
   writeFileSync(join(cwd, 'a.rsn'), JSON.stringify({ format: 'RSNote-prototype-1', schema: 1, project }));
   const expected = packNeed(project);
   const info = call(['inspect', 'a.rsn']);
-  assert.equal(info.pack.status, '需资源包');
+  assert.equal(info.pack.status, '需要资源包');
   assert.equal(info.pack.message, expected.message);
-  assert.deepEqual(info.pack.tracks[0], { track: 1, status: '需资源包', needsPack: true,
+  assert.deepEqual(info.pack.tracks[0], { track: 1, status: '需要资源包', needsPack: true,
     message: expected.tracks[0]!.message, reasons: expected.tracks[0]!.reasons });
   assert.deepEqual(info.licenseNotices, []);
   const bundle = call(['build', 'bundle', 'a.rsn', '--out', 'a.zip']);

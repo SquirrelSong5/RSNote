@@ -25,10 +25,6 @@ export const routeLabel: Record<SoundRoute, string> = {
 export const sourceLabel = { note: '单独设置', track: '跟随音轨', project: '跟随全曲' };
 export const option = (value: string, title: string) => `<option value="${value}">${title}</option>`;
 
-export function schemeOptions(legacy = legacyScheme) {
-  return option('', legacy) + soundSchemes.map(s => option(s, schemes[s][0])).join('');
-}
-
 // 新建工程和「游戏声音」共用的二选一。
 export function soundChoice(name: string, current?: SoundScheme) {
   const main = mainScheme(current);
@@ -38,28 +34,15 @@ export function soundChoice(name: string, current?: SoundScheme) {
   }</div>`;
 }
 
-export function playbackButton() {
-  const scheme: SoundScheme | undefined = state.p.buildSoundScheme;
-  const name = scheme ? schemes[mainScheme(scheme)][0] : legacyScheme;
-  const full = scheme && scheme !== mainScheme(scheme) ? name + ' · ' + schemes[scheme][0] : name;
+// 顶栏只有这一个入口，直接写结果：原版可用、需要资源包，或几个音不响。
+export function soundButton() {
+  const { silent, needsPack, label, message } = packNeed(state.p);
   return btn({ 'data-a': 'playback-plan', 'aria-haspopup': 'dialog' },
-    '<span class="mode-label">游戏声音</span>' + name + ic('down', 14),
-    '游戏里怎么发声，对比乐谱和游戏里的效果', '', !!state.trial, undefined, '游戏声音 · ' + full);
+    ic(silent.length ? 'alert' : needsPack ? 'pack' : 'check', 14) + label, message,
+    'pack-badge' + (silent.length ? ' has-silent' : ''), !!state.trial, undefined, '游戏声音 · ' + message);
 }
 
-// 「原版可用 / 需资源包」，放在「游戏声音」按钮后面。悬停或聚焦看原因，点开「游戏声音」。
-// 有音在游戏里不响时改成「3 个音不响」，点一下跳到那个音，再点跳下一个。
-export function packBadge() {
-  const status = packNeed(state.p);
-  if (status.silent.length)
-    return btn({ 'data-a': 'silent' }, ic('alert', 14) + status.label, status.message + '。点一下定位',
-      'pack-badge has-silent', !!state.trial, undefined, status.message);
-  return btn({ 'data-a': 'pack-status', 'aria-haspopup': 'dialog' },
-    ic(status.needsPack ? 'pack' : 'check', 14) + status.label, status.message,
-    'pack-badge', !!state.trial, undefined, status.message);
-}
-
-// 工程用了 GPL 音色时，在「需资源包」后面加一个提醒。悬停或聚焦看许可和影响，点开录音详情。
+// 工程用了 GPL 音色时，在「需要资源包」后面加一个提醒。悬停或聚焦看许可和影响，点开用到的录音。
 export function licenseBadge() {
   const [notice] = licenseNotices(state.p);
   if (!notice) return '';
@@ -68,21 +51,11 @@ export function licenseBadge() {
     notice.message);
 }
 
-/** 当前选中的是不响的音时给下一个，否则给第一个。 */
-export function nextSilent() {
-  const { silent } = packNeed(state.p);
-  return silent[(silent.findIndex((s) => state.selected.includes(s.noteId)) + 1) % silent.length];
-}
-
-// 轨头小图标。整首都原版可用时不加，免得每条轨都多一个记号。
+// 轨头小图标，只标真的需要资源包的轨。有不响的音时轨头已有提醒，不再叠一个。
 export function trackPackMark(r: number) {
-  const status = packNeed(state.p);
-  const track = status.tracks[r];
-  // 有不响的音时，轨头已有「建造受限」提醒，不再叠一个图标。
-  if (!status.needsPack || !track || track.silent.length) return '';
-  return `<button type="button" class="pack-mark${track.needsPack ? ' needs-pack' : ''}" data-a="pack-status" ` +
-    `data-tip="${esc(track.message)}" aria-label="${esc(track.message)}" aria-haspopup="dialog"${state.trial ? ' disabled' : ''}>` +
-    ic(track.needsPack ? 'pack' : 'check', 13) + '</button>';
+  const track = packNeed(state.p).tracks[r];
+  if (!track?.needsPack || track.silent.length) return '';
+  return `<span class="pack-mark" role="img" data-tip="${esc(track.message)}" aria-label="${esc(track.message)}">${ic('pack', 13)}</span>`;
 }
 
 export function allocationDisplay(event: SoundEvent) {

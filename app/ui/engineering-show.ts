@@ -1,7 +1,7 @@
 import type { CircuitPlan } from '../domain/circuit.ts';
 import type { Show } from '../domain/show.ts';
 import { sceneFor, type ShowScene } from '../domain/show-scene.ts';
-import { frameWidth, frameHeight, renderShow, estimate } from '../domain/show-render.ts';
+import { frameWidth, frameHeight, renderShow } from '../domain/show-render.ts';
 import { btn, ic, setPressed } from './dom.js';
 import { optionTags } from './choices.js';
 
@@ -17,7 +17,7 @@ export const showButton = () =>
   );
 export const showTools = `<div id="eng-audience" hidden>
  <label>${ic('eye')}<select id="eng-seat" aria-label="观众视角"></select></label>
- <span id="eng-stats" title="${estimate}"></span>
+ <span id="eng-stats"></span>
  <select id="eng-object" aria-label="演出对象"></select>
  <label><input id="eng-locked" type="checkbox" role="switch">锁定</label>
  </div>`;
@@ -56,22 +56,15 @@ export function mountShow(
       const { rgba, stats: s } = renderShow(scene, seat.value, t);
       ctx.putImageData(new ImageData(rgba, frameWidth, frameHeight), 0, 0);
       const screen = s.screen;
-      const message = ['几何估算', t + ' 游戏刻', s.visible + '/' + s.active + ' 点可见'];
-      if (screen)
-        message.push(
-          screen.visibleFraction === null
-            ? '屏幕出框'
-            : '屏内可见 ' + Math.round(screen.visibleFraction * 100) + '%',
-        );
+      const message: string[] = [];
+      if (screen?.visibleFraction === null) message.push('屏幕出框');
       if (screen?.clipFraction) message.push('裁切 ' + Math.round(screen.clipFraction * 100) + '%');
-      if (screen?.video) message.push('视频帧 ' + screen.video.frame + '（刻 ' + screen.video.tick + '）');
-      if (s.missing.length) message.unshift('锚点缺失 ' + s.missing.join('、'));
-      if (s.conflicts.length) message.unshift('锚点歧义 ' + s.conflicts.join('、'));
+      if (s.missing.length) message.unshift('找不到对应的音 ' + s.missing.join('、'));
+      if (s.conflicts.length) message.unshift('对应的音不止一个 ' + s.conflicts.join('、'));
       stats.textContent = message.join(' · ');
-      stats.title = stats.textContent + ' · ' + estimate + ' · 屏幕和视频仅预览，图层可在舞台数据包中另选导出';
     } catch (error) {
       ctx.clearRect(0, 0, frameWidth, frameHeight);
-      stats.textContent = stats.title = error.message;
+      stats.textContent = error.message;
     }
   }
   function animate() {

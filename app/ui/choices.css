@@ -253,40 +253,44 @@ dialog:has(#skill-target) .skill-terminal[open] .code-block {
   padding: 0 14px 9px;
   color: var(--tool-accent);
 }
-.version-tools {
-  display: flex;
-  gap: 10px;
-  margin: 20px 0 12px;
+.version-row {
+  gap: 20px;
+  position: relative;
 }
-.version-tools input {
+.version-row::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: var(--icon-down) center / contain no-repeat;
+  pointer-events: none;
+}
+#version-pick {
   flex: 1;
-}
-.version-tools button {
-  height: 35px;
-  padding: 0 16px;
+  anchor-name: --version-pick;
+  padding-right: 32px;
 }
 #game {
-  grid-auto-flow: row;
-  grid-template-columns: repeat(4, 1fr);
-  max-height: 146px;
+  position: fixed;
+  position-anchor: --version-pick;
+  inset: anchor(bottom) auto auto anchor(left);
+  position-try-fallbacks: flip-block;
+  width: anchor-size(width);
+  margin-block: 4px;
+  max-height: 260px;
   overflow: auto;
-  padding-right: 4px;
-  gap: 7px;
+  scrollbar-width: thin;
 }
-#game button {
-  height: 44px;
-  font: 14px var(--mono);
-  gap: 1px;
+#game small {
+  color: var(--subtle);
 }
-#game button small {
-  line-height: 1.1;
-  font-size: 10px;
-}
-#game:empty {
-  display: none;
+#game p {
+  margin: 6px 10px;
 }
 #asset-status {
-  min-height: 44px;
+  min-height: 22px;
   margin: 15px 0 0;
   color: var(--subtle);
 }
@@ -370,22 +374,6 @@ select option:focus-visible {
 .project-name input {
   flex: 1;
   font-weight: 400;
-}
-.version-tools {
-  align-items: center;
-}
-.version-tools b {
-  margin-right: auto;
-}
-.version-tools #query {
-  width: 150px;
-  flex: none;
-}
-.required {
-  font-size: 11px;
-  color: var(--subtle);
-  font-weight: 400;
-  margin-left: 6px;
 }
 #offline-row {
   margin: 14px 0 0;

@@ -16,6 +16,7 @@ import { curr, findClip } from './history.js';
 import { clamp } from '../domain/score.js';
 import { syncRollDrag, rollDrag } from './roll-drag.ts';
 import { drawResizeHint } from './note-length.ts';
+import { describeOp } from './trial.js';
 const gridX = () => $('#ruler')?.getBoundingClientRect().left ?? rail();
 const viewWidth = () => Math.max(1, $('#workspace').clientWidth - rail() - 8);
 const drumKey = noteLabel;
@@ -95,31 +96,12 @@ function render(reset = false) {
       : state.sel.length ? '已选 ' + state.sel.length + ' 个片段'
         : '';
   $('#footer-controls').innerHTML = state.trial
-    ? '<b>' +
-      esc(state.trial.name) +
-      ' · ' +
-      state.trial.ids.length +
-      ' 个音</b><span class="trial-scope">' +
-      esc(state.trial.counts) +
-      '</span>' +
-      (state.trial.proposal
-        ? btn(
-            'trialops',
-            '操作 ' +
-              (state.trial.proposal.only?.length ?? state.trial.proposal.a.ops.length) +
-              '/' +
-              state.trial.proposal.a.ops.length,
-            '选择要采纳的操作',
-          ) +
-          '<span id="delta">' +
-          esc(state.trial.summary) +
-          '</span>'
-        : '') +
+    ? '<b>' + esc(state.trial.name) + '</b>' + trialScope(state.trial) +
       '<div class="fill"></div><div class="switch">' +
-      btn('before', '改前', '', on(state.before)) +
-      btn('after', '改后', '', on(!state.before)) +
+      btn('before', '听原来的', '', on(state.before)) +
+      btn('after', '听改后的', '', on(!state.before)) +
       '</div>' +
-      btn('discard', '放弃') +
+      btn('discard', '不要') +
       btn('accept', '采用', '', 'white')
     : '<span class="status">' +
       esc(status) +
@@ -136,6 +118,12 @@ function render(reset = false) {
     revealTrack();
     revealNote();
   }
+}
+// One change is written out. More open as a list where each can be left out.
+function trialScope({ ops, proposal, s }) {
+  if (ops.length === 1) return '<span class="trial-scope">' + esc(describeOp(ops[0], s.tracks)) + '</span>';
+  const kept = proposal.only?.length ?? ops.length;
+  return btn('trialops', (kept < ops.length ? '选了 ' + kept + ' / ' : '') + ops.length + ' 处修改', '看改了哪里，去掉不要的', 'light');
 }
 /** Pan, zoom, playback and drags. Keeps every element that takes input. */
 export function renderViewport() {

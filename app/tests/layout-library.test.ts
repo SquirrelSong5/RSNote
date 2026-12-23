@@ -203,7 +203,7 @@ test(
       await page.route('https://localhost/**', (route) =>
         route.fulfill({
           contentType: 'text/html',
-          body: '<!DOCTYPE html><dialog></dialog><div id="toast"></div>',
+          body: '<!DOCTYPE html><dialog></dialog><div id="toast" popover="manual"></div>',
         }),
       );
       await page.exposeFunction('library', layoutLibrary);

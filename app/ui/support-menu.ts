@@ -11,7 +11,7 @@ function tile(url?: string) {
 export function paintSupport(button: HTMLButtonElement, url?: string) {
   const name = supportById.get(button.value).name;
   button.innerHTML = tile(url) + '<b>' + esc(name) + '</b>' + ic('up', 15);
-  button.setAttribute('aria-label', '选择支撑与导电方块，当前为' + name);
+  button.setAttribute('aria-label', '选择垫脚方块，当前为' + name);
 }
 
 export function openSupportMenu(
@@ -29,7 +29,7 @@ export function openSupportMenu(
   const problem = supportError(current, game);
   const categories = ['全部', ...new Set(items.map((b) => b.category))];
   dialog.innerHTML = `
- <div class="support-head"><b id="support-title">支撑与导电</b><span>Java ${esc(game || '未设置 · 仅通用方块')}</span><button type="button" id="support-cancel">取消</button></div>
+ <div class="support-head"><b id="support-title">垫脚方块</b><span>Java ${esc(game || '未设置 · 仅通用方块')}</span><button type="button" id="support-cancel">取消</button></div>
  <div class="support-tools"><input autofocus type="search" placeholder="搜索中文名或方块 ID" aria-label="搜索方块"><select aria-label="方块分类">${categories.map((c) => '<option>' + c + '</option>').join('')}</select></div>
  <div class="support-summary"><span role="status"></span><progress aria-label="下载进度" hidden></progress><button type="button" id="support-download" hidden>从 Mojang 下载</button></div>
  <div class="support-grid" role="group" aria-label="可用方块"></div>

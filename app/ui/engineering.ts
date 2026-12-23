@@ -1,8 +1,8 @@
 import { editSpatialLayout } from './spatial-editor.ts';
-import { rangeBar, rangeOutput, outputBank, legacyAssets, recordingLabel, releaseAvailability, releaseLabel } from './engineering-range.ts';
-import { eventsFor, setSoundScheme, type SoundMode, type SoundScheme, type Trigger } from '../domain/sound-plan.ts';
+import { rangeBar, rangeOutput, outputBank, legacyAssets, recordingLabel, releaseAvailable, releaseLabel } from './engineering-range.ts';
+import { eventsFor, setSoundScheme, type SoundMode, type Trigger } from '../domain/sound-plan.ts';
 import { allocationDisplay, pitchIssue } from './playback-display.ts';
-import { packNeed } from '../domain/pack-need.ts';
+import { packNeed, vanillaLabel } from '../domain/pack-need.ts';
 import { licenseNotices } from '../domain/sound-license.ts';
 import { locatePlaybackNote } from './playback-locate.ts';
 import { voices } from '../domain/catalog.js';
@@ -31,7 +31,7 @@ import releases from '../domain/releases.json' with { type: 'json' };
 import { D } from './media.js';
 import { output } from './projects.js';
 import { guideConstruction, guideExport } from './onboarding.ts';
-import { deliveryHelp } from './onboarding-lessons.ts';
+import { deliveryHelp } from './delivery-help.ts';
 import { player } from './engineering-player.ts';
 import { mountShow, showButton, showTools } from './engineering-show.ts';
 import { showPreviewEnd } from '../domain/show.ts';
@@ -75,7 +75,7 @@ type Project = Omit<CircuitProject, 'tracks'> & {
 };
 type Control<K extends string> = K extends 'canvas' | 'marks'
   ? HTMLCanvasElement
-    : K extends 'routing' | 'layer' | 'scope' | 'format' | 'game' | 'mode' | 'layout' | 'target' | 'scheme'
+    : K extends 'routing' | 'layer' | 'scope' | 'format' | 'game' | 'mode' | 'layout' | 'target' | 'legacy-range'
     ? HTMLSelectElement
     : K extends 'follow' | 'space' | 'stack' | 'time' | 'width' | 'release' | 'hide-heads'
       ? HTMLInputElement
@@ -129,19 +129,19 @@ function template(q: Project, range: [number, number]) {
         ${releases.map(v=>'<option value="'+esc(v)+'">Java '+esc(v)+'</option>').join('')}
       </select>
       <select id="eng-format" aria-label="导出格式">
-        <option value="bundle" selected>放进游戏 · 结构和资源包</option>
-        <option value="litematic">投影 · .litematic</option>
-        <option value="pack" hidden>音色资源包 · .zip</option>
-        ${q.stage?.length ? '<option value="show">演出数据包 · .zip</option>' : ''}
-        <option value="intro">片头音色展示区 · .zip</option>
-        <option value="schem">WorldEdit · .schem</option>
-        <option value="mcfunction">放置函数 · .mcfunction</option>
-        <option value="nbt">原版结构 · .nbt / .zip</option>
-        <option value="json">蓝图 · rsnote-plan.json</option>
-        <option value="materials">材料表 · .csv</option>
-        <option value="tuning">建造与调音 · .csv</option>
+        <option value="bundle" selected>放进游戏</option>
+        <option value="litematic">投影文件</option>
+        <option value="pack" hidden>音色资源包</option>
+        ${q.stage?.length ? '<option value="show">演出数据包</option>' : ''}
+        <option value="intro">片头音色展示</option>
+        <option value="schem">WorldEdit 文件</option>
+        <option value="mcfunction">放置函数</option>
+        <option value="nbt">原版结构文件</option>
+        <option value="json">蓝图数据</option>
+        <option value="materials">材料表</option>
+        <option value="tuning">调音表</option>
       </select>
-      <button id="eng-vanilla" type="button" data-tip="听众不用装资源包。点「保存到工程」才会记住">只用游戏原声</button>
+      <button id="eng-vanilla" type="button" aria-pressed="false">只用游戏原声</button>
       <button id="eng-export" class="white">${ic('out')}<span>${advanced ? '导出' : '导出到游戏'}</span></button>
       <button data-a="dismiss" aria-label="关闭">${ic('close')}</button>
     </div>
@@ -150,22 +150,22 @@ function template(q: Project, range: [number, number]) {
       <p id="eng-problems" hidden><span></span><button type="button" id="eng-problems-open" class="light">去看看</button></p>
       <div id="eng-delivered" hidden></div>
       <p id="eng-summary-msg" role="status"></p>
-      <button type="button" id="eng-more" class="eng-more" aria-expanded="${advanced}" aria-controls="eng-advanced">${ic('down', 14)}进阶：布线、宽度、三维预览、演出、材料与调音</button>
+      <button type="button" id="eng-more" class="eng-more" aria-expanded="${advanced}" aria-controls="eng-advanced">${ic('down', 14)}进阶</button>
     </div>
     <div id="eng-advanced">
     <div class="eng-bar">
       ${showButton()}
-      <select id="eng-scope" aria-label="建造范围"><option value="all">全曲 · 可听轨</option>
-        ${range ? `<option selected value="range">选区 · ${range[0]} 至 ${range[1]} 刻</option>` : ''}</select>
-      <select id="eng-routing" aria-label="分线">
+      <label>范围 <select id="eng-scope"><option value="all">全曲 · 可听轨</option>
+        ${range ? `<option selected value="range">选区 · ${range[0]} 至 ${range[1]} 刻</option>` : ''}</select></label>
+      <label>走线 <select id="eng-routing" aria-label="走线 · 怎么分线">
         <option value="track">按音轨分线</option><option value="compact">同刻复用</option>
         <option value="instrument">按音色分线</option><option value="group">按分组分线</option>
       </select>
-      <select id="eng-layout" aria-label="布线"><option value="straight">直线布线</option><option value="snake">蛇形布线</option></select>
+      <select id="eng-layout" aria-label="走线 · 直线或蛇形"><option value="straight">直线</option><option value="snake">蛇形</option></select></label>
       <label id="eng-span" hidden>宽度 <input id="eng-width" type="number" required min="1" max="360000"></label>
       <button type="button" id="eng-recommend" data-tip="恢复推荐宽度，随分线、范围和延音调整"></button>
       <button id="eng-library" aria-haspopup="dialog">${ic('arrange')}布局库</button>
-      <select id="eng-mode" aria-label="延音" data-tip="保留补触发会把乐谱延音所需的额外敲击也做进结构。仅自然音只在每个音符开头敲一次，适合减少线路。实录的音尾另由录音和淡出设置决定。"><option value="full">保留补触发</option><option value="natural">仅自然音</option></select>
+      <label>长音 <select id="eng-mode" data-tip="保留补触发会把乐谱延音所需的额外敲击也做进结构。仅自然音只在每个音符开头敲一次，适合减少线路。实录的音尾另由录音和淡出设置决定。"><option value="full">保留补触发</option><option value="natural">仅自然音</option></select></label>
       <span class="fill"></span>
       <button id="eng-apply" class="light" data-tip="保存音域、分线、布线、宽度和支撑材料，可在乐谱撤销">${ic('save')}保存到工程</button>
     </div>
@@ -197,10 +197,6 @@ function template(q: Project, range: [number, number]) {
         <div class="eng-inspect">
           ${showTools}
           <div id="eng-info"></div>
-          <label id="eng-replace" data-tip="统一替换支撑和导电方块，保留音符盒与乐器垫块">
-            <span>支撑与导电</span>
-            <button type="button" id="eng-support" aria-haspopup="dialog"></button>
-          </label>
           <button id="eng-down" hidden title="源音符降低一个半音">降半音</button>
           <button id="eng-up" hidden title="源音符升高一个半音">升半音</button>
           <button id="eng-locate" hidden>回到乐谱</button>
@@ -226,6 +222,7 @@ function template(q: Project, range: [number, number]) {
         <div class="eng-tabs" role="group" aria-label="建造清单">
           <button data-panel="materials">材料</button><button data-panel="notes">调音</button>
         </div>
+        <div id="eng-replace"><span>垫脚方块</span><button type="button" id="eng-support" aria-haspopup="dialog"></button></div>
         <div id="eng-sub"></div>
         <div id="eng-list"></div>
         <div id="eng-pages"></div>
@@ -267,31 +264,32 @@ export function engineering() {
   let draftRange = q.buildRange ?? (q.samples?.some(sample => sample.layer) ? 'vanilla' : undefined);
   let draftSoundMode = q.buildSoundMode ?? 'legacy', preferSource = false;
   let draftScheme = q.buildSoundScheme;
-  const scheme = el('scheme');
   const legacyChoices = el('legacy-range');
   const onlyVanilla = el('vanilla');
+  // 只在有音要资源包时才需要这个开关。再点一次回到原来的游戏声音。
+  const packScheme = draftScheme === 'vanilla' ? 'auto' : draftScheme;
   function showScheme() {
-    scheme.value = draftScheme ?? '';
-    legacyChoices.hidden = !!draftScheme;
-    onlyVanilla.hidden = draftScheme === 'vanilla';
+    if (legacyChoices) legacyChoices.parentElement.hidden = !!draftScheme;
+    onlyVanilla.hidden = !needsPack && draftScheme !== 'vanilla';
+    onlyVanilla.setAttribute('aria-pressed', String(draftScheme === 'vanilla'));
+    onlyVanilla.classList.toggle('on', draftScheme === 'vanilla');
   }
   onlyVanilla.onclick = () => {
-    scheme.value = 'vanilla';
-    scheme.onchange(new Event('change'));
-    scheme.focus({ preventScroll: true });
+    draftScheme = draftScheme === 'vanilla' ? packScheme : 'vanilla';
+    rebuild(true);
+    if (needsPack) el('format').value = 'bundle';
   };
-  showScheme();
   let draftRelease = q.buildRelease ?? 'natural';
   const release = el('release');
   release.checked = draftRelease === 'exact';
   const savedChoice = draftSoundMode === 'hybrid' ? 'hybrid'
     : draftSoundMode === 'recordings' ? draftRange === 'heads' ? 'recording-heads' : 'recordings'
     : draftRange ?? legacy;
-  radio('range', savedChoice).checked = true;
+  if (legacyChoices) legacyChoices.value = savedChoice;
   if (legacyAssets(q) && draftRange !== 'vanilla') el('format').value = 'bundle';
   let getOutput: ReturnType<typeof outputBank>, getVanilla: ReturnType<typeof outputBank>;
   let heads: Block[], source: Trigger[] = [], needsPack = false;
-  let packStatus: ReturnType<typeof packNeed> | undefined, packDetail = '';
+  let packStatus: ReturnType<typeof packNeed> | undefined, packDetail = '', packLine = '';
   const timbre = (i:number) => plan.pureVanilla ? voices[i].name : voiceName(i);
   el('layout').value = initial.layout;
   el('routing').value = initial.routing;
@@ -379,22 +377,15 @@ export function engineering() {
     listening();
     seek(Math.floor(audio.position() ?? tick), playing);
   };
-  scheme.onchange = () => {
-    draftScheme = (scheme.value || undefined) as SoundScheme | undefined;
-    showScheme();
-    rebuild(true);
-    if (needsPack) el('format').value = 'bundle';
-  };
   el('format').addEventListener('change', showPackNote);
-  legacyChoices.onchange = () => {
-    const value = legacyChoices.querySelector<HTMLInputElement>('input:checked').value;
+  if (legacyChoices) legacyChoices.onchange = () => {
     const modes: Record<string, [CircuitOptions['range'], SoundMode]> = {
       legacy: [undefined, 'legacy'], vanilla: ['vanilla', 'legacy'],
       extended: ['extended', 'legacy'], heads: ['heads', 'legacy'],
       recordings: ['extended', 'recordings'], hybrid: ['extended', 'hybrid'],
       'recording-heads': ['heads', 'recordings'],
     };
-    [draftRange, draftSoundMode] = modes[value];
+    [draftRange, draftSoundMode] = modes[legacyChoices.value];
     rebuild(true);
     if (needsPack) el('format').value='bundle';
   };
@@ -447,11 +438,6 @@ export function engineering() {
   function inspect(b: Partial<Block>) {
     selection = b?.id === 'player_head' ? {...b,...b.sound} : b;
     scene.mark(b as Point);
-    const replace = b && b.id === plan.support && !index.isBase(b);
-    el('replace').hidden = !!b && !replace;
-    el('replace').querySelector('span').textContent = replace
-      ? '替换全部支撑与导电块'
-      : '支撑与导电';
     activeLane?.classList.remove('on');
     activeLane =
       b && isNote(b)
@@ -609,7 +595,8 @@ export function engineering() {
     const box = el('issues');
     const events = new Map(plan.sounds.events.map(e => [e.noteId, e]));
     const tails = plan.issues.filter(b => b.code === 'recording-tail');
-    const visible = plan.issues.filter(b => b.code !== 'recording-tail');
+    // 模拟距离在导出后的步骤里说。
+    const visible = plan.issues.filter(b => b.code !== 'recording-tail' && b.code !== 'distance');
     if (tails.length) visible.push(tails[0]);
     box.hidden = !visible.length;
     box.replaceChildren(
@@ -683,6 +670,7 @@ export function engineering() {
     const sub = el('sub'),
       list = el('list'),
       pages = el('pages');
+    el('replace').hidden = panel !== 'materials';
     if (panel === 'materials') {
       const counts = new Map<string, { b: Block; count: number }>();
       for (const b of visible) {
@@ -902,21 +890,21 @@ export function engineering() {
       download.textContent = version ? '从 Mojang 下载' : '预览版本并从 Mojang 下载';
     }
     target.textContent = missing.length
-      ? `缺少 ${missing.length} 种原版材质，仅显示缺失面的轮廓。也可到「文件 → 游戏版本」下载`
+      ? `缺 ${missing.length} 种方块贴图`
       : plan.blocks.length
         ? '原版材质 · ' + version
         : '';
     target.title = missing.map(label).join('、');
   }
-  // 「原版可用 / 需资源包 / 几个音不响」和工程标题、轨头同一个判定。只导结构时提醒声音会不一样。
+  // 「原版可用 / 需要资源包 / 几个音不响」和工程标题、轨头同一个判定。只导结构时提醒声音会不一样。
   const structureOnly = ['litematic', 'schem', 'mcfunction', 'nbt', 'json'];
   function showPackNote() {
     const note = el('pack-note');
     if (!packStatus) return;
-    const { silent, label } = packStatus;
+    const { silent } = packStatus;
     note.classList.toggle('has-silent', !!silent.length);
     const bare = !silent.length && needsPack && !simple() && structureOnly.includes(el('format').value);
-    note.innerHTML = ic(silent.length ? 'alert' : needsPack ? 'pack' : 'check', 14) + '<b>' + esc(label) + '</b> ' +
+    note.innerHTML = ic(silent.length ? 'alert' : needsPack ? 'pack' : 'check', 14) + '<b>' + esc(packLine) + '</b> ' +
       esc(bare ? '这个格式只有结构，不含资源包，游戏里听起来会不一样。' : packDetail);
     if (silent.length) {
       note.insertAdjacentHTML('beforeend', ' <button type="button" id="eng-silent" class="light">定位</button>');
@@ -925,8 +913,7 @@ export function engineering() {
     const [gpl] = licenseNotices(q);
     if (gpl) note.insertAdjacentHTML('beforeend', '<br>' + ic('alert', 14) + esc(gpl.message + '。' + gpl.fix));
     note.dataset.tip = packStatus.message;
-    note.setAttribute('aria-label', label + '。' + (bare ? '这个格式只有结构，不含资源包' : packDetail) +
-      (packStatus.reasons.length ? '　' + packStatus.reasons.map((r) => r.message).join('、') : ''));
+    note.setAttribute('aria-label', packLine + '。' + (bare ? '这个格式只有结构，不含资源包' : packDetail) );
   }
   function rebuild(keepView = false) {
     const previous = keepView ? selection : null;
@@ -947,13 +934,12 @@ export function engineering() {
     plan = buildCircuit(preview, opts);
     // Invalid layout inputs can stop the build before sound planning.
     plan.sounds ??= { range: opts.range ?? 'vanilla', events: [], issues: [] };
-    const { available, help } = releaseAvailability(plan);
-    release.parentElement.hidden = !available;
-    if (el('release-help').textContent !== help) el('release-help').textContent = help;
+    release.parentElement.hidden = !releaseAvailable(plan);
     target.value = draftVersion ?? '';
     target.dataset.tip = draftVersion === q.gameVersion ? versionLabel(q) : '预览 Java ' + draftVersion;
     const summary = rangeOutput(plan,preview,opts.end);
     needsPack = summary.pack;
+    showScheme();
     const packNotes = summary.affected.size;
     packStatus = packNeed(preview);
     packDetail = packStatus.silent.length
@@ -963,6 +949,8 @@ export function engineering() {
       : packNotes
         ? '有 ' + packNotes.toLocaleString() + ' 个音需要资源包，玩家装上才能听全。'
         : '声音片段需要资源包，玩家装上才能听全。';
+    // 舞台演出只要数据包，不影响声音。
+    packLine = packStatus.silent.length || needsPack ? packStatus.label : vanillaLabel;
     showPackNote();
     const pack = el('format').querySelector<HTMLOptionElement>('option[value=pack]');
     pack.hidden = draftScheme ? !needsPack : plan.range === 'vanilla' || (opts.soundMode !== 'legacy' && !needsPack);
@@ -1000,8 +988,11 @@ export function engineering() {
     const bad = plan.issues.find((b) => b.level === 'error');
     el('home').disabled = !notes.length || !!bad;
     el('export').disabled = result.disabled = el('home').disabled || plan.sounds.issues.some(i=>i.code==='target');
-    const blocking = plan.issues.filter((b) => b.level === 'error').length || plan.sounds.issues.filter((i) => i.code === 'target').length;
-    el('problems').hidden = !el('export').disabled;
+    const errors = plan.issues.filter((b) => b.level === 'error');
+    const blocking = errors.length || plan.sounds.issues.filter((i) => i.code === 'target').length;
+    // 上一行已经说了几个音不响，可以直接定位，不再报一遍。
+    const told = new Set(packStatus.silent.map((s) => s.noteId));
+    el('problems').hidden = !el('export').disabled || (!!errors.length && errors.every((b) => told.has(b.noteId)));
     el('problems').querySelector('span').textContent = blocking
       ? blocking + ' 个问题会影响导出'
       : '还没有能放进游戏的音符';
@@ -1020,11 +1011,8 @@ export function engineering() {
       (clips().length && !plan.pureVanilla ? ' · ' + clips().length + ' 段音频' : '');
     renderIssues();
     guideConstruction(root, {
-      version:draftVersion,
       pack:needsPack,
       silent:packStatus.silent.length,
-      heads:heads.length,
-      issues:plan.issues.filter(issue=>issue.level==='error').map(issue=>issue.message),
     });
     el('apply').disabled = (!!bad && !plan.sounds.issues.includes(bad)) || saved(opts);
     el('layer').innerHTML =
@@ -1146,8 +1134,8 @@ export function engineering() {
         const saved = await output(name, data);
         if (saved && format === 'bundle' && deliveryFiles.length) {
           guideExport({ version: current.gameVersion, files: deliveryFiles });
-          // The folded panel turns into the three placement steps.
-          el('delivered').innerHTML = '<b>放进存档</b>' + deliveryHelp({ version: current.gameVersion, files: deliveryFiles });
+          // The folded panel turns into the two placement steps.
+          el('delivered').innerHTML = deliveryHelp({ version: current.gameVersion, files: deliveryFiles });
           el('delivered').hidden = !simple();
         }
         message(

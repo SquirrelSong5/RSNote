@@ -19,7 +19,7 @@ export function trackMenu(r: number, anchor: HTMLElement) {
     rect.bottom,
     [
       ['trackname', '重命名音轨'],
-      ['playback-track', '这条轨在游戏里的声音…'],
+      ...(state.p.buildSoundScheme === 'custom' ? [['playback-track', '这条轨在游戏里的声音…']] : []),
       ['brush', '换音色…'],
       ...(state.writing ? [['visibility:' + r, visibleTrack(r) ? '隐藏音符' : '显示音符']] : []),
       ...(state.writing && locked !== undefined ? [['rollRange', '只写原版音域', '', false, locked]] : []),

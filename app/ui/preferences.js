@@ -1,7 +1,6 @@
-import { $, modal, ic, tip, dlg } from './dom.js';
+import { $, ask, modal, ic, say, tip, dlg } from './dom.js';
 import { state } from './session.js';
 import { save, draftEnabled, setAutoDraft } from './projects.js';
-import { repositoryButton } from './repository.js';
 import { applyTheme } from './theme.js';
 const api = window.desktop;
 let prefs;
@@ -42,7 +41,7 @@ async function request(action, value) {
     prefs = await api.preferences(action, value);
     reflect(prefs.update);
   } catch {
-    alert('无法完成操作，请检查目录是否可用后重试。');
+    say('没有完成。检查一下目录能不能用，再试一次');
   }
 }
 api.onUpdate(reflect);
@@ -54,16 +53,14 @@ export function settings() {
  <section><h4>工程文件</h4>
  <div class="pref-line"><strong>默认保存目录</strong><button type="button" id="pref-reset">恢复默认</button></div>
  <div class="pref-line path"><code id="pref-path"></code><button type="button" id="pref-folder" data-tip="打开默认保存目录" aria-label="打开默认保存目录">${ic('open', 19)}</button><button type="button" id="pref-choose">更改目录</button></div>
- <small>用于首次保存、另存为和导出。</small>
  <label class="pref-line"><strong>自动备份未保存的修改（推荐开启）</strong><input type="checkbox" role="switch" id="pref-draft"></label>
  <small>关闭后只在退出或切换工程时备份。备份在「文件 → 历史版本」里。</small></section>
  <section><div class="pref-line"><strong>外观</strong><div class="themes segmented" role="group" aria-label="外观"><button type="button" data-look="dark">深色</button><button type="button" data-look="light">浅色</button></div></div></section>
  <section><h4>软件更新</h4>
  <label class="pref-line"><strong>自动检查并下载</strong><input type="checkbox" role="switch" id="pref-auto" aria-label="自动检查并下载更新"></label>
- <small>仅下载稳定版，安装前会征得你的确认。</small>
+ <small>装之前会先问你。</small>
  <div class="pref-line version"><div><strong id="pref-version"></strong><small id="pref-status" role="status"></small></div>
  <button id="pref-check" type="button">检查更新</button></div></section>
- <section class="pref-line"><div><strong>项目源码与许可</strong><small>SquirrelSong5 / RSNote　·　欢迎在 GitHub 上点 Star</small></div>${repositoryButton}</section>
  </div>`,
   );
   $('#pref-draft').checked = draftEnabled();
@@ -89,15 +86,13 @@ export function settings() {
     $('#pref-' + action).onclick = () => request(action);
   $('#pref-check').onclick = async () => {
     if (prefs?.update.phase !== 'ready') return request('check');
-    if (state.trial) return alert('请先结束试改');
+    if (state.trial) return tip('请先结束试改');
     if (
-      !confirm(
-        '将备份未保存的修改并退出 RSNote。' +
-          (api.platform === 'darwin'
-            ? '请在系统安装器中确认安装。'
-            : '安装版更新完成后将自动重启。') +
-          '现在更新吗？',
-      )
+      !(await ask(
+        'RSNote 会先备份没保存的修改，再退出更新。' +
+          (api.platform === 'darwin' ? '' : '装好后自动重启。'),
+        '现在更新',
+      ))
     )
       return;
     dlg.close();

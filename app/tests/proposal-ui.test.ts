@@ -32,7 +32,7 @@ test(
             builder.onLoad({ filter: /[\\/](workspace|media|projects|timeline)\.js$/ }, () => ({
               contents: `
        export const render=()=>{}, head=render, autosave=render, viewWidth=render,
-       chooseTrack=(r)=>window.state.focus=r, revealTrack=render, prepareMedia=render, D={};
+       renderViewport=render, chooseTrack=(r)=>window.state.focus=r, revealTrack=render, prepareMedia=render, D={};
      `,
             }));
           },
@@ -57,7 +57,7 @@ test(
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await page.route('https://localhost/**', (route) =>
-        route.fulfill({ contentType: 'text/html', body: '<dialog></dialog><div id="toast"></div>' }),
+        route.fulfill({ contentType: 'text/html', body: '<dialog></dialog><div id="toast" popover="manual"></div>' }),
       );
       await page.goto('https://localhost/');
       await page.addStyleTag({ content: readFileSync('ui/ui.css', 'utf8') });
@@ -72,21 +72,19 @@ test(
           name: state.trial.name,
           before: JSON.stringify(state.trial.s.tracks),
           after: state.p.tracks,
-          summary: state.trial.summary,
         };
       });
       assert.deepEqual(s1.loop, win, 'before and after share one loop window');
       assert.equal(s1.before, original);
       assert.deepEqual(s1.after.slice(2), project.tracks.slice(2));
       assert.notDeepEqual(s1.after[0], project.tracks[0]);
-      assert.match(s1.summary, /改 \d+/);
       // Choose only the second op in the real dialog.
       await page.evaluate(() => (window as any).pickProposalOps());
-      assert.equal(await page.textContent('#dialog-title'), '选择要采纳的操作');
+      assert.equal(await page.textContent('#dialog-title'), 'AI 的建议');
       assert.equal(await page.locator('input[name=op]').count(), 2);
-      assert.equal(await page.getByRole('switch', { name: /1 · 修改 · 轨 1/ }).count(), 1);
-      await page.getByRole('switch', { name: /1 · 修改/ }).uncheck();
-      await page.getByRole('button', { name: '试听所选' }).click();
+      assert.equal(await page.getByRole('switch', { name: project.tracks[0].name + ' 0–24 刻整体升 2 个半音', exact: true }).count(), 1);
+      await page.locator('input[name=op]').first().uncheck();
+      await page.getByRole('button', { name: '只听选中的' }).click();
       const s2 = await page.evaluate(() => {
         const { state } = window as any;
         return { only: state.trial.proposal.only, tracks: state.p.tracks, loop: state.loop };

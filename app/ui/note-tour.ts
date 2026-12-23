@@ -261,7 +261,7 @@ export function openTour(container: HTMLElement, selector: string, close: () => 
     : picker?.querySelector<HTMLInputElement>('input:checked')?.value) ?? '';
   const game: string =
     selector === 'new-mode'
-      ? document.querySelector<HTMLElement>('#game [aria-pressed=true]')?.dataset.choice
+      ? document.querySelector<HTMLInputElement>('#version-pick')?.value
       : state.p?.gameVersion;
   container.innerHTML = `<div class="tour">
  <header><b>音符盒发声图解</b><span></span><button type="button" class="tour-close" aria-label="关闭图解">${ic('close', 21)}</button></header>

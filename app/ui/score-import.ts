@@ -34,16 +34,13 @@ function stats(row: Part, track: ScoreTrack, forced: number) {
     if (seen.has(id)) same++;
     seen.add(id);
   }
-  return (
-    row.ns.length +
-    ' 音 · 超原版 ' +
-    count +
-    ' · 重合 ' +
-    same +
-    ' · 最大偏移 ' +
-    Math.round(shift * 100) +
-    ' ms'
-  );
+  const ms = Math.round(shift * 100);
+  return [
+    row.ns.length + ' 个音',
+    count && count + ' 个超出原版音域',
+    same && same + ' 个重复',
+    ms && '最多偏 ' + ms + ' 毫秒',
+  ].filter(Boolean).join(' · ');
 }
 export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials, fresh = false) {
   // fresh: always restore into a new project, even when one is open (used by the guide).
@@ -63,16 +60,15 @@ export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials
       <label class="choice-row"><input type="checkbox" id="material-all" aria-label="全选音轨"><strong></strong></label>
       <div class="segmented" role="group" aria-label="音域适配">
         <label><input type="radio" checked name="fit" id="full-import">保留原音高</label>
-        <label><input type="radio" name="fit" id="adapt-import">乐句移八度</label>
-        <label><input type="radio" name="fit">逐音折回</label>
+        <label><input type="radio" name="fit" id="adapt-import">整句移八度</label>
+        <label><input type="radio" name="fit">单个音移八度</label>
       </div>
     </div>
-    <p>点击音轨选择或跳过。起音就近对齐红石刻，保留原始时间和音高。</p>
     <div id="mapping">${rows
       .map(
         (row, j) => `<div>
       <label class="choice-row"><input type="checkbox" checked><span>${j + 1}　${esc(row.name)}<em></em></span><small></small></label>
-      <select aria-label="音轨 ${j + 1} 配器"><option value="-1">沿用映射 · ${esc(voiceName(row.ns[0].i))}</option>${options}</select>
+      <select aria-label="音轨 ${j + 1} 配器"><option value="-1">自动选的：${esc(voiceName(row.ns[0].i))}</option>${options}</select>
     </div>`,
       )
       .join('')}</div>`;
@@ -84,7 +80,7 @@ export function scoreDialog({ score, rows, ref, buffer, lyrics, lrc }: Materials
       '导入素材',
       `<section id="score-import">
     <b>${ic('file')}${esc(score.name)}</b>
-    ${ref ? `<b>${ic('wave')}${p.ref ? '替换 ' + esc(p.ref.name) + ' → ' : ''}${esc(ref.name)} · ${fmt(buffer.duration * 10)}${ref.proxy ? ' · 24 kHz 单声道副本' : ''}</b>${shiftRow}` : ''}
+    ${ref ? `<b>${ic('wave')}${p.ref ? '替换 ' + esc(p.ref.name) + ' → ' : ''}${esc(ref.name)} · ${fmt(buffer.duration * 10)}${ref.proxy ? ' · 试听用副本' : ''}</b>${shiftRow}` : ''}
     ${lyricRows}
     ${previewBar(!!buffer)}
     ${tracks}

@@ -1,6 +1,6 @@
 import { stopShowcase } from './showcase.js';
 import { audition, ctx, hush, pause } from './audio.js';
-import { $, btn, ic, onModalClose } from './dom.js';
+import { $, btn, ic, onModalClose, reason, tip } from './dom.js';
 import { fmt } from '../domain/score.js';
 import type { ScoreTrack } from '../domain/adapt.ts';
 
@@ -126,7 +126,7 @@ export function previewPlayer(buffer?: AudioBuffer, lyrics?: [number, string][])
       } catch (err) {
         if (token !== generation) return;
         stop();
-        alert('无法试听。' + err.message);
+        tip('试听不了。' + reason(err));
       }
     };
   };

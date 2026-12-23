@@ -18,16 +18,9 @@ dialog:has(#adapt) .dfoot {
   border-top: 1px solid var(--edge);
   padding-block: 10px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 80px;
-  grid-auto-rows: auto 31px;
   flex-shrink: 0;
 }
-dialog:has(#adapt) .dfoot > button {
-  padding: 0 8px;
-  grid-row: 2;
-}
 #ad-actions {
-  grid-column: 1 / -1;
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
@@ -65,46 +58,16 @@ dialog:has(#adapt) .dfoot > button {
     animation: none;
   }
 }
-dialog:has(#adapt) .dfoot:has(output:empty + button[hidden]) {
-  display: none;
-}
 dialog:has(#adapt) output {
   font-size: 12px;
   line-height: 15px;
   color: var(--subtle);
-  max-height: 31px;
-  overflow: auto;
-  grid-row: 2;
   overflow-wrap: anywhere;
 }
 #adapt {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   --rule: 1px solid var(--edge);
-}
-#adapt .ad-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-#adapt .ad-source {
-  padding: 16px 0;
-  gap: 6px 20px;
-}
-#ad-file {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1 1 160px;
-  min-width: 0;
-  color: var(--subtle);
-  justify-content: flex-end;
-}
-#ad-file span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 #adapt label {
   margin: 0;
@@ -117,39 +80,6 @@ dialog:has(#adapt) output {
   align-items: center;
   gap: 12px;
   padding: 14px 0;
-}
-#adapt .ad-setting small {
-  display: block;
-  margin-top: 4px;
-  color: var(--subtle);
-  font-size: 12px;
-}
-#adapt .ad-setting:has(#ad-sync) {
-  padding: 2px 17px 18px 0;
-}
-#adapt .ad-setting .segmented {
-  flex: none;
-}
-#adapt .segmented label {
-  justify-content: center;
-  font-weight: 400;
-}
-#adapt #ad-options .disclosure-body {
-  padding-block: 0 14px;
-  border: 0;
-}
-#ad-options .ad-setting,
-#ad-options p {
-  border-top: var(--rule);
-}
-#ad-options p {
-  padding-top: 12px;
-}
-#ad-pause .ad-field {
-  flex: 0 0 126px;
-}
-#ad-pause .ad-field label {
-  display: none;
 }
 #adapt .ad-fields {
   display: grid;
@@ -208,51 +138,12 @@ dialog:has(#adapt) output {
 #adapt input[type='number']::-webkit-inner-spin-button {
   appearance: none;
 }
-#adapt .ad-hint,
-#adapt p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--subtle);
-  line-height: 1.6;
-}
-#adapt .ad-hint {
-  margin: 4px 0 10px;
-  gap: 4px;
-  min-height: 26px;
-}
-#ad-suggest {
-  color: var(--tool-accent);
-  height: 26px;
-  padding: 0 6px;
-}
 #ad-error:not(:empty) {
   margin-bottom: 12px;
   color: light-dark(#ab3939, #ff9e96);
 }
-#ad-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
-  gap: 6px 28px;
-}
-#ad-metrics div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--subtle);
-}
 #ad-apply {
   margin-left: auto;
-}
-#adapt .health-summary {
-  display: grid;
-  gap: 3px;
-  padding-block: 14px 0;
-  color: var(--subtle);
-}
-.health-summary strong {
-  color: var(--fg);
-  font-size: 18px;
-  line-height: 1.35;
 }
 .health-dialog #ad-issues {
   display: grid;
@@ -263,13 +154,12 @@ dialog:has(#adapt) output {
 }
 #adapt .health-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 3px 16px;
-  align-items: center;
+  gap: 3px;
+  justify-content: start;
+  justify-items: start;
   width: 100%;
   text-align: left;
   height: auto;
-  min-height: 64px;
   padding: 10px 12px;
   border: var(--rule);
   white-space: normal;
@@ -280,45 +170,12 @@ dialog:has(#adapt) output {
 #adapt .health-row:focus-visible {
   background: light-dark(#dbdbdb, #393939);
 }
-.health-where,
-.health-copy {
-  grid-column: 1;
-}
 .health-where {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 1px 8px;
   color: var(--subtle);
 }
-.health-where strong {
-  color: var(--fg);
-  min-width: 0;
-}
-.health-time {
-  white-space: nowrap;
-}
 .health-copy {
   color: var(--fg);
   font-weight: 600;
-}
-.health-where .health-alert {
-  color: light-dark(#9d370c, #ffb670);
-  font-weight: 600;
-}
-.health-locate {
-  grid-area: 1 / 2 / 3;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 7px;
-  border-radius: var(--radius-control);
-  color: var(--fg);
-  background: light-dark(#dcdcdc, #414141);
-  white-space: nowrap;
-}
-#adapt .health-row:is(:hover, :focus-visible) .health-locate {
-  background: light-dark(#cfcfcf, #505050);
 }
 @media (prefers-reduced-motion: reduce) {
   #adapt .health-row {
@@ -329,10 +186,6 @@ dialog:has(#adapt) output {
   dialog:has(#adapt) :is(.dbody, .dhead, .dfoot) {
     padding-inline: 12px;
   }
-  #adapt .ad-setting:has(.segmented) {
-    flex-direction: column;
-    align-items: stretch;
-  }
   #adapt .ad-input button {
     width: 22px;
   }
@@ -341,23 +194,6 @@ dialog:has(#adapt) output {
     gap: 4px;
     font-size: 12px;
   }
-  #ad-file {
-    justify-content: flex-start;
-    flex-basis: 100%;
-  }
-  #adapt .ad-fields,
-  #adapt .ad-row {
-    gap: 8px;
-  }
-  #adapt .ad-row button {
-    padding-inline: 7px;
-    gap: 4px;
-    font-size: 12px;
-  }
-  #adapt .health-row {
-    gap: 3px 8px;
-    padding-inline: 8px;
-  }
 }
 @media (max-width: 370px) {
   #ad-actions button {
@@ -365,8 +201,5 @@ dialog:has(#adapt) output {
   }
   #ad-actions #ad-apply {
     flex-basis: 100%;
-  }
-  #ad-pause .ad-field {
-    flex-basis: 100px;
   }
 }

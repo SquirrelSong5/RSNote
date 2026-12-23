@@ -57,7 +57,7 @@ test(
         route.request().url() === 'https://localhost/'
           ? route.fulfill({
               contentType: 'text/html',
-              body: '<!doctype html><meta charset="utf-8"><dialog></dialog><div id="toast"></div>',
+              body: '<!doctype html><meta charset="utf-8"><dialog></dialog><div id="toast" popover="manual"></div>',
             })
           : route.abort(),
       );
@@ -106,7 +106,7 @@ test(
           };
         });
       await page.waitForFunction(() =>
-        document.querySelector('#eng-cache').textContent.includes('缺少'),
+        document.querySelector('#eng-cache').textContent.includes('缺 '),
       );
       await page.click('#eng-top');
       await page.uncheck('#eng-follow');
@@ -124,8 +124,6 @@ test(
         el.value = '6';
         el.dispatchEvent(new Event('input'));
       });
-      assert.match(await page.textContent('#eng-stats'), /几何估算 · 12 游戏刻/);
-      assert.match(await page.textContent('#eng-stats'), /视频帧 12（刻 12）/);
       assert.equal(await page.inputValue('#eng-routing'), 'instrument');
       const same = await page.locator('#eng-frame').evaluate(
         async (c: HTMLCanvasElement, src) => {
@@ -186,8 +184,7 @@ test(
           el.dispatchEvent(new Event('input'));
         }, value);
       await jump('5.5');
-      assert.match(await page.textContent('#eng-stats'), /11 游戏刻/);
-      assert.match(await page.textContent('#eng-stats'), /视频帧 11（刻 11）/);
+      assert.notEqual(await pixels(), paused);
       await jump(time);
       assert.equal(await pixels(), paused);
       await page.setViewportSize({ width: 360, height: 650 });

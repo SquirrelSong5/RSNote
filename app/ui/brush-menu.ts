@@ -2,6 +2,7 @@ import { voices } from '../domain/catalog.js';
 import { voice } from '../domain/score.js';
 import { publicSounds, validateSamples, type Sample } from '../domain/samples.ts';
 import { recommendedPublicSound } from '../domain/sample-catalog.ts';
+import { recordedVoices } from './recorded-voices.ts';
 import { recordingSlot, retargetTrack, trackNotes, trackRoots } from '../domain/voice-slots.ts';
 import { preview, replaceBank } from './audio.js';
 import { btn, dlg, esc, ic, modal, on, tip } from './dom.js';
@@ -45,6 +46,7 @@ function option(i: number) {
 export function voiceDialog() {
   const index = state.focus;
   const track = state.p.tracks[index];
+  const recorded = recordedVoices(state.p.samples);
   modal(
     '换音色 · ' + track.name,
     `<div id="brush-menu">${groups
@@ -55,7 +57,7 @@ export function voiceDialog() {
         .join('')}
       <section class="recorded-voices"><h4>录音乐器</h4>
         <div class="btn-row"><select id="recorded-voice" aria-label="录音乐器">${optionTags(
-          publicSounds.map((item) => [item.key, item.title]),
+          recorded,
           recommendedPublicSound.key,
         )}</select>
         ${btn({ 'data-recorded': '' }, '用在这条轨', '下载录音并用在本轨，不改其他轨的声音', 'light')}
@@ -129,7 +131,7 @@ export function voiceDialog() {
     if (button.hasAttribute('data-recorded')) {
       const item = publicSounds.find((s) => s.key === menu.querySelector<HTMLSelectElement>('#recorded-voice').value);
       const track = state.p.tracks[index];
-      return void useRecording(item.title, (id) => window.desktop.sample('instrument', {
+      return void useRecording(recorded.find(([key]) => key === item.key)[1], (id) => window.desktop.sample('instrument', {
         id, key: item.key, ...(item.revision ? { roots: trackRoots(track), notes: trackNotes(track) } : {}),
       }));
     }

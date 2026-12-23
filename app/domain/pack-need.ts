@@ -1,4 +1,4 @@
-// 「原版可用 / 需资源包」：放好结构就能听到正确的声音，还是要同时启用配套资源包。
+// 「原版可用 / 需要资源包」：放好结构就能听到正确的声音，还是要同时启用配套资源包。
 // 界面（工程标题、轨头、放进游戏）和 CLI（inspect、build bundle 等）都用这一个判定，
 // 规则跟交付包一致：音符走借用方块或头颅、换了声音的乐器被实际用到，
 // 或者有人声音效、舞台演出，就需要资源包。只用游戏原声时这些都不进游戏。
@@ -10,7 +10,7 @@ import { voices } from './catalog.js';
 import { licenseNotices } from './sound-license.ts';
 
 export const vanillaLabel = '原版可用';
-export const packLabel = '需资源包';
+export const packLabel = '需要资源包';
 export const silentLabel = (n: number) => `${n} 个音不响`;
 
 export type PackReasonCode = 'base' | 'head' | 'sample' | 'cue' | 'stage';

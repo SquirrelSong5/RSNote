@@ -1,4 +1,4 @@
-// 「原版可用 / 需资源包 / 几个音不响」与 GPL 音色提醒：工程标题区、轨头、放进游戏。
+// 「原版可用 / 需要资源包 / 几个音不响」与 GPL 音色提醒：工程标题区、轨头、放进游戏。
 // 隐藏离屏 Electron、临时配置和合成工程。用法：npm run compile 后 node tests/pack-badge-ui.ts
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -50,9 +50,9 @@ try {
   await page.click(`[data-a="recent:${mixed.id}"]`);
   await page.waitForSelector('#grid');
   const badge = page.locator('#transport .pack-badge[data-a=pack-status]');
-  assert.equal((await badge.innerText()).trim(), '需资源包');
+  assert.equal((await badge.innerText()).trim(), '需要资源包');
   assert.equal(await badge.getAttribute('aria-label'), expected.message);
-  assert.equal(await badge.locator('svg').count(), 1, '需资源包用 SVG 图标');
+  assert.equal(await badge.locator('svg').count(), 1, '需要资源包用 SVG 图标');
   await badge.hover();
   await hint.waitFor();
   assert.equal(await hint.innerText(), expected.message);
@@ -89,7 +89,7 @@ try {
   await page.click('[data-a=engineering]');
   await page.waitForSelector('#eng-target');
   const packNote = page.locator('#eng-pack-note');
-  await page.waitForFunction(() => /需资源包/.test(document.querySelector('#eng-pack-note')?.textContent ?? ''));
+  await page.waitForFunction(() => /需要资源包/.test(document.querySelector('#eng-pack-note')?.textContent ?? ''));
   assert.equal(await packNote.getAttribute('data-tip'), expected.message);
   await packNote.hover();
   await hint.waitFor();

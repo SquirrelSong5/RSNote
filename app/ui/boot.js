@@ -1,13 +1,13 @@
 import './theme.js';
 import './tooltip.js';
-import { ic } from './dom.js';
+import { ic, reason, say } from './dom.js';
 
 // Native select pseudo-elements cannot host inline SVG. Reuse the same paths as masks.
 for (const name of ['check', 'down']) {
   const svg = ic(name, 16).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
   document.documentElement.style.setProperty('--icon-' + name, 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
 }
-window.onunhandledrejection = (e) => alert(e.reason?.message || String(e.reason));
+window.onunhandledrejection = (e) => say(reason(e.reason) || '出了点问题，可以在「帮助 → 反馈问题」告诉我们');
 try {
   await import('./actions.js');
   await import('./gestures.js');

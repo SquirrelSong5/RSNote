@@ -41,7 +41,7 @@
 | 最近工程 | `projects list [--search 关键词]` 按名称或路径筛选，`projects add 文件.rsn` 登记已有文件，`projects forget 文件ID --confirm` 仅移除记录 |
 | 历史版本 | `projects history 文件.rsn` 列出，`--entry 编号 --out 新.rsn` 另存为新文件 |
 | 放进游戏 | 右上角「放进游戏」先显示首屏：游戏版本、「有 N 个音需要资源包」一句、「只用游戏原声」和「导出到游戏」，对应 `build diagnose` 的资源包判断与 `build bundle --out 交付.zip`。布线、宽度、布局库、三维预览、演出、材料与调音收在「进阶」里，对应原有的 `build configure/tune/materials`、`layout` 与 `show` 命令，界面不新增工程能力。顶部「只用游戏原声」对应本次生效的 `build bundle --sound-scheme vanilla`，「保存到工程」对应 `build configure --sound-scheme vanilla --out 新.rsn`。桌面新建和小样默认游戏声音「允许资源包」，即 `buildSoundScheme: auto` |
-| 原版可用 / 需资源包 / 3 个音不响 | 工程标题区「游戏声音」旁的标签、混合工程的轨头小图标、「放进游戏」首行。悬停或聚焦显示原因。有音不响时点一下定位，体检也排在最前。对应 `inspect` 和 `build` 输出的 `pack`，用了 TimGM6mb 时另有 `licenseNotices`，见 tests/pack-need.test.ts 和 tests/custom-recording.test.ts |
+| 原版可用 / 需要资源包 / 3 个音不响 | 工程标题区「游戏声音」旁的标签、混合工程的轨头小图标、「放进游戏」首行。悬停或聚焦显示原因。有音不响时点一下定位，体检也排在最前。对应 `inspect` 和 `build` 输出的 `pack`，用了 TimGM6mb 时另有 `licenseNotices`，见 tests/pack-need.test.ts 和 tests/custom-recording.test.ts |
 | 导入确认卡 | 首页「还原一首曲子」把文件、工程名、游戏声音、游戏版本和可选的音轨调整放在一张卡上，对应 `import 曲子.mid --audio 原曲.mp3 --game 版本 --out 新.rsn`。没选过版本时必须选一个，选过后记住上次的版本。只导入录音时卡片之后出现「让 AI 扒谱」：可复制的提示词、助手选择和「安装扒谱指引」，对应 `skill status/install --name rsnote-transcribe`，AI 用 `desktop status` 找到当前工程 |
 | 新手引导 | `desktop guide` 查看任务与进度，指定课程打开引导。引导复用 `edit`、`import`、`adapt health`、`inspect`、`propose`、`play` 及 `build diagnose/tune/listen/bundle` 所覆盖的现有能力 |
 | 完整音高和线路音域 | `import --fit preserve` 默认保留音高，`note.add` 支持 `midi`。用 `build diagnose` 或 `build configure` 搭配 `--range` 检查或保存 `vanilla`、`extended`、`heads` 方案，`build tune` 查底座和调音，`build listen --out 试听.wav` 试听，`build pack` 或 `build bundle` 导出配套资源 |

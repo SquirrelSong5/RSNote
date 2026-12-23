@@ -1,4 +1,4 @@
-import { licenseBadge, packBadge, playbackButton } from './playback-display.ts';
+import { licenseBadge, soundButton } from './playback-display.ts';
 import { zoomMin } from './time-zoom.ts';
 import { ink } from './workspace.js';
 import { instrumentMark, cube, voiceName } from './instruments.js';
@@ -65,8 +65,7 @@ function tools() {
     btn('loop', ic('loop'), '循环选区 · L', on(state.loop), false, !!state.loop, '循环选区') +
     '<output id="clock"></output>' +
     monitor() +
-    playbackButton() +
-    packBadge() +
+    soundButton() +
     licenseBadge() +
     '<i></i>' +
     editingTools +

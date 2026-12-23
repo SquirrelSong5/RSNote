@@ -387,9 +387,9 @@ function healthMessage(d: HealthDetail, noteId: string) {
     case 'tail':
       return `${label(d.note)} 的长音会被截短到 ${seconds(d.actualTicks)} 秒（原本 ${seconds(d.requestedTicks)} 秒），${d.cause === 'clip' ? '片段在这里结束' : '后面又弹了同一个音'}`;
     case 'timing':
-      return `${label(d.note)} 比节拍${d.offsetMs < 0 ? '早' : '晚'} ${Math.abs(d.offsetMs)} 毫秒，听听是否在意`;
+      return `${label(d.note)} 比节拍${d.offsetMs < 0 ? '早' : '晚'} ${Math.abs(d.offsetMs)} 毫秒`;
     case 'leap':
-      return `${seconds(d.to.t - d.from.t)} 秒内从 ${label(d.from)} 跳到 ${label(d.to)}，${d.semitones > 0 ? '升' : '降'} ${Math.abs(d.semitones)} 个半音，听听是否突兀`;
+      return `${seconds(d.to.t - d.from.t)} 秒内从 ${label(d.from)} 跳到 ${label(d.to)}，${d.semitones > 0 ? '升' : '降'} ${Math.abs(d.semitones)} 个半音`;
     case 'density': {
       const anchor = d.triggers.find(hit => hit.id === noteId);
       const pitches = [...new Set([label(anchor), ...d.triggers.filter(hit => hit.track === anchor.track).map(label)])];

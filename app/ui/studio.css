@@ -116,7 +116,6 @@ dialog:has(.playback-panel) {
 #playback-identity b {margin-left:5px;font-weight:600;color:var(--fg)}
 .track-context {display:grid;gap:8px;margin-bottom:4px;min-width:0}
 #playback-note-route {margin-top:4px}
-#playback-inspect select {max-width:65%}
 @media(max-width:420px){
   .mode-choice,.mode-picker {gap:4px}
   .mode-guide {padding-inline:3px}
@@ -125,7 +124,6 @@ dialog:has(.playback-panel) {
   .playback-panel .playback-controls label {display:grid;grid-template-columns:1fr}
   .playback-panel .playback-controls select {width:100%;max-width:100%}
 }
-#playback-pages {justify-content:center}
 .playback-panel .mode-choice {margin:0}
 .playback-panel #playback-help {margin:8px 0 0}
 .playback-panel #playback-summary {margin:10px 0 0}
@@ -133,15 +131,10 @@ dialog:has(.playback-panel) .dbody {padding-block:16px}
 dialog:has(.playback-panel) .dfoot {display:none}
 #playback-audition button {min-width:0;white-space:nowrap}
 @media(max-width:480px){#playback-audition button{padding-inline:3px;font-size:12px}}
-#transport .group [data-a=playback-plan] {border:1px solid var(--edge);background:var(--surface);margin-inline:5px;gap:6px;white-space:nowrap;font-size:12px}
-#transport .group [data-a=playback-plan]:hover {background:var(--onbg)}
-#transport .group .pack-badge {gap:4px;white-space:nowrap;font-size:12px;color:var(--lo);padding-inline:6px}
+#transport .group .pack-badge {border:1px solid var(--edge);background:var(--surface);margin-inline:5px;gap:6px;white-space:nowrap;font-size:12px}
 #transport .group .pack-badge:hover {background:var(--onbg)}
 #transport .group .pack-badge.has-silent,#eng-pack-note.has-silent :is(svg,b) {color:light-dark(#9d370c,#ffb670)}
-.rail .voice .pack-mark {flex:none;width:20px;height:20px;min-width:0;padding:0;color:inherit;opacity:.75}
-.rail .voice .pack-mark:hover,.rail .voice .pack-mark:focus-visible {opacity:1}
-.mode-label {color:var(--lo)}
-@media (max-width:1440px) {#transport .mode-label {display:none}}
+.rail .voice .pack-mark {flex:none;display:inline-flex;opacity:.75}
 .create-mode {border:0;padding:0;margin:12px 0 16px;min-width:0}
 .dbody .create-mode legend {font-weight:600;padding:0;margin-bottom:6px}
 .sound-choice {display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
@@ -805,7 +798,7 @@ footer.trial {
   gap: 6px;
 }
 .trial-scope {
-  max-width: 260px;
+  max-width: 520px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -817,9 +810,6 @@ footer.trial b {
   text-overflow: ellipsis;
 }
 @media (max-width: 1280px) {
-  footer.trial .trial-scope {
-    display: none;
-  }
   footer.trial {
     gap: 3px;
     padding-inline: 6px;

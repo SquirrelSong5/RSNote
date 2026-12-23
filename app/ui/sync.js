@@ -120,7 +120,6 @@ $('#sync-copy').onclick = async () => {
 };
 $('#sync-read').onclick = async () => {
   if (!pending || busy || blocked()) return;
-  if (!confirm('改用文件里的内容？你的修改可以撤销。')) return;
   busy = true;
   try {
     await apply(pending);

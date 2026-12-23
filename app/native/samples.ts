@@ -16,7 +16,6 @@ import { normalizePublicSound } from '../domain/sample-catalog.ts';
 import { iowaArchiveByteLimit, iowaArchiveEntry, iowaArchiveSize } from '../domain/sample-recordings-iowa.ts';
 import { recordingDurationLimit } from '../domain/recording-limits.ts';
 import { audioExtensions, audioFormat, isMonoVorbis } from '../domain/audio-format.ts';
-export { cacheSample, sampleStatus } from './sample-cache.ts';
 const ids = voices.map((v) => v.id);
 const json = (x) => strToU8(JSON.stringify(x, null, 2));
 const folder = 'assets/minecraft/';
