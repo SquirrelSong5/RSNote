@@ -154,8 +154,13 @@ try {
   // 菜单里直接选文件，按类型自动认。
   await page.click('.reference b', { button: 'right' });
   await pick('#popup [data-a=reference]', file('损坏.wav', 'bad'));
-  await answerAsk(page, /原曲换成/);
-  await answerAsk(page, /这个文件打不开/);
+  // 坏文件不问「换掉」，直接说打不开，原来的原曲不动。
+  await answerAsk(page, /^这个文件打不开/);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  assert.deepEqual(await snapshot(), original);
+  await drop('#studio', file('损坏.wav', 'bad'), second);
+  await answerAsk(page, /^这个文件打不开/);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
   assert.deepEqual(await snapshot(), original);
 
   const project = { ...blank(), revision: uid(), name: '其他工程', bpm: 87.5 };

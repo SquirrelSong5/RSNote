@@ -1,5 +1,5 @@
 import { readLyrics } from '../domain/codecs.js';
-import { blank } from '../domain/score.js';
+import { blank, bytes } from '../domain/score.js';
 import { validate } from '../domain/validate.js';
 import { compactAudio, ctx, decodeRef, pause } from './audio.js';
 import { ask, esc, hideTip, ic, tip } from './dom.js';
@@ -36,11 +36,9 @@ export function classify(files: File[], probeAudio = false) {
   return next;
 }
 
-export async function readAudio(file: File, creating = false) {
+export async function readAudio(file: File) {
   const proxy = file.size > proxyLimit;
   const input = proxy ? await compactAudio(file) : file;
-  // Reject corrupt input before opening the version picker, without changing live playback.
-  if (creating && !proxy) await ctx.decodeAudioData(await file.arrayBuffer());
   const data = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(reader.error);
@@ -54,12 +52,6 @@ export async function readAudio(file: File, creating = false) {
 export async function importReference(files: File[]) {
   // The original single-file entry lets the decoder identify audio without a known suffix.
   const next = classify(files, files.length === 1);
-  const p = state.p;
-  const replaced = [
-    p?.ref && next.audio && '原曲换成「' + next.audio.name + '」',
-    p?.lyrics.length && next.lrc && '歌词换成「' + next.lrc.name + '」',
-  ].filter(Boolean);
-  if (replaced.length && !(await ask(replaced.join('，') + '？', '换掉'))) return;
   if (next.audio) tip('正在读取音频…');
   try {
     await applyReference(next);
@@ -69,10 +61,11 @@ export async function importReference(files: File[]) {
 }
 
 async function applyReference({ audio, lrc }: Selection) {
-  const p = state.p;
   const lyrics = lrc ? readLyrics(await lrc.text()) : undefined;
-  const ref = audio ? await readAudio(audio, !p) : undefined;
-  if (!p) {
+  const ref = audio ? await readAudio(audio) : undefined;
+  // Reject a corrupt file before any question, without changing live playback.
+  const buffer = ref ? await ctx.decodeAudioData(bytes(ref.data).buffer) : undefined;
+  if (!state.p) {
     const q = blank();
     q.name = (audio ?? lrc).name.replace(/\.[^.]*$/, '');
     if (ref) q.ref = ref;
@@ -95,15 +88,19 @@ async function applyReference({ audio, lrc }: Selection) {
     return;
   }
   const changes = { ...(ref && { ref, shift: 0 }), ...(lyrics && { lyrics }) };
-  checkImport({ ...p, ...changes });
-  // decodeRef publishes the waveform and playback buffer together. Validate everything first.
+  checkImport({ ...state.p, ...changes });
+  const replaced = [
+    state.p.ref && ref && '原曲换成「' + audio.name + '」',
+    state.p.lyrics.length && lyrics && '歌词换成「' + lrc.name + '」',
+  ].filter(Boolean);
+  if (replaced.length && !(await ask(replaced.join('，') + '？', '换掉'))) return;
   if (ref) {
-    await decodeRef(ref);
+    await decodeRef(ref, buffer);
     pause();
   }
   const label = ref ? (lyrics ? '导入原曲和歌词' : '导入原曲') : '导入歌词';
   update(label, () => {
-    Object.assign(p, changes);
+    Object.assign(state.p, changes);
     if (ref) state.mode = 'ref';
     state.collapsed = false;
   });

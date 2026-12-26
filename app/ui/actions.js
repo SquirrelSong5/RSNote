@@ -270,8 +270,7 @@ function act(action, el) {
         '<label>每分钟拍数<input type="number" id="bpm" min="20" max="350" required value="' +
           state.p.bpm +
           '"></label><div class="btn-row">拍号<div class="segmented" role="group" aria-label="拍号">' +
-          // 旧工程可能是别的拍号，多列一个，不改掉它。
-          [...new Set([3, 4, state.p.meter])].sort()
+          [2, 3, 4, 5, 6, 7, 8]
             .map((n) => '<label><input type="radio" name="meter" value="' + n + '"' + (n === state.p.meter ? ' checked' : '') + '>' + n + '/4</label>')
             .join('') +
           '</div></div>',
