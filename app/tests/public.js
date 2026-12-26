@@ -101,7 +101,9 @@ try {
   await shot('通用Skill');
   await click('dismiss');
   await click('home');
-  await page.waitForSelector('#recent button');
+  await page.waitForSelector('[data-a=new]');
+  // An untouched sample is not a project of the user's.
+  assert.equal(await page.locator('#recent button').count(), 0);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   assert.equal(await page.locator('#home [data-a=game]').count(), 0);
   await click('new');
@@ -141,14 +143,6 @@ try {
   await page.waitForSelector('#invite');
   await shot('支持项目');
   await page.click('#invite .never');
-  await click('settings');
-  await page.click('dialog [data-repository]');
-  await page.waitForTimeout(120);
-  assert.equal(
-    await app.evaluate(() => globalThis.repo),
-    'https://github.com/SquirrelSong5/RSNote',
-  );
-  await click('dismiss');
   const checkPadding = async () => {
     await row.hover();
     const [left, right] = await row.evaluate((e) => {
@@ -172,6 +166,15 @@ try {
   await row.click();
   await page.waitForSelector('#grid');
   assert.match(await page.locator('#project').innerText(), /26\.1\.2/);
+  await click('menu:3');
+  await click('about');
+  await page.click('dialog [data-repository]');
+  await page.waitForTimeout(120);
+  assert.equal(
+    await app.evaluate(() => globalThis.repo),
+    'https://github.com/SquirrelSong5/RSNote',
+  );
+  await click('dismiss');
   const copy = join(profile, 'copy.rsn');
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ filePath });
@@ -212,12 +215,13 @@ try {
       .some((x) => x),
   );
   // The rail is narrow by default, so the track menu opens with a right click.
-  await page.locator('#trackList [data-r="0"] .rail').click({ button: 'right' });
+  const trackMenu = (r) => page.locator(`#trackList [data-r="${r}"] .rail`).click({ button: 'right' });
+  await trackMenu(0);
   await page.locator('#popup [data-a=group]').click();
   await page.fill('#text', '旋律组');
   await shot('新建分组');
   await page.click('dialog [type=submit]');
-  await click('options:2');
+  await trackMenu(2);
   await page.click('#popup [data-a="togroup:0"]');
   await click('fold:0');
   assert.equal(await page.locator('.rail .cube').count(), 6);

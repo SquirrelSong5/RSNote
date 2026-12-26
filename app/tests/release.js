@@ -1,5 +1,5 @@
 import { sketch } from './legacy.js';
-import { launchElectron, useTestMedia, showAllTargets } from './headless.ts';
+import { answerAsk, launchElectron, useTestMedia, showAllTargets } from './headless.ts';
 import { resolve, join } from 'node:path';
 import {
   existsSync,
@@ -128,7 +128,7 @@ try {
   await wait(() => existsSync(rsn + '.bak') && all(saved())[0].t === 1);
   assert.equal(all(saved())[0].i, 2);
   await load(proposal);
-  await page.getByText(/版本不一致/).first().waitFor();
+  await answerAsk(page, /这个文件打不开。工程版本不一致/);
   await click('undo');
   await click('menu:0');
   await click('save');
@@ -165,7 +165,8 @@ try {
   await b.page.click('#recent button');
   await b.page.waitForSelector('[data-r="4"]');
   assert.equal(await b.page.locator('.lyric').count(), 2);
-  assert.ok((await b.page.locator('[data-r="4"] .voice').innerText()).includes('氧化的铜块'));
+  // The track name's hint carries the instrument.
+  assert.match(await b.page.locator('[data-r="4"] .name b').getAttribute('data-tip'), /氧化铜号/);
   await b.shot('重启恢复');
   await b.click('home');
   await b.page.waitForSelector('[data-a=new]');
@@ -178,7 +179,7 @@ try {
   }
   console.log('restart recovery and demo OK');
   assert.deepEqual(errors, []);
-  assert.equal(dialogs.length, 1);
+  assert.deepEqual(dialogs, []);
 } finally {
   await b.app.close();
 }
