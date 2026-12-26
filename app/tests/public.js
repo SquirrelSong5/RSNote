@@ -211,7 +211,8 @@ try {
       .subarray(44)
       .some((x) => x),
   );
-  await click('options:0');
+  // The rail is narrow by default, so the track menu opens with a right click.
+  await page.locator('#trackList [data-r="0"] .rail').click({ button: 'right' });
   await page.locator('#popup [data-a=group]').click();
   await page.fill('#text', '旋律组');
   await shot('新建分组');
