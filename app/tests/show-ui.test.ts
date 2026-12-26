@@ -61,6 +61,14 @@ test(
             })
           : route.abort(),
       );
+      // Keep canvases in software. Chrome would move a canvas there after a few readbacks,
+      // and the two rasterizers antialias line corners differently.
+      await page.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext as any;
+        HTMLCanvasElement.prototype.getContext = function (type: string, options?: object) {
+          return get.call(this, type, type === '2d' ? { ...options, willReadFrequently: true } : options);
+        } as any;
+      });
       await page.goto('https://localhost/');
       for (const file of ['ui', 'controls', 'choices', 'studio', 'engineering'])
         await page.addStyleTag({ content: readFileSync('ui/' + file + '.css', 'utf8') });
@@ -95,10 +103,17 @@ test(
       const toggle = page.locator('#eng-show');
       const structure = () =>
         page.locator('#eng-canvas').evaluate(async (c: HTMLCanvasElement) => {
-          await new Promise<void>((done) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => done())),
-          );
-          const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+          const frame = () => new Promise((done) => requestAnimationFrame(done));
+          const read = () => c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+          await frame();
+          await frame();
+          let pixels = read();
+          // Leaving the audience view resizes and so clears this canvas until its next frame.
+          // A canvas that stays blank is returned as is and fails the comparison.
+          for (let i = 0; i < 30 && pixels.every((v) => !v); i++) {
+            await frame();
+            pixels = read();
+          }
           return {
             width: c.width,
             height: c.height,
@@ -111,9 +126,6 @@ test(
       await page.click('#eng-top');
       await page.uncheck('#eng-follow');
       await shot('structure');
-      // On Chrome and Edge the first readback can round translucent pixels differently
-      // even without a redraw. Warm up before measuring and require an exact stable baseline.
-      await structure();
       const original = await structure();
       assert.deepEqual(await structure(), original);
       await toggle.press('Enter');
