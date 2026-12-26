@@ -31,7 +31,7 @@ test(
           setup(builder) {
             builder.onLoad({ filter: /[\\/](workspace|media|projects|timeline)\.js$/ }, () => ({
               contents: `
-       export const render=()=>{}, head=render, autosave=render, viewWidth=render,
+       export const render=()=>{}, head=render, autosave=render, renderViewport=render, viewWidth=render,
        chooseTrack=(r)=>window.state.focus=r, revealTrack=render, prepareMedia=render, D={};
      `,
             }));

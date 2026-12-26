@@ -31,7 +31,7 @@ test(
           setup(builder) {
             builder.onLoad({ filter: /[\\/](workspace|media|projects|timeline)\.js$/ }, () => ({
               contents: `
-       export const render=()=>{}, head=render, autosave=render, viewWidth=()=>800,
+       export const render=()=>{}, head=render, autosave=render, renderViewport=render, viewWidth=()=>800,
        chooseTrack=(r)=>window.state.focus=r, revealTrack=render, prepareMedia=render, D={};
      `,
             }));
@@ -48,7 +48,7 @@ test(
       await page.route('https://localhost/**', (route) =>
         route.fulfill({
           contentType: 'text/html',
-          body: '<dialog></dialog><div id="toast"></div>',
+          body: '<dialog></dialog><div id="toast"></div><div id="lower"></div>',
         }),
       );
       await page.goto('https://localhost/');
