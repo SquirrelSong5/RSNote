@@ -159,7 +159,7 @@ test('公共按钮、键盘菜单与创作工具下拉', { skip: !process.env.RS
     assert.ok(await page.locator('.cue-editor').evaluate((el) => el.scrollWidth <= el.clientWidth));
     await page.locator('.cue-editor input').fill('40');
     assert.equal(await page.evaluate(() => (window as any).state.p.cues[0].volume), 0.4);
-    assert.equal(await page.locator('.cue-editor').count(), 0);
+    await page.waitForSelector('.cue-editor', { state: 'detached' });
     await page.focus('.cue-clip');
     await page.keyboard.press('Enter');
     await page.click('.cue-editor [data-kind=vocal]');

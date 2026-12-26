@@ -506,6 +506,7 @@ test(
       assert.equal(await page.getAttribute('#eng-support', 'value'), 'bricks');
       assert.equal(await page.inputValue('#eng-routing'), 'compact');
       await page.keyboard.press('Escape');
+      await page.waitForSelector('#engineering', { state: 'detached' });
       await page.evaluate(() => (window as any).undo());
       assert.deepEqual(await settings(), before);
       await page.evaluate(() => (window as any).undo(true));
