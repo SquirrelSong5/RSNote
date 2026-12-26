@@ -173,7 +173,7 @@ try {
   near(await lead(), [1, 0.5, 1, 1, 1, 1], '允许资源包');
   assert.deepEqual(await split(), [true, null]);
   assert.equal((await read()).history, 1);
-  await page.waitForFunction(() => /需资源包/.test(document.querySelector('.pack-badge').textContent));
+  await page.waitForFunction(() => /需要资源包/.test(document.querySelector('.pack-badge').textContent));
   await page.screenshot({ path: join(dir, 'auto.png') });
   await page.click('[data-a=undo]');
   near(await lead(), full, '允许资源包撤销');

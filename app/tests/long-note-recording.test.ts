@@ -48,12 +48,12 @@ for (const scheme of ['auto', 'no-heads', 'heads'] as const)
     assert.deepEqual(plan.events.map((e) => [e.t, e.shift, !!e.recording]), tails.map((_, j) => [j * 40, 0, true]), '每个音一次，不补触发、不变调');
     assert.deepEqual(checkCircuit(buildCircuit(q)), []);
     const status = packNeed(q);
-    assert.deepEqual([status.label, status.silent.length], ['需资源包', 0]);
+    assert.deepEqual([status.label, status.silent.length], ['需要资源包', 0]);
     assert.equal(writeDiagnostics(q).diagnostics?.silent, undefined);
     save(scheme + '.rsn', q);
     const info = cli('inspect', scheme + '.rsn');
     assert.equal(info.missingRecordings, undefined);
-    assert.equal(info.pack.status, '需资源包');
+    assert.equal(info.pack.status, '需要资源包');
     // WAV：0.5 秒的音也播满 1.2 秒，3 秒的音不补敲。
     const wav = cli('export', scheme + '.rsn', '--out', scheme + '.wav');
     assert.deepEqual([wav.hits, wav.warnings ?? []], [tails.length, []]);

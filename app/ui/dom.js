@@ -91,6 +91,7 @@ export function ask(text, ok = '确定', cancel = '取消') {
       resolve(box.returnValue === 'ok');
     });
     document.body.append(box);
+    hideTip();
     box.showModal();
     box.querySelector('[value=ok]').focus();
   });

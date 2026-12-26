@@ -259,7 +259,7 @@ test('CLI covers import, fit, reference, loop and no overwrite', async (t) => {
   p.ref = { name: 'A', data: Buffer.from(wave(tone())).toString('base64') };
   writeFileSync(file, JSON.stringify(doc(p)));
   writeFileSync(mid, song());
-  assert.match(await run(['--help']), /整曲变速/);
+  assert.match(await run(['--help']), /变速和移调/);
   await run(['import', file, '--file', mid, '--out', out]);
   assert.equal((await run(['health', out])).imported, 2);
   const result = await run([
